@@ -1,0 +1,70 @@
+"""Ham LLM diyaloglarını BILOU etiketli eğitim verisine çevirir ve kalite raporu verir.
+
+    python src/donustur.py --girdi data/raw/diyaloglar.jsonl --cikti data/bilou/veri.jsonl
+
+Çıktıda her satır bir konuşma sırasıdır:
+    {"id": "dlg_00001_03", "konusmaci": "MUSTERI", "tokenler": [...], "etiketler": [...]}
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from bilou import bilou_cevir  # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--girdi", default="data/raw/diyaloglar.jsonl")
+    ap.add_argument("--cikti", default="data/bilou/veri.jsonl")
+    ap.add_argument("--sorunlu", default="data/bilou/sorunlu.jsonl",
+                    help="flag'i metinde bulunamayan sıralar buraya yazılır (elle kontrol için)")
+    args = ap.parse_args()
+
+    Path(args.cikti).parent.mkdir(parents=True, exist_ok=True)
+    sayac, flag_sayac = Counter(), Counter()
+
+    with open(args.girdi, encoding="utf-8") as gf, \
+         open(args.cikti, "w", encoding="utf-8") as cf, \
+         open(args.sorunlu, "w", encoding="utf-8") as sf:
+        for satir in gf:
+            dlg = json.loads(satir)
+            sayac["diyalog"] += 1
+            for n, sira in enumerate(dlg["siralar"]):
+                konusmaci = sira.get("konusmaci", "").upper()
+                flagler = sira.get("flagler") or []
+                if konusmaci != "MUSTERI" and flagler:
+                    sayac["temsilci_flag_atildi"] += len(flagler)
+                    flagler = []  # kural: temsilci asla etiketlenmez
+
+                tokenler, etiketler, uyarilar = bilou_cevir(sira.get("metin", ""), flagler)
+                if not tokenler:
+                    continue
+                sid = f"{dlg['id']}_{n:02d}"
+                if uyarilar:
+                    sayac["sorunlu_sira"] += 1
+                    sf.write(json.dumps({"id": sid, "metin": sira.get("metin"), "flagler": flagler,
+                                         "uyarilar": uyarilar}, ensure_ascii=False) + "\n")
+                    continue  # şüpheli örneği eğitime sokma
+
+                for e in etiketler:
+                    if e[:2] in ("B-", "U-"):
+                        flag_sayac[e[2:]] += 1
+                sayac["sira"] += 1
+                cf.write(json.dumps({"id": sid, "konusmaci": konusmaci, "tokenler": tokenler,
+                                     "etiketler": etiketler}, ensure_ascii=False) + "\n")
+
+    print("=== Rapor ===")
+    for k, v in sayac.items():
+        print(f"{k:25s} {v}")
+    print("--- flag dağılımı ---")
+    for k, v in flag_sayac.most_common():
+        print(f"{k:25s} {v}")
+
+
+if __name__ == "__main__":
+    main()

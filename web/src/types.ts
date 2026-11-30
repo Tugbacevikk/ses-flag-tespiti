@@ -1,0 +1,50 @@
+// Backend ile frontend arasındaki veri sözleşmesi.
+// FastAPI tarafı da birebir bu şekli döndürmeli (README > API sözleşmesi).
+
+export const FLAG_TURLERI = ['SIKAYET', 'IPTAL', 'KUFUR'] as const
+export type FlagTuru = (typeof FLAG_TURLERI)[number]
+
+/** BILOU etiketi: "O", "B-SIKAYET", "I-IPTAL", "L-KUFUR", "U-SIKAYET" ... */
+export type Etiket = string
+
+export interface Kelime {
+  metin: string
+  bas: number // saniye
+  bit: number // saniye
+  etiket: Etiket
+}
+
+export interface Sira {
+  konusmaci: string // "MUSTERI" | "TEMSILCI" | "SPEAKER_00" ...
+  bas: number
+  bit: number
+  kelimeler: Kelime[]
+}
+
+/** POST /api/analiz cevabı */
+export interface AnalizSonucu {
+  dosya: string
+  sure: number
+  siralar: Sira[]
+}
+
+/** Arayüzün BILOU etiketlerinden türettiği flag */
+export interface Flag {
+  tur: FlagTuru
+  metin: string
+  bas: number
+  bit: number
+  siraIndex: number
+  kelimeBas: number
+  kelimeBit: number
+}
+
+/** data/bilou/veri.jsonl satırı (src/donustur.py çıktısı) */
+export interface VeriSatiri {
+  id: string
+  konusmaci: string
+  tokenler: string[]
+  etiketler: Etiket[]
+  kontrol?: boolean
+  [ek: string]: unknown
+}
