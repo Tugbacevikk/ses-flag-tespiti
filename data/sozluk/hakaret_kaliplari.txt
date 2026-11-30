@@ -1,0 +1,34 @@
+# Küfür/hakaret ekleme kalıpları — SADECE eğitim verisi üretimi için (src/kufur_ekle.py).
+# LLM'ler küfür yazmaktan kaçındığı için KUFUR örnekleri azdır; bu kalıplar müşteri cümlesine eklenir.
+# [köşeli parantez] içindeki kısım KUFUR öbeğidir, geri kalanı bağlamdır.
+# Bu liste çalışan sistemde kural olarak KULLANILMAZ; model bağlamdan öğrenir.
+[Salak] sistem!
+[Salak] mısınız siz?
+[Aptal] herifler!
+Siz ne [beceriksiz] insanlarsınız.
+[Beceriksizsiniz] hepiniz!
+[Gerizekalı] mısınız?
+[Gerizekalılar]!
+[Beyinsiz] misiniz siz?
+[Rezil] şirket!
+[Rezilsiniz]!
+[Şerefsizler]!
+[Haysiyetsiz] şirket!
+[Pislik] herifler!
+[Dangalak] mısınız?
+[Avanak] mısınız siz?
+[Lanet olsun] size!
+[Defolun] gidin!
+[Geberin] emi!
+[Embesil] misiniz?
+[Siktir] git!
+[Hassiktir]!
+[Amk] ya!
+Ne [boktan] bir şirket!
+[Boktan] hizmet!
+[Allah belanızı versin]!
+[Kahrolun]!
+Sizin gibi [dolandırıcılar] yüzünden!
+[Hırsızlar]!
+[Soytarı] mısınız siz?
+[Ahmak] mısınız?

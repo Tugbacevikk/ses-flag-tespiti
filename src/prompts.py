@@ -1,69 +1,155 @@
-"""Diyalog üreten LLM için prompt'lar."""
+"""LLM prompt'ları. Üretim iki adımda yapılır:
+
+1. DİYALOG: LLM sadece konuşmayı yazar, etiketlemez.
+2. ETİKET: Her müşteri sırası ayrı ayrı, kelimeleri NUMARALANMIŞ olarak LLM'e verilir;
+   LLM metin kopyalamaz, kelime numarası döndürür (bas, bit). Böylece "flag metni bulunamadı" hatası olmaz.
+   Çıktı JSON şemasıyla sınırlandırılır: tür sadece SIKAYET / IPTAL / KUFUR olabilir.
+"""
 from __future__ import annotations
 
 import json
 
-SISTEM_PROMPTU = """Sen Türkçe çağrı merkezi konuşmaları yazan ve etiketleyen bir veri üreticisisin.
-Ürettiğin veri, konuşmalarda şikâyet, iptal ve küfür tespit eden bir modeli eğitmek için kullanılacak.
+from bilou import ETIKETLER
 
-KONUŞMA KURALLARI
-- Konuşma telefonda geçiyor; yazı dili değil, gerçek konuşma dili kullan.
-- Doğal ol: yarım cümleler, tekrarlar, "yani", "şey", "ıı", "abi", "hanımefendi" gibi ifadeler olabilir.
-- Gerçek kişi adı, TC no, telefon no kullanma; gerekirse uydur ve sıradan tut.
-- Konuşma "TEMSILCI" ile başlar, TEMSILCI ve MUSTERI sırayla konuşur.
+# ---------------------------------------------------------------- 1. diyalog
 
-ETİKETLEME KURALLARI (sadece MUSTERI sırası etiketlenir, TEMSILCI asla)
-- SIKAYET: Ürün, hizmet veya personelden memnuniyetsizlik ya da yaşanan bir sorun.
-  Etiketle: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse ilgilenmedi".
-  Etiketleme: bilgi soruları ("faturam ne zaman gelir?"), memnuniyetsizlik içermeyen destek talepleri.
-- IPTAL: Hizmet/abonelik/sipariş sonlandırma isteği, niyeti, tehdidi veya iptale yönelik soru.
-  Etiketle: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "başka operatöre geçerim",
-  "iptal edersem ceza öder miyim?".
-  Etiketleme: niyetsiz durum soruları ("siparişim iptal mi oldu?").
-- KUFUR: Küfür, hakaret ve aşağılayıcı ifadeler, hafif hakaretler dahil ("salak", "beceriksizsiniz", "rezalet").
-  "berbat bir hizmet" gibi sert ama hakaret olmayan ifadeler KUFUR değil, SIKAYET'tir.
-- Flag metni, konuşma metninden BİREBİR kopyalanmış bir parça olmalı (aynı kelimeler, aynı sıra).
-- Flag sınırı: anlamı taşıyan en kısa öbek. Baştaki/sondaki "yani", "ya", "abi" ve noktalama dahil değil.
-- İçinde küfür geçen bir şikâyet varsa: şikâyeti bütün olarak SIKAYET, küfür kelimesini ayrıca KUFUR olarak ver.
+DIYALOG_SISTEM = """Sen Türkçe çağrı merkezi konuşmaları yazan bir senaristsin.
+Yazdığın konuşmalar, telefon görüşmelerinden şikâyet, iptal ve küfür tespit eden bir modeli eğitmek için kullanılacak.
 
-ÇIKTI: Sadece aşağıdaki JSON'u ver, başka hiçbir şey yazma.
-{
-  "siralar": [
-    {"konusmaci": "TEMSILCI", "metin": "...", "flagler": []},
-    {"konusmaci": "MUSTERI", "metin": "...", "flagler": [{"tur": "SIKAYET", "metin": "..."}]}
-  ]
-}"""
+KURALLAR
+- Dil: doğal, akıcı, dil bilgisi doğru, günlük konuşma Türkçesi. Çeviri gibi duran cümleler kurma.
+- Gerçek telefon konuşması gibi: kısa cümleler, yer yer "yani", "şey", "bakın", "abi", "hanımefendi" olabilir; ama ölçülü.
+- Kelimeleri harf harf bölme, "..." ile kekeleme yazma (ör. "Mer... hem..." YAZMA).
+- Temsilci kibar ve profesyoneldir. Müşterinin tavrı senaryoda verilir.
+- Gerçek kişi, şirket veya marka adı kullanma. Kimlik no, telefon no, IBAN, kart no gibi uzun numaralar YAZMA;
+  gerekirse "abone numaram elimde değil" gibi geç.
+- Konuşma TEMSILCI ile başlar; TEMSILCI ve MUSTERI sırayla konuşur.
+- Senaryoda istenen davranışlar konuşmanın İÇİNDE, doğal bir yerde geçsin.
 
-_FLAG_ACIKLAMA = {
-    "SIKAYET": "müşteri en az bir kez şikâyet etsin",
-    "IPTAL": "müşteri en az bir kez iptal isteğini, niyetini veya tehdidini dile getirsin",
-    "KUFUR": "müşteri en az bir kez küfür veya hakaret etsin",
+ÇIKTI: sadece JSON: {"siralar": [{"konusmaci": "TEMSILCI", "metin": "..."}, {"konusmaci": "MUSTERI", "metin": "..."}]}
+
+ÖRNEK (kısa, tarz için):
+{"siralar": [
+ {"konusmaci": "TEMSILCI", "metin": "İyi günler, müşteri hizmetleri, ben Selin. Nasıl yardımcı olabilirim?"},
+ {"konusmaci": "MUSTERI", "metin": "İyi günler. Üç gündür internetim çekmiyor, dün de aradım ama kimse geri dönmedi."},
+ {"konusmaci": "TEMSILCI", "metin": "Çok üzgünüm, hemen kontrol ediyorum. Bölgenizde bir arıza kaydı görünüyor."},
+ {"konusmaci": "MUSTERI", "metin": "Hep aynı şeyi söylüyorsunuz. Böyle giderse başka firmaya geçeceğim, haberiniz olsun."}
+]}"""
+
+_DAVRANIS = {
+    "SIKAYET": "müşteri en az bir kez bir sorunu veya memnuniyetsizliğini dile getirsin",
+    "IPTAL": "müşteri en az bir kez aboneliği/siparişi/hizmeti iptal etmek, kapatmak ya da başka firmaya geçmek istediğini söylesin",
+    "KUFUR": "müşteri sinirlenip en az bir kez hakaret etsin (ör. 'beceriksizsiniz', 'salak sistem', 'rezalet')",
 }
 
 _TUZAK = (
-    "Bu bir TUZAK diyalog: müşteri hiçbir gerçek şikâyet, iptal talebi veya küfür içermesin, "
-    "AMA flag'e benzeyen ifadeler kullansın. Örneğin 'iptal', 'sorun', 'şikâyet' kelimeleri bilgi "
-    "sorusu içinde geçsin ('siparişim iptal mi oldu?', 'geçen ay yaşadığım sorun çözüldü, teşekkürler'), "
-    "ya da temsilci bu kelimeleri kullansın. Tüm flag listeleri boş olmalı."
+    "Bu bir TUZAK konuşma: müşteri gerçekte şikâyet etmesin, iptal istemesin, hakaret etmesin; "
+    "AMA 'iptal', 'sorun', 'şikâyet', 'kapatmak' gibi kelimeler masum anlamda geçsin. Örnekler: "
+    "'siparişim iptal mi oldu acaba?', 'geçen ay yaşadığım sorun çözüldü, teşekkür ederim', "
+    "'uygulamadan nasıl şikâyet kaydı açabilirim?', 'otomatik ödemeyi kapatmak değil, kartı değiştirmek istiyorum'."
 )
 
 
-def kullanici_promptu(s: dict) -> str:
+def diyalog_promptu(s: dict) -> str:
     if s["flagler"] == ["TUZAK"]:
-        flag_metni = _TUZAK
+        davranis = _TUZAK
     elif not s["flagler"]:
-        flag_metni = "Sıradan bir çağrı: müşteri hiç şikâyet etmesin, iptal istemesin, küfür etmesin."
+        davranis = "Sıradan bir çağrı: müşteri bilgi alsın veya bir işlem yaptırsın; şikâyet, iptal, hakaret YOK."
     else:
-        flag_metni = "; ".join(_FLAG_ACIKLAMA[f] for f in s["flagler"]) + "."
+        davranis = "; ".join(_DAVRANIS[f] for f in s["flagler"]) + "."
     return (
-        f"Sektör: {s['sektor']}\n"
-        f"Konu: {s['konu']}\n"
-        f"Müşteri: {s['musteri_tipi']}\n"
-        f"Konuşma tarzı: {s['konusma_tarzi']}\n"
-        f"Yaklaşık {s['sira_sayisi']} konuşma sırası.\n"
-        f"Flag'ler: {flag_metni}\n"
-        "Kuralları uygula ve sadece JSON döndür."
+        f"Sektör: {s['sektor']}\nKonu: {s['konu']}\nMüşterinin tavrı: {s['musteri_tipi']}\n"
+        f"Konuşma tarzı: {s['konusma_tarzi']}\nYaklaşık {s['sira_sayisi']} konuşma sırası.\n"
+        f"Senaryo: {davranis}\nSadece JSON döndür."
     )
+
+
+DIYALOG_SEMASI = {
+    "type": "object",
+    "properties": {
+        "siralar": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "konusmaci": {"type": "string", "enum": ["TEMSILCI", "MUSTERI"]},
+                    "metin": {"type": "string"},
+                },
+                "required": ["konusmaci", "metin"],
+            },
+        }
+    },
+    "required": ["siralar"],
+}
+
+# ---------------------------------------------------------------- 2. etiket
+
+ETIKET_SISTEM = """Sen çağrı merkezi konuşmalarını etiketleyen dikkatli bir uzmansın.
+Sana müşterinin tek bir konuşma sırası, kelimeleri NUMARALANMIŞ olarak verilir (ör. "0:Merhaba 1:faturam ...").
+Görevin: aşağıdaki türlerdeki ifadeleri bulup başlangıç ve bitiş kelime NUMARASINI vermek.
+
+TÜRLER
+- SIKAYET: Ürün, hizmet veya personelden memnuniyetsizlik ya da yaşanan somut bir sorun.
+  EVET: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse geri dönmedi", "hep aynı şeyi söylüyorsunuz".
+  HAYIR: bilgi soruları ("faturam ne zaman gelir?"), sorunsuz işlem talepleri, dolgu sözcükleri ("işte", "yani"),
+  tek başına anlamsız parçalar ("10 gün!").
+- IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
+  EVET: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "başka firmaya geçeceğim", "iptal edersem ceza öder miyim".
+  HAYIR: niyetsiz durum soruları ("siparişim iptal mi oldu?"), "evet", "hemen" gibi tek başına anlamsız parçalar.
+- KUFUR: Küfür, hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezil", "gerizekalı".
+  HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?").
+
+KURALLAR
+- Öbek, anlamı taşıyan EN KISA kelime aralığıdır. Baştaki/sondaki "ya", "yani", "abi", "işte" ve noktalama dahil edilmez.
+- Aynı kelime iki türe birden konmaz. Tek istisna: şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR,
+  şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir (ör. "bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET).
+- Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver.
+- Emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
+- Önceki temsilci cümlesi sadece bağlam içindir, onu etiketleme.
+
+ÇIKTI: sadece JSON: {"flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}"""
+
+ETIKET_ORNEKLERI = [
+    ("Nasıl yardımcı olabilirim?",
+     "Merhaba, üç gündür internetim çekmiyor, ne zaman düzelecek?",
+     {"flagler": [{"tur": "SIKAYET", "bas": 2, "bit": 5}]}),
+    ("Başka bir isteğiniz var mı?",
+     "Siparişim iptal mi oldu acaba, bir de faturam ne zaman gelir?",
+     {"flagler": []}),
+    ("Kaydınızı aldım efendim.",
+     "Bu salak sistem yine çöktü, aboneliğimi iptal edin artık!",
+     {"flagler": [{"tur": "KUFUR", "bas": 1, "bit": 1}, {"tur": "SIKAYET", "bas": 2, "bit": 4},
+                  {"tur": "IPTAL", "bas": 6, "bit": 8}]}),
+]
+
+
+def numarala(kelimeler: list[str]) -> str:
+    return " ".join(f"{i}:{k}" for i, k in enumerate(kelimeler))
+
+
+def etiket_promptu(onceki: str | None, kelimeler: list[str]) -> str:
+    return (f"Önceki temsilci cümlesi (bağlam): {onceki or '-'}\n"
+            f"Müşteri: {numarala(kelimeler)}\nSadece JSON döndür.")
+
+
+ETIKET_SEMASI = {
+    "type": "object",
+    "properties": {
+        "flagler": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "tur": {"type": "string", "enum": list(ETIKETLER)},
+                    "bas": {"type": "integer", "minimum": 0},
+                    "bit": {"type": "integer", "minimum": 0},
+                },
+                "required": ["tur", "bas", "bit"],
+            },
+        }
+    },
+    "required": ["flagler"],
+}
 
 
 def json_ayikla(cevap: str) -> dict:

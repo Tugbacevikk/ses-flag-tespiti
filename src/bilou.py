@@ -50,10 +50,17 @@ def bilou_cevir(metin: str, flagler: list[dict]) -> tuple[list[str], list[str], 
         if tur not in ONCELIK:
             uyarilar.append(f"bilinmeyen tür: {tur!r}")
             continue
-        yer = span_bul(metin, f.get("metin", ""), kullanilan)
-        if yer is None:
-            uyarilar.append(f"bulunamadı: {f.get('metin')!r}")
-            continue
+        if isinstance(f.get("bas"), int) and isinstance(f.get("bit"), int):
+            # kelime numarasıyla verilmiş öbek (yeni uret.py çıktısı)
+            if not 0 <= f["bas"] <= f["bit"] < len(tokenler):
+                uyarilar.append(f"geçersiz aralık: {f['bas']}-{f['bit']}")
+                continue
+            yer = (tokenler[f["bas"]][1], tokenler[f["bit"]][2])
+        else:
+            yer = span_bul(metin, f.get("metin", ""), kullanilan)
+            if yer is None:
+                uyarilar.append(f"bulunamadı: {f.get('metin')!r}")
+                continue
         kullanilan.add(yer)
         bas, bit = yer
         for i, (tok, tb, tbit) in enumerate(tokenler):

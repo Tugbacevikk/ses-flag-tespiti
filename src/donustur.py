@@ -23,6 +23,8 @@ def main() -> None:
     ap.add_argument("--cikti", default="data/bilou/veri.jsonl")
     ap.add_argument("--sorunlu", default="data/bilou/sorunlu.jsonl",
                     help="flag'i metinde bulunamayan sıralar buraya yazılır (elle kontrol için)")
+    ap.add_argument("--eksik-atla", action="store_true",
+                    help="senaryoda istenip etiketlenmemiş tür olan diyalogları atla (gözden kaçmış flag riski)")
     args = ap.parse_args()
 
     Path(args.cikti).parent.mkdir(parents=True, exist_ok=True)
@@ -34,6 +36,16 @@ def main() -> None:
         for satir in gf:
             dlg = json.loads(satir)
             sayac["diyalog"] += 1
+            if dlg.get("kisisel_veri"):
+                sayac["kisisel_veri_atlandi"] += 1  # kimlik/telefon benzeri numara: eğitime alma
+                continue
+            for tur in dlg.get("eksik_flagler", []):
+                sayac[f"eksik_{tur}"] += 1
+            if args.eksik_atla and dlg.get("eksik_flagler"):
+                sayac["eksik_diyalog_atlandi"] += 1
+                continue
+            sayac["kufur_eklendi"] += bool(dlg.get("kufur_eklendi"))
+            sayac["gecersiz_etiket_atildi"] += dlg.get("gecersiz_etiket", 0)
             for n, sira in enumerate(dlg["siralar"]):
                 konusmaci = sira.get("konusmaci", "").upper()
                 flagler = sira.get("flagler") or []

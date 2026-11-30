@@ -1,11 +1,18 @@
-"""LLM ile etiketli sentetik çağrı diyalogları üretir.
+"""LLM ile etiketli sentetik çağrı diyalogları üretir (iki adımlı: önce diyalog, sonra etiket).
 
 OpenAI uyumlu her API ile çalışır: Ollama (yerel, ücretsiz), vLLM, OpenAI, OpenRouter...
 
-Örnek (yerel Ollama):
-    set LLM_BASE_URL=http://localhost:11434/v1
-    set LLM_MODEL=qwen2.5:14b
-    python src/uret.py --adet 50 --cikti data/raw/diyaloglar.jsonl
+    $env:LLM_BASE_URL="http://localhost:11434/v1"; $env:LLM_MODEL="qwen2.5:7b"
+    python src/uret.py --adet 10 --cikti data/raw/diyaloglar.jsonl
+
+Diyalog ve etiket için farklı model kullanılabilir (etiketleme daha zor iştir):
+    $env:LLM_ETIKET_MODEL="qwen2.5:14b"
+
+Her kayıtta kalite alanları tutulur:
+    eksik_flagler   : senaryoda istenip etiketlerde çıkmayan türler (LLM istenen davranışı yazmamış ya da etiketleyememiş)
+    kufur_eklendi   : KUFUR istenip LLM yazmadığı için hakaret kalıbı eklendi mi
+    kisisel_veri    : metinde kimlik/telefon/IBAN benzeri numara var mı (bu kayıtlar donustur.py'de atlanır)
+    gecersiz_etiket : LLM'in verdiği geçersiz aralık sayısı (atıldı)
 """
 from __future__ import annotations
 
@@ -13,15 +20,170 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
-
-from openai import OpenAI
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
-from prompts import SISTEM_PROMPTU, json_ayikla, kullanici_promptu  # noqa: E402
+from bilou import ETIKETLER, tokenize  # noqa: E402
+from prompts import (  # noqa: E402
+    DIYALOG_SEMASI, DIYALOG_SISTEM, ETIKET_ORNEKLERI, ETIKET_SEMASI, ETIKET_SISTEM,
+    diyalog_promptu, etiket_promptu, json_ayikla,
+)
 from senaryo import senaryo_uret  # noqa: E402
+
+KOK = Path(__file__).parent.parent
+LLM = Callable[[str, list[dict], dict, str], dict]  # (sistem, mesajlar, şema, model) → JSON
+
+# 10+ haneli numara (TC, telefon, abone no), IBAN, kart numarası
+KISISEL_VERI = re.compile(r"\b\d[\d ]{9,}\d\b|\bTR\d{2}[\d ]{10,}|\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b", re.I)
+
+
+# ---------------------------------------------------------------- LLM bağlantısı
+
+def openai_llm(sicaklik: float) -> LLM:
+    from openai import OpenAI
+
+    client = OpenAI(base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
+                    api_key=os.getenv("LLM_API_KEY", "ollama"))
+    sema_destegi = {"var": True}
+
+    def cagir(sistem: str, mesajlar: list[dict], sema: dict, model: str) -> dict:
+        tum = [{"role": "system", "content": sistem}, *mesajlar]
+        if sema_destegi["var"]:
+            try:  # JSON şemasıyla sınırlı çıktı (Ollama ≥ 0.5, OpenAI destekler)
+                r = client.chat.completions.create(
+                    model=model, temperature=sicaklik, messages=tum,
+                    response_format={"type": "json_schema", "json_schema": {"name": "cikti", "schema": sema}},
+                )
+                return json_ayikla(r.choices[0].message.content)
+            except Exception as e:  # noqa: BLE001
+                if "response_format" not in str(e) and "json_schema" not in str(e):
+                    raise
+                print("  ! sunucu JSON şemasını desteklemiyor, serbest JSON moduna geçiliyor")
+                sema_destegi["var"] = False
+        r = client.chat.completions.create(model=model, temperature=sicaklik, messages=tum,
+                                           response_format={"type": "json_object"})
+        return json_ayikla(r.choices[0].message.content)
+
+    return cagir
+
+
+def tekrarla(fn, deneme: int = 3):
+    for i in range(deneme):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"  deneme {i + 1} hata: {e}")
+            time.sleep(1)
+    return None
+
+
+# ---------------------------------------------------------------- adımlar
+
+def diyalog_yaz(llm: LLM, model: str, s: dict) -> list[dict]:
+    veri = llm(DIYALOG_SISTEM, [{"role": "user", "content": diyalog_promptu(s)}], DIYALOG_SEMASI, model)
+    siralar = [{"konusmaci": str(x.get("konusmaci", "")).upper(), "metin": str(x.get("metin", "")).strip()}
+               for x in veri.get("siralar", [])]
+    siralar = [x for x in siralar if x["metin"] and x["konusmaci"] in ("TEMSILCI", "MUSTERI")]
+    if sum(x["konusmaci"] == "MUSTERI" for x in siralar) < 2:
+        raise ValueError("diyalogda yeterli müşteri sırası yok")
+    return siralar
+
+
+def _ornek_mesajlar() -> list[dict]:
+    m = []
+    for onceki, metin, cevap in ETIKET_ORNEKLERI:
+        m.append({"role": "user", "content": etiket_promptu(onceki, [t[0] for t in tokenize(metin)])})
+        m.append({"role": "assistant", "content": json.dumps(cevap, ensure_ascii=False)})
+    return m
+
+
+def sira_etiketle(llm: LLM, model: str, onceki: str | None, metin: str) -> tuple[list[dict], int]:
+    """Bir müşteri sırasını etiketler. (geçerli flagler, atılan geçersiz flag sayısı) döner."""
+    kelimeler = [t[0] for t in tokenize(metin)]
+    if not kelimeler:
+        return [], 0
+    veri = llm(ETIKET_SISTEM, _ornek_mesajlar() + [{"role": "user", "content": etiket_promptu(onceki, kelimeler)}],
+               ETIKET_SEMASI, model)
+    gecerli, gecersiz, dolu = [], 0, set()
+    for f in veri.get("flagler", []):
+        try:
+            tur, bas, bit = str(f["tur"]).upper(), int(f["bas"]), int(f["bit"])
+        except (KeyError, TypeError, ValueError):
+            gecersiz += 1
+            continue
+        if tur not in ETIKETLER or not 0 <= bas <= bit < len(kelimeler):
+            gecersiz += 1
+            continue
+        # noktalamayı kenarlardan kırp
+        while bas <= bit and not re.search(r"\w", kelimeler[bas]):
+            bas += 1
+        while bit >= bas and not re.search(r"\w", kelimeler[bit]):
+            bit -= 1
+        aralik = set(range(bas, bit + 1))
+        if bas > bit or (aralik & dolu and tur != "KUFUR"):
+            gecersiz += 1  # boş ya da başka bir öbekle çakışıyor (KUFUR hariç; o öncelikli)
+            continue
+        dolu |= aralik
+        gecerli.append({"tur": tur, "bas": bas, "bit": bit, "metin": " ".join(kelimeler[bas: bit + 1])})
+    return gecerli, gecersiz
+
+
+def kaliplari_oku(yol: Path) -> list[str]:
+    if not yol.exists():
+        return []
+    return [l.strip() for l in yol.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+
+
+def kufur_ekle(sira: dict, kalip: str) -> None:
+    """Müşteri sırasının sonuna hakaret kalıbı ekler ve KUFUR öbeğini kelime numarasıyla işaretler."""
+    temiz = kalip.replace("[", "").replace("]", "")
+    oncesi = kalip[: kalip.index("[")]
+    oz = kalip[kalip.index("[") + 1: kalip.index("]")]
+    eski_kelime = len(tokenize(sira["metin"]))
+    sira["metin"] = sira["metin"].rstrip() + " " + temiz
+    bas = eski_kelime + len(tokenize(oncesi))
+    bit = bas + len(tokenize(oz)) - 1
+    sira.setdefault("flagler", []).append({"tur": "KUFUR", "bas": bas, "bit": bit, "metin": oz})
+
+
+def diyalog_uret(llm: LLM, diyalog_modeli: str, etiket_modeli: str, s: dict, kaliplar: list[str],
+                 rng: random.Random) -> dict:
+    siralar = diyalog_yaz(llm, diyalog_modeli, s)
+    gecersiz = 0
+    onceki = None
+    for sira in siralar:
+        if sira["konusmaci"] == "MUSTERI":
+            sonuc = tekrarla(lambda: sira_etiketle(llm, etiket_modeli, onceki, sira["metin"]))
+            if sonuc is None:
+                raise ValueError("etiketleme başarısız")
+            sira["flagler"], g = sonuc
+            gecersiz += g
+        else:
+            sira["flagler"] = []
+            onceki = sira["metin"]
+
+    istenen = set(s["flagler"]) & set(ETIKETLER)
+    bulunan = {f["tur"] for x in siralar for f in x["flagler"]}
+    kufur_eklendi = False
+    if "KUFUR" in istenen and "KUFUR" not in bulunan and kaliplar:
+        musteri = [x for x in siralar if x["konusmaci"] == "MUSTERI"]
+        sikayetli = [x for x in musteri if any(f["tur"] == "SIKAYET" for f in x["flagler"])]
+        kufur_ekle(rng.choice(sikayetli or musteri), rng.choice(kaliplar))
+        kufur_eklendi = True
+        bulunan.add("KUFUR")
+
+    return {
+        "siralar": siralar,
+        "eksik_flagler": sorted(istenen - bulunan),
+        "beklenmeyen_flagler": sorted(bulunan - istenen),
+        "kufur_eklendi": kufur_eklendi,
+        "kisisel_veri": any(KISISEL_VERI.search(x["metin"]) for x in siralar),
+        "gecersiz_etiket": gecersiz,
+    }
 
 
 def main() -> None:
@@ -29,14 +191,15 @@ def main() -> None:
     ap.add_argument("--adet", type=int, default=20)
     ap.add_argument("--cikti", default="data/raw/diyaloglar.jsonl")
     ap.add_argument("--tohum", type=int, default=42, help="aynı tohum = aynı senaryolar")
-    ap.add_argument("--sicaklik", type=float, default=0.9)
+    ap.add_argument("--sicaklik", type=float, default=0.8)
+    ap.add_argument("--kaliplar", default=str(KOK / "data/sozluk/hakaret_kaliplari.txt"))
+    ap.add_argument("--kufur-ekleme-yok", action="store_true", help="hakaret kalıbı eklemeyi kapat")
     args = ap.parse_args()
 
-    client = OpenAI(
-        base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
-        api_key=os.getenv("LLM_API_KEY", "ollama"),
-    )
-    model = os.getenv("LLM_MODEL", "qwen2.5:14b")
+    diyalog_modeli = os.getenv("LLM_MODEL", "qwen2.5:7b")
+    etiket_modeli = os.getenv("LLM_ETIKET_MODEL", diyalog_modeli)
+    llm = openai_llm(args.sicaklik)
+    kaliplar = [] if args.kufur_ekleme_yok else kaliplari_oku(Path(args.kaliplar))
     rng = random.Random(args.tohum)
 
     cikti = Path(args.cikti)
@@ -49,30 +212,21 @@ def main() -> None:
     with cikti.open("a", encoding="utf-8") as f:
         for i in range(mevcut, mevcut + args.adet):
             s = senaryo_uret(rng)
-            for deneme in range(3):
-                try:
-                    cevap = client.chat.completions.create(
-                        model=model,
-                        temperature=args.sicaklik,
-                        messages=[
-                            {"role": "system", "content": SISTEM_PROMPTU},
-                            {"role": "user", "content": kullanici_promptu(s)},
-                        ],
-                    ).choices[0].message.content
-                    veri = json_ayikla(cevap)
-                    if not veri.get("siralar"):
-                        raise ValueError("boş diyalog")
-                    kayit = {"id": f"dlg_{i:05d}", "senaryo": s, "model": model, **veri}
-                    f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
-                    f.flush()
-                    basarili += 1
-                    print(f"[{i}] ok  {s['sektor']} / {s['flagler']}")
-                    break
-                except Exception as e:  # noqa: BLE001
-                    print(f"[{i}] deneme {deneme + 1} hata: {e}")
-                    time.sleep(1)
-            else:
+            t = time.time()
+            sonuc = tekrarla(lambda: diyalog_uret(llm, diyalog_modeli, etiket_modeli, s, kaliplar, rng))
+            if sonuc is None:
                 hatali += 1
+                print(f"[{i}] BAŞARISIZ {s['sektor']} / {s['flagler']}")
+                continue
+            kayit = {"id": f"dlg_{i:05d}", "senaryo": s, "diyalog_modeli": diyalog_modeli,
+                     "etiket_modeli": etiket_modeli, **sonuc}
+            f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
+            f.flush()
+            basarili += 1
+            notlar = [f"eksik={sonuc['eksik_flagler']}" if sonuc["eksik_flagler"] else "",
+                      "küfür eklendi" if sonuc["kufur_eklendi"] else "",
+                      "KİŞİSEL VERİ" if sonuc["kisisel_veri"] else ""]
+            print(f"[{i}] ok {time.time() - t:4.0f}sn  {s['sektor']} / {s['flagler']}  {' '.join(n for n in notlar if n)}")
 
     print(f"\nBitti: {basarili} başarılı, {hatali} hatalı → {cikti}")
 
