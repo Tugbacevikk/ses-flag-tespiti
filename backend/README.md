@@ -30,6 +30,13 @@ Arayüz geliştirme sunucusu (`web/`, `npm run dev`) `/api` isteklerini otomatik
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kayıtta sol, sağ kanal |
 | `MONO_ROL` | `BILINMIYOR` | tek kanallı kayıtta konuşmacı |
 | `MAX_DOSYA_MB` | 200 | |
+| `VERI_DIR` | `data/bilou` | Veri İnceleme ekranının açtığı/kaydettiği BILOU dosyaları |
+
+## Veri İnceleme
+
+Arayüzdeki Veri İnceleme ekranı backend açıkken `VERI_DIR` klasöründeki `.jsonl` dosyalarını listeler.
+Düzeltmeler her onaydan 1,5 sn sonra `<ad>_kontrollu.jsonl` olarak aynı klasöre kaydedilir (asıl dosyaya dokunulmaz);
+dosya yeniden açılınca kaldığı yerden devam edilir. Bu klasör git'e girmez: kontrollü dosyaların yedeğini al.
 
 ## Akış
 

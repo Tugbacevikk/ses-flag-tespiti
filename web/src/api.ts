@@ -1,5 +1,5 @@
 import { demoAnaliz } from './demo'
-import type { AnalizSonucu } from './types'
+import type { AnalizSonucu, VeriSatiri } from './types'
 
 /**
  * Backend adresi. Boşsa aynı adres kullanılır (geliştirmede Vite /api isteklerini localhost:8000'e aktarır,
@@ -81,4 +81,32 @@ export async function analizEt(dosya: File, onDurum?: (d: IsDurumu['durum']) => 
 export async function ornekAnaliz(): Promise<AnalizSonucu> {
   await new Promise((r) => setTimeout(r, 600))
   return { ...demoAnaliz(), ornek: true }
+}
+
+// ---------------------------------------------------------------- Veri İnceleme dosyaları (data/bilou)
+
+export interface VeriDosyasi {
+  ad: string
+  satir: number
+  kontrollu: { kontrol_edilen: number; duzeltilen: number; son_kayit: number } | null
+}
+
+export async function veriListesi(): Promise<{ klasor: string; dosyalar: VeriDosyasi[] } | null> {
+  try {
+    return await istek('/api/veri', undefined, 5000)
+  } catch {
+    return null
+  }
+}
+
+export async function veriAc(ad: string): Promise<{ ad: string; kaynak: string; satirlar: VeriSatiri[] }> {
+  return istek(`/api/veri/${encodeURIComponent(ad)}`)
+}
+
+export async function veriKaydet(ad: string, satirlar: VeriSatiri[]): Promise<{ ad: string; kaydedildi: string }> {
+  return istek(`/api/veri/${encodeURIComponent(ad)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ satirlar }),
+  })
 }

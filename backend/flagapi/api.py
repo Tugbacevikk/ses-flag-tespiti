@@ -13,12 +13,17 @@ Uçlar:
   POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
   GET  /api/reports/summary          özet: flag sayıları, inceleme doğruluk oranları
   GET  /api/saglik                   sistem durumu
+  GET  /api/veri                     data/bilou'daki etiketli veri dosyaları (Veri İnceleme)
+  GET  /api/veri/{ad}                dosyanın satırları (kontrollü kopyası varsa o: kaldığın yerden)
+  PUT  /api/veri/{ad}                incelenmiş satırları data/bilou/<ad>_kontrollu.jsonl olarak kaydet
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import os
+import re
 import shutil
 import tempfile
 from contextlib import asynccontextmanager
@@ -41,6 +46,12 @@ from .stt import Stt, stt_kur
 log = logging.getLogger(__name__)
 UZANTILAR = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".amr", ".webm", ".wma", ".3gp", ".mp4"}
 TURLER = ("SIKAYET", "IPTAL", "KUFUR")
+ETIKET_SETI = {"O"} | {f"{on}-{t}" for t in TURLER for on in "BILU"}
+_DOSYA_ADI = re.compile(r"^[\w.-]+\.jsonl$")
+
+
+class VeriKaydi(BaseModel):
+    satirlar: list[dict] = Field(..., max_length=200_000)
 
 
 class IncelemeIstegi(BaseModel):
@@ -252,6 +263,76 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                "kesinlik": round(dogru / incelenen, 3) if incelenen else None,
                                "model_kacirdi": eksik.get(t, 0)}
             return {"cagrilar": durumlar, "turler": tur_ozet}
+
+    # -------------------------------------------------------------- Veri İnceleme dosyaları
+    def _veri_yolu(ad: str) -> Path:
+        if not _DOSYA_ADI.match(ad) or ad.startswith("."):
+            raise HTTPException(400, "geçersiz dosya adı")
+        return a.veri_dir / ad
+
+    def _kontrollu_adi(ad: str) -> str:
+        kok = ad.removesuffix(".jsonl")
+        return ad if kok.endswith("_kontrollu") else f"{kok}_kontrollu.jsonl"
+
+    def _oku(yol: Path) -> list[dict]:
+        with yol.open(encoding="utf-8") as f:
+            return [json.loads(l) for l in f if l.strip()]
+
+    @app.get("/api/veri")
+    def veri_listesi():
+        if not a.veri_dir.exists():
+            return {"klasor": str(a.veri_dir), "dosyalar": []}
+        dosyalar = []
+        for yol in sorted(a.veri_dir.glob("*.jsonl")):
+            if yol.stem.endswith("_kontrollu") or yol.stem.startswith("sorunlu"):
+                continue  # kontrollü kopyalar ana dosyanın içinde gösterilir; sorunlu.jsonl BILOU değil
+            kontrollu = a.veri_dir / _kontrollu_adi(yol.name)
+            k = {}
+            if kontrollu.exists():
+                satirlar = _oku(kontrollu)
+                k = {"kontrol_edilen": sum(1 for x in satirlar if x.get("kontrol")),
+                     "duzeltilen": sum(1 for x in satirlar if x.get("kontrol") and x.get("duzeltildi")),
+                     "son_kayit": kontrollu.stat().st_mtime}
+            with yol.open(encoding="utf-8") as f:
+                satir = sum(1 for l in f if l.strip())
+            dosyalar.append({"ad": yol.name, "satir": satir, "kontrollu": k or None})
+        return {"klasor": str(a.veri_dir), "dosyalar": dosyalar}
+
+    @app.get("/api/veri/{ad}")
+    def veri_ac(ad: str):
+        yol = _veri_yolu(ad)
+        if not yol.exists():
+            raise HTTPException(404, f"{ad} yok ({a.veri_dir})")
+        kontrollu = a.veri_dir / _kontrollu_adi(ad)
+        if kontrollu.exists() and kontrollu != yol:
+            # kaldığı yerden: kontrollü kopya + ilk hâlinin etiketleri (neyin düzeltildiğini saymak için)
+            ilk = {x["id"]: x["etiketler"] for x in _oku(yol)}
+            satirlar = _oku(kontrollu)
+            for x in satirlar:
+                x.setdefault("ilk_etiketler", ilk.get(x["id"], x["etiketler"]))
+            return {"ad": ad, "kaynak": kontrollu.name, "satirlar": satirlar}
+        return {"ad": ad, "kaynak": ad, "satirlar": _oku(yol)}
+
+    @app.put("/api/veri/{ad}")
+    def veri_kaydet(ad: str, kayit: VeriKaydi):
+        yol = _veri_yolu(ad)
+        if not yol.exists():
+            raise HTTPException(404, f"{ad} yok")
+        for i, x in enumerate(kayit.satirlar, 1):
+            tok, et = x.get("tokenler"), x.get("etiketler")
+            if not isinstance(x.get("id"), str) or not isinstance(tok, list) or not isinstance(et, list) or len(tok) != len(et):
+                raise HTTPException(422, f"{i}. satır geçersiz (id, tokenler, etiketler aynı uzunlukta olmalı)")
+            if bad := set(et) - ETIKET_SETI:
+                raise HTTPException(422, f"{i}. satırda bilinmeyen etiket: {sorted(bad)}")
+        hedef = a.veri_dir / _kontrollu_adi(ad)
+        gecici = hedef.with_suffix(".jsonl.tmp")
+        with gecici.open("w", encoding="utf-8") as f:   # önce geçici dosya, sonra tek adımda değiştir:
+            for x in kayit.satirlar:                     # yazma yarıda kesilirse eski kayıt bozulmaz
+                x = {k: v for k, v in x.items() if k != "ilk_etiketler"}
+                f.write(json.dumps(x, ensure_ascii=False) + "\n")
+        os.replace(gecici, hedef)
+        return {"kaydedildi": str(hedef), "ad": hedef.name, "satir": len(kayit.satirlar),
+                "kontrol_edilen": sum(1 for x in kayit.satirlar if x.get("kontrol"))}
 
     @app.get("/api/saglik")
     def saglik():

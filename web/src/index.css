@@ -316,3 +316,18 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
   border: 1px solid color-mix(in srgb, var(--sikayet) 35%, transparent);
 }
 .satir-uyarilari li + li { margin-top: 0.2rem; }
+
+.sunucu-dosyalari { display: flex; flex-direction: column; gap: 0.5rem; }
+.sunucu-dosyalari h2 { font-size: 1.15rem; font-weight: 650; }
+.sunucu-dosyalari ul { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.sunucu-dosyalari li {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.8rem 1rem; border-radius: var(--yaricap); background: var(--yuzey); border: 1px solid var(--cizgi); box-shadow: var(--golge);
+}
+.sunucu-dosyalari li > div { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; flex: 1; }
+.sunucu-dosyalari .dosya-ad { font-family: var(--mono); font-size: 0.92rem; }
+.sunucu-dosyalari .ilerleme-cubuk { max-width: 260px; }
+.kayit-durumu { margin: 0.2rem 0 0; text-align: center; color: var(--soluk); }
+.kayit-durumu.kaydedildi { color: #2f9e5b; }
+.kayit-durumu.hata { color: var(--kufur); }
+.dugme:disabled { opacity: 0.6; cursor: default; }

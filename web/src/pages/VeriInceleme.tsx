@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { veriAc, veriKaydet, veriListesi, type VeriDosyasi } from '../api'
 import { DEMO_VERI } from '../demo'
 import { araligiEtiketle, etiketTuru } from '../lib/bilou'
 import { uyarilar } from '../lib/denetim'
@@ -18,10 +19,28 @@ export default function VeriInceleme() {
   const [degisti, setDegisti] = useState(false)
   // yüklendiği andaki etiketler: hangi satırların düzeltildiğini saymak için
   const [orijinal, setOrijinal] = useState<Map<string, string>>(new Map())
-  const yukle = (veri: VeriSatiri[], ad: string) => {
+  // sunucudan açıldıysa (data/bilou) dosya adı: kayıt sunucuya yapılır, indirme gerekmez
+  const [sunucuAdi, setSunucuAdi] = useState<string | null>(null)
+  const [sunucu, setSunucu] = useState<{ klasor: string; dosyalar: VeriDosyasi[] } | null | undefined>(undefined)
+  const yukle = (veri: VeriSatiri[], ad: string, sunucuda: string | null = null) => {
     setSatirlar(veri)
     setDosyaAdi(ad)
-    setOrijinal(new Map(veri.map((x) => [x.id, x.etiketler.join(' ')])))
+    setSunucuAdi(sunucuda)
+    // "ilk_etiketler": kaldığı yerden devam ederken düzeltme sayısı ilk hâline göre hesaplansın
+    setOrijinal(new Map(veri.map((x) => [x.id, ((x.ilk_etiketler as string[] | undefined) ?? x.etiketler).join(' ')])))
+  }
+  const listeyiYenile = useCallback(() => { veriListesi().then(setSunucu) }, [])
+  useEffect(() => { if (!satirlar) listeyiYenile() }, [satirlar, listeyiYenile])
+
+  async function sunucudanAc(ad: string) {
+    setHata(null)
+    try {
+      const d = await veriAc(ad)
+      yukle(d.satirlar, d.kaynak, ad)
+      setDegisti(false)
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : String(e))
+    }
   }
 
   useEffect(() => {
@@ -53,11 +72,40 @@ export default function VeriInceleme() {
   if (!satirlar) {
     return (
       <div className="yukleme-sayfa">
+        {sunucu && (
+          <section className="sunucu-dosyalari" aria-label="Sunucudaki veri dosyaları">
+            <h2>Veri dosyaları</h2>
+            <p className="soluk kucuk"><code>{sunucu.klasor}</code> · kayıtlar aynı klasöre <code>_kontrollu.jsonl</code> olarak yazılır</p>
+            {sunucu.dosyalar.length === 0 && <p className="soluk">Klasörde dosya yok. Önce <code>src/donustur.py</code> çalıştır.</p>}
+            <ul>
+              {sunucu.dosyalar.map((d) => {
+                const k = d.kontrollu
+                return (
+                  <li key={d.ad}>
+                    <div>
+                      <strong className="dosya-ad">{d.ad}</strong>
+                      <span className="soluk kucuk">
+                        {d.satir} satır
+                        {k && ` · ${k.kontrol_edilen} kontrol edildi · ${k.duzeltilen} düzeltildi` +
+                          (k.kontrol_edilen ? ` (%${Math.round((k.duzeltilen / k.kontrol_edilen) * 100)})` : '')}
+                      </span>
+                      {k && <div className="ilerleme-cubuk"><div style={{ width: `${(k.kontrol_edilen / d.satir) * 100}%` }} /></div>}
+                    </div>
+                    <button className="dugme" onClick={() => sunucudanAc(d.ad)}>{k ? 'Kaldığın yerden devam' : 'Aç'}</button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+        {sunucu === null && (
+          <p className="soluk kucuk">Backend bağlı değil: dosyayı aşağıdan seçebilirsin, kontrol edince "Dışa aktar" ile indirirsin.</p>
+        )}
         <label className="birak-alani">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
             <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M14 3v6h6 M8 13h8 M8 17h5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <h2>Eğitim verisini aç</h2>
+          <h2>{sunucu ? 'Ya da bilgisayardan dosya seç' : 'Eğitim verisini aç'}</h2>
           <p className="soluk"><code>data/bilou/veri.jsonl</code> · <code>src/donustur.py</code> çıktısı</p>
           <input type="file" accept=".jsonl,.json,.txt" hidden onChange={(e) => e.target.files?.[0] && dosyaAc(e.target.files[0])} />
         </label>
@@ -70,7 +118,7 @@ export default function VeriInceleme() {
         <div className="adimlar">
           <div><span>1</span>LLM'in etiketlediği diyalogları aç</div>
           <div><span>2</span>Hatalı etiketleri sürükleyip seç, 1·2·3 ile düzelt</div>
-          <div><span>3</span>Kontrol edilmiş veriyi indir, eğitimde kullan</div>
+          <div><span>3</span>Her onayda otomatik kaydedilir (backend varsa); eğitimde kullan</div>
         </div>
       </div>
     )
@@ -80,6 +128,7 @@ export default function VeriInceleme() {
     <Inceleyici
       satirlar={satirlar}
       orijinal={orijinal}
+      sunucuAdi={sunucuAdi}
       dosyaAdi={dosyaAdi}
       onDegis={(s) => { setSatirlar(s); setDegisti(true) }}
       onKaydet={() => setDegisti(false)}
@@ -94,9 +143,10 @@ export default function VeriInceleme() {
   )
 }
 
-function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, degisti }: {
+function Inceleyici({ satirlar, orijinal, sunucuAdi, dosyaAdi, onDegis, onKaydet, onKapat, degisti }: {
   satirlar: VeriSatiri[]
   orijinal: Map<string, string>
+  sunucuAdi: string | null
   dosyaAdi: string
   onDegis: (s: VeriSatiri[]) => void
   onKaydet: () => void
@@ -115,7 +165,8 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
   }, [satirlar])
 
   const [filtre, setFiltre] = useState<Filtre>('hepsi')
-  const [aktifId, setAktifId] = useState(diyaloglar[0]?.id)
+  // kaldığı yerden: ilk kontrol edilmemiş diyalog açılır
+  const [aktifId, setAktifId] = useState(() => (diyaloglar.find((d) => !d.idx.every((i) => satirlar[i].kontrol)) ?? diyaloglar[0])?.id)
   const [secim, setSecim] = useState<Secim | null>(null)
   const [etiketGoster, setEtiketGoster] = useState(false)
   const surukle = useRef(false)
@@ -199,10 +250,32 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
     return () => { window.removeEventListener('keydown', tus); window.removeEventListener('mouseup', birak) }
   }, [etiketle, kontrolEt, gec])
 
+  // sunucuya kayıt: değişiklikten 1,5 sn sonra kendiliğinden (her Enter'da veri kaybolmasın)
+  const [kayit, setKayit] = useState<{ durum: 'bos' | 'kaydediliyor' | 'kaydedildi' | 'hata'; mesaj?: string; zaman?: string }>({ durum: 'bos' })
+  const kaydet = useCallback(async () => {
+    if (!sunucuAdi) return
+    setKayit({ durum: 'kaydediliyor' })
+    try {
+      const r = await veriKaydet(sunucuAdi, satirlar.map((x) => ({ ...x, duzeltildi: orijinal.get(x.id) !== x.etiketler.join(' ') })))
+      setKayit({ durum: 'kaydedildi', mesaj: r.ad, zaman: new Date().toLocaleTimeString('tr-TR') })
+      onKaydet()
+    } catch (e) {
+      setKayit({ durum: 'hata', mesaj: e instanceof Error ? e.message : String(e) })
+    }
+  }, [sunucuAdi, satirlar, orijinal, onKaydet])
+  useEffect(() => {
+    if (!sunucuAdi || !degisti) return
+    const t = setTimeout(kaydet, 1500)
+    return () => clearTimeout(t)
+  }, [sunucuAdi, degisti, kaydet])
+
   function disaAktar() {
     const ad = dosyaAdi.replace(/(\.jsonl)?$/, '').replace(/_kontrollu$/, '') + '_kontrollu.jsonl'
     // her satıra "duzeltildi" eklenir: hangi etiketlerin elle değiştiği eğitim/ölçüm için bilinsin
-    indir(ad, satirlar.map((x) => JSON.stringify({ ...x, duzeltildi: duzeltildiMi(x) })).join('\n') + '\n',
+    indir(ad, satirlar.map((x) => {
+      const { ilk_etiketler: _, ...temiz } = x
+      return JSON.stringify({ ...temiz, duzeltildi: duzeltildiMi(x) })
+    }).join('\n') + '\n',
       'application/x-ndjson')
     setAktarimMesaji(ad)
     onKaydet()
@@ -251,9 +324,24 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
           {filtreli.length === 0 && <li className="soluk kucuk bosluk">Bu filtrede diyalog yok.</li>}
         </ul>
         <div className="liste-alt">
-          <button className="dugme" onClick={disaAktar}>
-            Dışa aktar{degisti && <span className="degisti-nokta" title="Kaydedilmemiş değişiklik" />}
-          </button>
+          {sunucuAdi ? (
+            <>
+              <button className="dugme" onClick={kaydet} disabled={kayit.durum === 'kaydediliyor'}>
+                Kaydet{degisti && <span className="degisti-nokta" title="Kaydedilmemiş değişiklik" />}
+              </button>
+              <p className={`kucuk kayit-durumu ${kayit.durum}`} role="status">
+                {kayit.durum === 'kaydediliyor' && 'Kaydediliyor…'}
+                {kayit.durum === 'kaydedildi' && <>✓ <code>data/bilou/{kayit.mesaj}</code> · {kayit.zaman}</>}
+                {kayit.durum === 'hata' && `Kaydedilemedi: ${kayit.mesaj}`}
+                {kayit.durum === 'bos' && (degisti ? 'Değişiklik var, birazdan kaydedilecek' : 'Her onayda otomatik kaydedilir')}
+              </p>
+              <button className="dugme metin" onClick={disaAktar}>Bilgisayara indir</button>
+            </>
+          ) : (
+            <button className="dugme" onClick={disaAktar}>
+              Dışa aktar{degisti && <span className="degisti-nokta" title="Kaydedilmemiş değişiklik" />}
+            </button>
+          )}
           <button className="dugme metin" onClick={onKapat}>Dosyayı kapat</button>
           {aktarimMesaji && (
             <p className="kucuk aktarim-mesaji" role="status">
