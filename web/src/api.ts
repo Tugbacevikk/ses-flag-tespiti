@@ -2,20 +2,83 @@ import { demoAnaliz } from './demo'
 import type { AnalizSonucu } from './types'
 
 /**
- * VITE_API_URL boşsa demo modunda çalışır (örnek sonuç döner).
- * Backend hazır olunca .env dosyasına yaz:  VITE_API_URL=http://localhost:8000
+ * Backend adresi. Boşsa aynı adres kullanılır (geliştirmede Vite /api isteklerini localhost:8000'e aktarır,
+ * bkz. vite.config.ts). Farklı sunucu için web/.env:  VITE_API_URL=http://sunucu:8000
  */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? ''
-export const DEMO_MODU = !API_URL
 
-export async function analizEt(dosya: File | null): Promise<AnalizSonucu> {
-  if (DEMO_MODU || !dosya) {
-    await new Promise((r) => setTimeout(r, 900)) // gerçekçi bekleme
-    return demoAnaliz(dosya?.name)
+export interface Saglik {
+  durum: string
+  kuyruk: { tur: string; bekleyen: number; islenmekte: number }
+  stt_motoru?: string
+  model_surumu?: string
+}
+
+export interface IsDurumu {
+  id: string
+  cagri_id: string
+  durum: 'sirada' | 'isleniyor' | 'bitti' | 'hata'
+  deneme: number
+  hata: string | null
+}
+
+export class BackendYokHatasi extends Error {}
+
+async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000): Promise<T> {
+  let cevap: Response
+  try {
+    cevap = await fetch(`${API_URL}${yol}`, { ...init, signal: AbortSignal.timeout(zamanAsimiMs) })
+  } catch {
+    throw new BackendYokHatasi(
+      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8000",
+    )
   }
+  const tip = cevap.headers.get('content-type') ?? ''
+  if (!cevap.ok && [502, 503, 504].includes(cevap.status) && !tip.includes('json')) {
+    // ara sunucu (Vite proxy, nginx) var ama arkasındaki backend kapalı
+    throw new BackendYokHatasi(
+      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8000",
+    )
+  }
+  if (!cevap.ok) {
+    const govde = tip.includes('json') ? ((await cevap.json()) as { detail?: unknown }).detail : await cevap.text()
+    throw new Error(`Sunucu hatası (${cevap.status}): ${typeof govde === 'string' ? govde : JSON.stringify(govde)}`)
+  }
+  if (!tip.includes('json')) throw new BackendYokHatasi('Bu adreste backend yok (JSON yerine sayfa döndü).')
+  return cevap.json() as Promise<T>
+}
+
+/** Backend ayakta mı? Değilse null. */
+export async function saglikKontrol(): Promise<Saglik | null> {
+  try {
+    return await istek<Saglik>('/api/saglik', undefined, 3000)
+  } catch {
+    return null
+  }
+}
+
+/** Gerçek analiz: dosyayı yükler, iş bitene kadar durumunu sorar, transkripti döndürür. */
+export async function analizEt(dosya: File, onDurum?: (d: IsDurumu['durum']) => void): Promise<AnalizSonucu> {
   const form = new FormData()
   form.append('dosya', dosya)
-  const cevap = await fetch(`${API_URL}/api/analiz`, { method: 'POST', body: form })
-  if (!cevap.ok) throw new Error(`Sunucu hatası (${cevap.status}): ${await cevap.text()}`)
-  return cevap.json()
+  const { cagri_id, is_id } = await istek<{ cagri_id: string; is_id: string }>(
+    '/api/calls', { method: 'POST', body: form }, 300000,
+  )
+  const son = Date.now() + 30 * 60 * 1000
+  for (let bekleme = 500; ; bekleme = Math.min(bekleme * 1.5, 3000)) {
+    const d = await istek<IsDurumu>(`/api/jobs/${is_id}`)
+    onDurum?.(d.durum)
+    if (d.durum === 'bitti') break
+    if (d.durum === 'hata') throw new Error(`Analiz başarısız: ${d.hata ?? 'bilinmeyen hata'}`)
+    if (Date.now() > son) throw new Error('Analiz 30 dakikada bitmedi; kuyruk dolu olabilir.')
+    await new Promise((r) => setTimeout(r, bekleme))
+  }
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagri_id}/transcript`)
+  return { ...sonuc, cagriId: cagri_id }
+}
+
+/** Örnek (demo) sonuç: backend gerektirmez, açıkça "örnek" olarak işaretlenir. */
+export async function ornekAnaliz(): Promise<AnalizSonucu> {
+  await new Promise((r) => setTimeout(r, 600))
+  return { ...demoAnaliz(), ornek: true }
 }

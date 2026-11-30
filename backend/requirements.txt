@@ -1,0 +1,16 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+sqlalchemy>=2.0
+numpy>=1.26
+soundfile>=0.12
+soxr>=0.3
+sherpa-onnx>=1.10
+redis>=5.0
+# flag modeli (src/tahmin.py): ONNX ile çalışırken torch gerekmez
+transformers>=4.46
+onnxruntime>=1.19
+# test
+pytest
+httpx
+fakeredis>=2.20

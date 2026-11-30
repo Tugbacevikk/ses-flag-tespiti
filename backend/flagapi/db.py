@@ -1,0 +1,122 @@
+"""Veritabanı tabloları (SQLAlchemy). SQLite ile başlar, aynı kodla PostgreSQL'e geçer.
+
+cagrilar   : yüklenen çağrı dosyası ve durumu
+isler      : bir çağrının analiz işi (deneme sayısı, hata)
+siralar    : konuşma sıraları (konuşmacı, zaman, kelimeler + BILOU etiketleri)
+flagler    : tespit edilen flag'ler (hangi model sürümü buldu)
+incelemeler: insan incelemesi (flag doğru mu / yanlış mı / türü ne olmalı) — gerçek etiketli verinin kaynağı
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+
+
+def simdi() -> datetime:
+    return datetime.now(UTC)
+
+
+def yeni_id() -> str:
+    return uuid.uuid4().hex
+
+
+class Taban(DeclarativeBase):
+    pass
+
+
+class Cagri(Taban):
+    __tablename__ = "cagrilar"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=yeni_id)
+    dosya_adi: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    yol: Mapped[str] = mapped_column(Text)
+    sure: Mapped[float | None] = mapped_column(Float)
+    kanal_sayisi: Mapped[int | None] = mapped_column(Integer)
+    # sirada | isleniyor | bitti | hata
+    durum: Mapped[str] = mapped_column(String(16), default="sirada", index=True)
+    hata: Mapped[str | None] = mapped_column(Text)
+    stt_motoru: Mapped[str | None] = mapped_column(String(64))
+    model_surumu: Mapped[str | None] = mapped_column(String(128))
+    ek_bilgi: Mapped[dict] = mapped_column(JSON, default=dict)  # santral/CRM metadata'sı
+    olusturma: Mapped[datetime] = mapped_column(default=simdi, index=True)
+    bitis: Mapped[datetime | None] = mapped_column()
+    siralar: Mapped[list[Sira]] = relationship(back_populates="cagri", order_by="Sira.no",
+                                                cascade="all, delete-orphan")
+    flagler: Mapped[list[Flag]] = relationship(back_populates="cagri", order_by="Flag.bas",
+                                                cascade="all, delete-orphan")
+
+
+class Is(Taban):
+    __tablename__ = "isler"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=yeni_id)
+    cagri_id: Mapped[str] = mapped_column(ForeignKey("cagrilar.id", ondelete="CASCADE"), index=True)
+    durum: Mapped[str] = mapped_column(String(16), default="sirada")
+    deneme: Mapped[int] = mapped_column(Integer, default=0)
+    hata: Mapped[str | None] = mapped_column(Text)
+    olusturma: Mapped[datetime] = mapped_column(default=simdi)
+    baslangic: Mapped[datetime | None] = mapped_column()
+    bitis: Mapped[datetime | None] = mapped_column()
+    sureler: Mapped[dict] = mapped_column(JSON, default=dict)  # adım başına saniye (ölçüm için)
+
+
+class Sira(Taban):
+    __tablename__ = "siralar"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cagri_id: Mapped[str] = mapped_column(ForeignKey("cagrilar.id", ondelete="CASCADE"), index=True)
+    no: Mapped[int] = mapped_column(Integer)
+    konusmaci: Mapped[str] = mapped_column(String(32))
+    kanal: Mapped[int | None] = mapped_column(Integer)
+    bas: Mapped[float] = mapped_column(Float)
+    bit: Mapped[float] = mapped_column(Float)
+    kelimeler: Mapped[list] = mapped_column(JSON)  # [{metin, bas, bit, etiket}]
+    cagri: Mapped[Cagri] = relationship(back_populates="siralar")
+
+
+class Flag(Taban):
+    __tablename__ = "flagler"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cagri_id: Mapped[str] = mapped_column(ForeignKey("cagrilar.id", ondelete="CASCADE"), index=True)
+    sira_no: Mapped[int] = mapped_column(Integer)
+    tur: Mapped[str] = mapped_column(String(16), index=True)
+    metin: Mapped[str] = mapped_column(Text)
+    kelime_bas: Mapped[int] = mapped_column(Integer)
+    kelime_bit: Mapped[int] = mapped_column(Integer)
+    bas: Mapped[float] = mapped_column(Float)
+    bit: Mapped[float] = mapped_column(Float)
+    konusmaci: Mapped[str] = mapped_column(String(32))
+    model_surumu: Mapped[str] = mapped_column(String(128))
+    cagri: Mapped[Cagri] = relationship(back_populates="flagler")
+
+
+class Inceleme(Taban):
+    __tablename__ = "incelemeler"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cagri_id: Mapped[str] = mapped_column(ForeignKey("cagrilar.id", ondelete="CASCADE"), index=True)
+    flag_id: Mapped[int | None] = mapped_column(ForeignKey("flagler.id", ondelete="SET NULL"))
+    # dogru | yanlis | eksik (model kaçırdı, inceleyen ekledi) | tur_degisti
+    karar: Mapped[str] = mapped_column(String(16))
+    dogru_tur: Mapped[str | None] = mapped_column(String(16))
+    sira_no: Mapped[int | None] = mapped_column(Integer)
+    kelime_bas: Mapped[int | None] = mapped_column(Integer)
+    kelime_bit: Mapped[int | None] = mapped_column(Integer)
+    not_: Mapped[str | None] = mapped_column("not", Text)
+    inceleyen: Mapped[str | None] = mapped_column(String(64))
+    zaman: Mapped[datetime] = mapped_column(default=simdi)
+
+
+def baglan(db_url: str):
+    """(engine, oturum fabrikası) döner ve tabloları oluşturur."""
+    kw = {"connect_args": {"check_same_thread": False}} if db_url.startswith("sqlite") else {"pool_pre_ping": True}
+    motor = create_engine(db_url, **kw)
+    if db_url.startswith("sqlite"):
+        @event.listens_for(motor, "connect")
+        def _sqlite_ayar(baglanti, _):  # yabancı anahtarlar + eşzamanlı okuma
+            c = baglanti.cursor()
+            c.execute("PRAGMA foreign_keys=ON")
+            c.execute("PRAGMA journal_mode=WAL")
+            c.close()
+    Taban.metadata.create_all(motor)
+    return motor, sessionmaker(motor, expire_on_commit=False)

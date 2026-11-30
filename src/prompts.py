@@ -101,6 +101,12 @@ TÜRLER
 
 KURALLAR
 - Öbek, anlamı taşıyan EN KISA kelime aralığıdır. Baştaki/sondaki "ya", "yani", "abi", "işte" ve noktalama dahil edilmez.
+- SIKAYET öbeği SORUNU anlatan kısımdır; arkasından gelen talep/rica dahil değildir:
+  "internetim çok yavaş, çabuk bakın" → sadece "internetim çok yavaş".
+- Sabırsızlık ve acele ifadeleri tek başına şikâyet değildir: "uzatmayın", "bekliyorum zaten", "çabuk olun".
+- KUFUR öbeği sadece hakaret sözüdür; "gerçekten", "resmen", "çok" gibi pekiştiriciler dahil değildir:
+  "siz gerçekten beceriksizsiniz" → sadece "beceriksizsiniz".
+- Aynı sorunu anlatan art arda cümleler ayrı öbekler olabilir; ama bir cümle içinde tek sorun tek öbektir.
 - Aynı kelime iki türe birden konmaz. Tek istisna: şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR,
   şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir (ör. "bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET).
 - Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver.
@@ -116,6 +122,9 @@ ETIKET_ORNEKLERI = [
     ("Başka bir isteğiniz var mı?",
      "Siparişim iptal mi oldu acaba, bir de faturam ne zaman gelir?",
      {"flagler": []}),
+    ("Modeminizi yeniden başlattınız mı?",
+     "Yaptım, değişen bir şey yok. Uzatmayın, siz gerçekten beceriksizsiniz.",
+     {"flagler": [{"tur": "SIKAYET", "bas": 2, "bit": 5}, {"tur": "KUFUR", "bas": 11, "bit": 11}]}),
     ("Kaydınızı aldım efendim.",
      "Bu salak sistem yine çöktü, aboneliğimi iptal edin artık!",
      {"flagler": [{"tur": "KUFUR", "bas": 1, "bit": 1}, {"tur": "SIKAYET", "bas": 2, "bit": 4},

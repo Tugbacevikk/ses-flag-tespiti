@@ -26,6 +26,10 @@ export interface AnalizSonucu {
   dosya: string
   sure: number
   siralar: Sira[]
+  stt_motoru?: string
+  model_surumu?: string // "yok" → flag modeli yüklü değil, flag üretilmedi
+  cagriId?: string
+  ornek?: boolean // demo verisi (gerçek analiz değil)
 }
 
 /** Arayüzün BILOU etiketlerinden türettiği flag */

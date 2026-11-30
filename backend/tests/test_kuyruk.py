@@ -1,0 +1,54 @@
+"""Redis Streams kuyruğu (fakeredis ile; gerçek Redis gerekmez)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+fakeredis = pytest.importorskip("fakeredis")
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from flagapi.kuyruk import AKIS, DLQ, GRUP, RedisKuyruk, RedisTuketici  # noqa: E402
+
+
+def kur(isle, max_deneme=3):
+    r = fakeredis.FakeRedis()
+    birakilan = []
+    t = RedisTuketici(r, isle, lambda i, n: birakilan.append((i, n)), max_deneme=max_deneme, block_ms=10,
+                      heartbeat_sn=60, tuketici="test")
+    t.grubu_kur()
+    return r, t, birakilan
+
+
+def test_is_islenir_ve_onaylanir():
+    islenen = []
+    r, t, _ = kur(islenen.append)
+    RedisKuyruk(r).ekle("is-1")
+    assert t.bir_tur() == 1 and islenen == ["is-1"]
+    assert r.xpending(AKIS, GRUP)["pending"] == 0
+    assert RedisKuyruk(r).durum()["bekleyen"] == 0
+
+
+def test_hata_yeniden_denenir_sonra_dlq():
+    denemeler = []
+
+    def patla(i):
+        denemeler.append(i)
+        raise RuntimeError("bozuk ses")
+
+    r, t, birakilan = kur(patla, max_deneme=2)
+    RedisKuyruk(r).ekle("is-2")
+    while t.bir_tur():
+        pass
+    assert denemeler == ["is-2", "is-2"]
+    assert birakilan and birakilan[0][0] == "is-2" and "bozuk ses" in birakilan[0][1]
+    assert r.xlen(DLQ) == 1 and r.xpending(AKIS, GRUP)["pending"] == 0
+
+
+def test_coken_iscinin_isi_devralinir():
+    r, t1, _ = kur(lambda i: None)
+    RedisKuyruk(r).ekle("is-3")
+    t1._yeniler()  # mesajı aldı ama işlemeden "çöktü" (onaylamadı)
+    islenen = []
+    t2 = RedisTuketici(r, islenen.append, lambda *_: None, claim_idle_ms=0, block_ms=10, tuketici="yedek")
+    assert t2.bir_tur() == 1 and islenen == ["is-3"]

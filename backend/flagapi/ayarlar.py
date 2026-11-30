@@ -1,0 +1,37 @@
+"""Ortam değişkenlerinden ayarlar. Hepsinin geliştirme için çalışan bir varsayılanı var."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parents[2]
+
+
+def _liste(ad: str, varsayilan: str) -> list[str]:
+    return [x.strip().upper() for x in os.getenv(ad, varsayilan).split(",") if x.strip()]
+
+
+@dataclass
+class Ayarlar:
+    # Veritabanı: SQLite (geliştirme) ya da postgresql+psycopg://kullanici:sifre@sunucu/vt
+    db_url: str = field(default_factory=lambda: os.getenv("DB_URL", f"sqlite:///{KOK / 'veri' / 'flagapi.db'}"))
+    # Ses dosyalarının saklandığı klasör
+    depo: Path = field(default_factory=lambda: Path(os.getenv("DEPO_DIR", str(KOK / "veri" / "sesler"))))
+    # Redis verilirse Redis Streams kuyruğu + ayrı worker süreci; verilmezse aynı süreçte iş parçacıkları
+    redis_url: str | None = field(default_factory=lambda: os.getenv("REDIS_URL") or None)
+    isci_sayisi: int = field(default_factory=lambda: int(os.getenv("ISCI_SAYISI", "2")))
+    max_deneme: int = field(default_factory=lambda: int(os.getenv("MAX_DENEME", "3")))
+    # STT: "mihu" (sherpa-onnx, CPU) ya da "yok" (yalnız test/geliştirme; metin üretmez)
+    stt: str = field(default_factory=lambda: os.getenv("STT_MOTORU", "mihu"))
+    mihu_dir: str = field(default_factory=lambda: os.getenv("MIHU_DIR", str(KOK / "modeller" / "turkish-stt-66m-v2")))
+    stt_is_parcacigi: int = field(default_factory=lambda: int(os.getenv("STT_IS_PARCACIGI", "2")))
+    # Flag modeli (src/egit.py çıktısı). Yoksa sistem çalışır ama flag üretmez (model_surumu="yok").
+    flag_model_dir: str = field(default_factory=lambda: os.getenv("FLAG_MODEL_DIR", str(KOK / "modeller" / "flag-model")))
+    flag_onnx: str | None = field(default_factory=lambda: os.getenv("FLAG_ONNX", "model-int8.onnx") or None)
+    # Stereo kayıtta kanal → konuşmacı rolü (santral ayarına göre değişebilir)
+    kanal_rolleri: list[str] = field(default_factory=lambda: _liste("KANAL_ROLLERI", "MUSTERI,TEMSILCI"))
+    # Tek kanallı kayıtta konuşmacı bilinmez: tüm metin bu rolle etiketlenir
+    mono_rol: str = field(default_factory=lambda: os.getenv("MONO_ROL", "BILINMIYOR").upper())
+    max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
+    cors: list[str] = field(default_factory=lambda: os.getenv("CORS", "http://localhost:5173").split(","))

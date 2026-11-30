@@ -1,0 +1,65 @@
+# Mimari kararlar
+
+Her kararın nedeni ve neyin karşılığında verildiği. Karar değişirse eski kayıt silinmez, "yerini aldı" notu düşülür.
+
+## K-001 · STT: mihu (sherpa-onnx, CPU) — 30.11.2026
+
+**Karar:** Konuşma tanıma `mihuai/turkish-stt-66m-v2` (akışlı Zipformer transducer, int8, ~68 MB) ile yapılır.
+
+**Neden:** Sistem GPU'suz sunucuda çalışmalı. Hedef yük günde 1.000–10.000 çağrı; 10.000 × 5 dk ≈ 833 saat ses,
+8 saatlik pencerede bitirmek için toplamda ~104× gerçek zaman gerekir. Ölçümler (sesli-asistan-gateway
+`docs/olcumler.md`): mihu CPU'da RTF 0,08–0,10 (~11–13× gerçek zaman, işçi başına); Whisper medium CPU'da gerçek
+zamandan yavaş. mihu ile hedef 8–10 paralel işçiyle tek CPU sunucusunda ulaşılabilir.
+
+**Bedeli:** mihu eğitilemiyor (checkpoint yok) ve bazı kayıtlarda Whisper'dan daha çok hata yapıyor. Bu yüzden flag
+modeli mihu'nun gerçek hatalarıyla eğitilecek (sentetik ses → mihu → metin). Lisans: mihu Community License v1.0,
+"Powered by mihu" atfı gerekli.
+
+## K-002 · Kuyruk: Redis Streams (yerel modda iş parçacıkları) — 30.11.2026
+
+**Karar:** İşler Redis Streams ile dağıtılır (tüketici grubu, XACK, XAUTOCLAIM ile çöken işçinin işini devralma,
+ölü mektup akışı). `REDIS_URL` verilmezse API işleri aynı süreçte iş parçacıklarıyla yapar (geliştirme, tek makine).
+
+**Neden:** Vietnamese projesindeki ADR-0001 ile aynı: Celery Windows'ta sorunlu, Redis Streams kodu orada test
+edilmiş. Yeniden deneme ve iş durumu takibi (teknik plandaki şart) karşılanıyor.
+
+## K-003 · Konuşmacı: önce stereo kanal ayrımı, diarization yok — 30.11.2026
+
+**Karar:** Stereo kayıtta her kanal bir konuşmacıdır (`KANAL_ROLLERI`, varsayılan sol=MUSTERI, sağ=TEMSILCI).
+İki kanal birbirinin kopyasıysa kayıt mono sayılır. Mono kayıtta konuşmacı `BILINMIYOR` olur.
+
+**Neden:** Santraller genelde stereo kaydeder; kanal ayrımı hatasız ve bedava. Vietnamese projesinde pyannote
+sistemi çok yavaşlatmıştı, ONNX diarization konuşmacıları tam ayıramamıştı. Diarization ancak mono kayıtlar
+gerçekten çoğunluktaysa eklenir.
+
+**Açık soru:** Şirketin kayıtları stereo mu, hangi kanal kimin? (santral ekibine sorulacak)
+
+## K-004 · Temsilci sözleri flag sayılmaz — 30.11.2026
+
+**Karar:** Model temsilci sırasını da etiketler ama sonuçta temsilci kelimelerinin etiketi `O` yapılır, flag tablosuna
+yazılmaz; modelin ham etiketi `model_etiket` alanında saklanır (hata analizi için).
+
+**Neden:** "İptal talebinizi anlıyorum" müşterinin iptal istediği anlamına gelmez (etiket_kurallari.md).
+
+## K-005 · Veri: sentetik + gerçek insan yazısı + kendi kayıtlarımız; gerçek çağrı verisi pilotta — 30.11.2026
+
+**Karar:** Eğitim verisi: (1) Gemini ile üretilen etiketli diyaloglar, (2) açık lisanslı gerçek şikâyet/hakaret
+metinleri (LLM ile etiketlenip elle kontrol edilir), (3) TTS + telefon kodeği + mihu ile STT hatalı hâlleri.
+Test verisi: rol yapma ile kaydedilen gerçek telefon görüşmeleri, elle etiketlenir, eğitime girmez.
+
+**Neden:** Şirket kayıtları paylaşmıyor; açıkta Türkçe çağrı merkezi kaydı yok. Gerçek çağrı verisi pilotta şirket
+içinde, kalite ekibinin incelemeleriyle (`POST /api/reviews`) oluşur ve dışarı çıkmaz.
+
+## K-006 · Demo ve gerçek analiz ayrı — 30.11.2026
+
+**Karar:** Arayüz yüklenen dosya için her zaman gerçek API'yi çağırır; backend yoksa hata gösterir. Örnek sonuç
+yalnızca "Örnek çağrıyla dene" ile ve "ÖRNEK" uyarısıyla gösterilir. Flag modeli yüklü değilse sonuçta açıkça yazar.
+
+**Neden:** Gerçek analiz yapılmış gibi sahte sonuç göstermek yanıltıcı (teknik plan, madde 5).
+
+## Kaynak: teknik plan
+
+`telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı
+(`/api/calls`, `/api/jobs`, `/api/reviews`, `/api/reports/summary`), model sürümü ve inceleme kayıtları, ölçütler
+(sınıf başına precision/recall/F1, p50/p95). Farklı karar verilenler: Whisper yerine mihu (K-001), Celery yerine
+Redis Streams (K-002), insan inceleme ekranının pilot öncesine alınması (K-005).

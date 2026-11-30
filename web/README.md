@@ -19,37 +19,16 @@ npm run build    # dist/
 
 ## Backend'e bağlama
 
-`VITE_API_URL` tanımlı değilse **demo modu** çalışır (örnek sonuç). Backend hazır olunca `web/.env`:
+`npm run dev` sırasında `/api` istekleri `http://localhost:8000`'e aktarılır (vite.config.ts); backend'i
+`backend/README.md`'deki gibi başlatman yeterli. Başka sunucu için `web/.env`: `VITE_API_URL=http://sunucu:8000`.
 
-```
-VITE_API_URL=http://localhost:8000
-```
+- Yüklenen dosya her zaman gerçek API'ye gider. Backend yoksa hata gösterilir, sahte sonuç gösterilmez.
+- "Örnek çağrıyla dene" backend'siz çalışır ve sonucun üstünde "ÖRNEK" uyarısı çıkar.
+- Sağ üstteki rozet backend'in durumunu (ve flag modelinin yüklü olup olmadığını) gösterir.
 
-## API sözleşmesi
+## API
 
-`POST /api/analiz` — `multipart/form-data`, alan adı: `dosya`
-
-Cevap (`src/types.ts > AnalizSonucu`):
-
-```json
-{
-  "dosya": "musteri_0412.wav",
-  "sure": 88.4,
-  "siralar": [
-    {
-      "konusmaci": "MUSTERI",
-      "bas": 8.1,
-      "bit": 12.6,
-      "kelimeler": [
-        { "metin": "internetim", "bas": 9.2, "bit": 9.8, "etiket": "I-SIKAYET" }
-      ]
-    }
-  ]
-}
-```
-
-- `bas`/`bit` saniye cinsinden (Whisper `word_timestamps=True`).
-- `etiket` modelin verdiği BILOU etiketi. Flag listesini arayüz bu etiketlerden kendisi çıkarır,
-  backend ayrıca flag listesi göndermek zorunda değil.
-- `konusmaci`: diarization yoksa `SPEAKER_00` gibi değerler de olur; arayüz `MUSTERI`/`TEMSILCI` dışındakileri olduğu gibi gösterir.
-- Backend farklı porttaysa FastAPI'de CORS açılmalı (`CORSMiddleware`, `allow_origins=["http://localhost:5173"]`).
+Uçların listesi `backend/flagapi/api.py` başında; çalışan sunucuda `http://localhost:8000/docs`.
+Arayüzün kullandığı akış: `POST /api/calls` → `GET /api/jobs/{is_id}` (bitene kadar) → `GET /api/calls/{id}/transcript`.
+Transkriptte her kelime `{metin, bas, bit, etiket}`; flag listesini arayüz BILOU etiketlerinden çıkarır
+(temsilci sıraları hariç).

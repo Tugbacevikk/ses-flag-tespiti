@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { DEMO_MODU } from './api'
+import { useEffect, useState } from 'react'
+import { saglikKontrol, type Saglik } from './api'
 import Analiz from './pages/Analiz'
 import VeriInceleme from './pages/VeriInceleme'
 
@@ -7,6 +7,18 @@ type Sayfa = 'analiz' | 'veri'
 
 export default function App() {
   const [sayfa, setSayfa] = useState<Sayfa>('analiz')
+  const [saglik, setSaglik] = useState<Saglik | null | undefined>(undefined)
+  useEffect(() => {
+    const kontrol = () => saglikKontrol().then(setSaglik)
+    kontrol()
+    const t = setInterval(kontrol, 15000)
+    return () => clearInterval(t)
+  }, [])
+  const baglanti = saglik === undefined ? 'kontrol' : saglik ? 'canli' : 'yok'
+  const baglantiMetni = saglik === undefined ? 'Kontrol ediliyor' : saglik
+    ? `API bağlı${saglik.model_surumu === 'yok' ? ' · flag modeli yok' : ''}`
+    : 'Backend yok'
+
   return (
     <div className="uygulama">
       <header className="ust-bar">
@@ -24,8 +36,8 @@ export default function App() {
           <button className={sayfa === 'analiz' ? 'aktif' : ''} onClick={() => setSayfa('analiz')}>Ses Analizi</button>
           <button className={sayfa === 'veri' ? 'aktif' : ''} onClick={() => setSayfa('veri')}>Veri İnceleme</button>
         </nav>
-        <div className={`baglanti ${DEMO_MODU ? 'demo' : 'canli'}`}>
-          <span className="nokta" />{DEMO_MODU ? 'Demo modu' : 'API bağlı'}
+        <div className={`baglanti ${baglanti}`} title={saglik ? `STT: ${saglik.stt_motoru ?? '?'} · model: ${saglik.model_surumu ?? '?'}` : undefined}>
+          <span className="nokta" />{baglantiMetni}
         </div>
       </header>
       <main className="icerik">

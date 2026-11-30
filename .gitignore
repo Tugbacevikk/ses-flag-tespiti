@@ -9,3 +9,4 @@ web/dist/
 .pytest_cache/
 modeller/
 data/gercek/
+veri/

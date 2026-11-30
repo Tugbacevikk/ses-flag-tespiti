@@ -1,0 +1,205 @@
+"""API'nin uçtan uca testi: gerçek STT/flag modeli yerine sahteleri, gerçek kuyruk (thread) ve SQLite ile."""
+from __future__ import annotations
+
+import io
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile as sf
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from flagapi.api import uygulama_kur  # noqa: E402
+from flagapi.ayarlar import Ayarlar  # noqa: E402
+from flagapi.kuyruk import ThreadKuyruk  # noqa: E402
+from flagapi.ses import SR, bolutle, gercek_stereo_mu  # noqa: E402
+from flagapi.stt import Kelime, parcalari_birlestir, tr_kucuk  # noqa: E402
+
+# bölüt süresine göre "konuşma" (sahte STT bunu döndürür)
+CUMLELER = {
+    1: "aboneliğimi iptal edin artık",          # müşteri
+    2: "iptal talebinizi anlıyorum efendim",    # temsilci: 'iptal' geçiyor ama flag OLMAMALI
+    3: "üç gündür internetim çekmiyor",          # müşteri
+}
+
+
+class SahteStt:
+    ad = "sahte"
+
+    def __init__(self, hata: bool = False):
+        self.hata = hata
+
+    def yaz(self, ornekler):
+        if self.hata:
+            raise RuntimeError("model çöktü")
+        sn = round(len(ornekler) / SR)
+        kel = CUMLELER.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+class SahteFlag:
+    surum = "sahte:1"
+    KALIP = {("aboneliğimi", "iptal", "edin"): "IPTAL", ("iptal", "talebinizi"): "IPTAL",
+             ("üç", "gündür", "internetim", "çekmiyor"): "SIKAYET"}
+
+    def etiketle(self, cumleler):
+        sonuc = []
+        for c in cumleler:
+            et = ["O"] * len(c)
+            for kalip, tur in self.KALIP.items():
+                n = len(kalip)
+                for i in range(len(c) - n + 1):
+                    if tuple(c[i:i + n]) == kalip:
+                        et[i:i + n] = [f"B-{tur}"] + [f"I-{tur}"] * (n - 2) + [f"L-{tur}"]
+            sonuc.append(et)
+        return sonuc
+
+
+def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal: int = 2) -> bytes:
+    """bolumler: (kanal, başlangıç sn, süre sn) — o aralıkta 'konuşma' (gürültülü sinüs)."""
+    rng = np.random.default_rng(0)
+    ses = rng.normal(0, 0.001, (int(sure * SR), kanal)).astype(np.float32)
+    for k, bas, s in bolumler:
+        t = np.arange(int(s * SR)) / SR
+        ses[int(bas * SR): int((bas + s) * SR), k] += 0.3 * np.sin(2 * np.pi * 220 * t).astype(np.float32)
+    tampon = io.BytesIO()
+    sf.write(tampon, ses, SR, format="WAV")
+    return tampon.getvalue()
+
+
+@pytest.fixture
+def istemci(tmp_path):
+    def kur(stt=None, flag=None):
+        a = Ayarlar()
+        a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
+        app = uygulama_kur(a, stt=stt or SahteStt(), flag=flag or SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=2))
+        return TestClient(app)
+    return kur
+
+
+def bekle(c: TestClient, is_id: str, sn: float = 20) -> dict:
+    son = time.time() + sn
+    while time.time() < son:
+        d = c.get(f"/api/jobs/{is_id}").json()
+        if d["durum"] in ("bitti", "hata"):
+            return d
+        time.sleep(0.05)
+    raise TimeoutError(d)
+
+
+def test_stereo_kanal_ayrimi_ve_flagler(istemci):
+    # kanal 0 = müşteri, kanal 1 = temsilci
+    wav = ses_uret([(1, 0.5, 2.0), (0, 3.5, 1.0), (1, 5.5, 2.0), (0, 8.5, 3.0)])
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("cagri.wav", wav, "audio/wav")},
+                   data={"ek_bilgi": '{"santral_id": "A1"}'})
+        assert r.status_code == 202, r.text
+        d = bekle(c, r.json()["is_id"])
+        assert d["durum"] == "bitti", d
+        assert d["sureler"]["stereo"] is True
+
+        tr = c.get(f"/api/calls/{r.json()['cagri_id']}/transcript").json()
+        assert [s["konusmaci"] for s in tr["siralar"]] == ["TEMSILCI", "MUSTERI", "TEMSILCI", "MUSTERI"]
+        assert tr["model_surumu"] == "sahte:1" and tr["stt_motoru"] == "sahte"
+        assert tr["siralar"][1]["kelimeler"][1] == {"metin": "iptal", "bas": pytest.approx(tr["siralar"][1]["kelimeler"][1]["bas"]),
+                                                   "bit": pytest.approx(tr["siralar"][1]["kelimeler"][1]["bit"]),
+                                                   "etiket": "I-IPTAL"}
+
+        # temsilci sırasında görünen etiket O; modelin ham çıktısı ayrı alanda
+        temsilci = tr["siralar"][0]["kelimeler"]
+        assert [k["etiket"] for k in temsilci] == ["O"] * len(temsilci)
+        assert temsilci[0]["model_etiket"] == "B-IPTAL"
+
+        flagler = c.get(f"/api/calls/{r.json()['cagri_id']}/flags").json()
+        # temsilcinin "iptal talebinizi" sözü model tarafından etiketlense de flag sayılmaz
+        assert [(f["tur"], f["metin"], f["konusmaci"]) for f in flagler] == [
+            ("IPTAL", "aboneliğimi iptal edin", "MUSTERI"), ("SIKAYET", "üç gündür internetim çekmiyor", "MUSTERI")]
+        assert 3.0 < flagler[0]["bas"] < 4.5
+
+        detay = c.get(f"/api/calls/{r.json()['cagri_id']}").json()
+        assert detay["flag_sayilari"] == {"IPTAL": 1, "SIKAYET": 1} and detay["ek_bilgi"] == {"santral_id": "A1"}
+        assert c.get("/api/calls", params={"flag": "IPTAL"}).json()["toplam"] == 1
+        assert c.get("/api/calls", params={"flag": "KUFUR"}).json()["toplam"] == 0
+        assert c.get(f"/api/calls/{r.json()['cagri_id']}/audio").content == wav
+
+
+def test_ayni_dosya_tekrar_islenmez(istemci):
+    wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
+    with istemci() as c:
+        r1 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        bekle(c, r1["is_id"])
+        r2 = c.post("/api/calls", files={"dosya": ("kopya.wav", wav)}).json()
+        assert r2["tekrar"] is True and r2["cagri_id"] == r1["cagri_id"]
+
+
+def test_mono_kayitta_rol_bilinmiyor(istemci):
+    wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("m.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["sureler"]["stereo"] is False
+        tr = c.get(f"/api/calls/{r['cagri_id']}/transcript").json()
+        assert [s["konusmaci"] for s in tr["siralar"]] == ["BILINMIYOR"]
+
+
+def test_hata_yeniden_denenir_sonra_birakilir(istemci):
+    with istemci(stt=SahteStt(hata=True)) as c:
+        r = c.post("/api/calls", files={"dosya": ("h.wav", ses_uret([(0, 1, 1)], 3, 1))}).json()
+        d = bekle(c, r["is_id"])
+        assert d["durum"] == "hata" and d["deneme"] == 2 and "model çöktü" in d["hata"]
+        assert c.get(f"/api/calls/{r['cagri_id']}").json()["durum"] == "hata"
+        assert c.get(f"/api/calls/{r['cagri_id']}/transcript").status_code == 409
+
+
+def test_gecersiz_yuklemeler(istemci):
+    with istemci() as c:
+        assert c.post("/api/calls", files={"dosya": ("x.exe", b"MZ")}).status_code == 415
+        assert c.post("/api/calls", files={"dosya": ("bos.wav", b"")}).status_code == 422
+        assert c.post("/api/calls", files={"dosya": ("a.wav", b"x")}, data={"ek_bilgi": "[1]"}).status_code == 422
+        assert c.get("/api/calls/yok").status_code == 404
+
+
+def test_inceleme_ve_ozet(istemci):
+    wav = ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], sure=8, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("i.wav", wav)}).json()
+        bekle(c, r["is_id"])
+        flagler = c.get(f"/api/calls/{r['cagri_id']}/flags").json()
+        ipt = next(f for f in flagler if f["tur"] == "IPTAL")
+        sik = next(f for f in flagler if f["tur"] == "SIKAYET")
+        assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "flag_id": ipt["id"], "karar": "dogru"}).status_code == 201
+        assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "flag_id": sik["id"], "karar": "yanlis",
+                                            "not": "bilgi sorusu"}).status_code == 201
+        assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "karar": "eksik", "dogru_tur": "KUFUR",
+                                            "sira_no": 0, "kelime_bas": 3, "kelime_bit": 3}).status_code == 201
+        # eksik bilgi → 422
+        assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "karar": "eksik"}).status_code == 422
+        assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "karar": "dogru"}).status_code == 422
+        o = c.get("/api/reports/summary").json()
+        assert o["turler"]["IPTAL"]["kesinlik"] == 1.0 and o["turler"]["SIKAYET"]["kesinlik"] == 0.0
+        assert o["turler"]["KUFUR"]["model_kacirdi"] == 1
+        s = c.get("/api/saglik").json()
+        assert s["durum"] == "ok" and s["model_surumu"] == "sahte:1"
+
+
+def test_bolutleme_ve_stereo_algilama():
+    rng = np.random.default_rng(1)
+    k = rng.normal(0, 0.001, SR * 10).astype(np.float32)
+    k[SR * 2: SR * 3] += 0.3
+    k[int(SR * 3.3): SR * 4] += 0.3   # 0.3 sn boşluk → aynı bölüt
+    k[SR * 7: SR * 8] += 0.3
+    b = bolutle(k)
+    assert len(b) == 2 and 1.7 < b[0].bas < 2.0 and 3.9 < b[0].bit < 4.3
+    tek = np.stack([k, k])
+    assert gercek_stereo_mu(tek) is False
+    assert gercek_stereo_mu(np.stack([k, rng.normal(0, 0.1, k.size).astype(np.float32)])) is True
+
+
+def test_mihu_parcalari_kelimeye():
+    kel = parcalari_birlestir(["▁ABONE", "LİĞİMİ", "▁İPTAL", "▁ET", "MEK"], [0.0, 0.2, 0.6, 1.0, 1.1], 1.5)
+    assert [k.metin for k in kel] == ["aboneliğimi", "iptal", "etmek"]
+    assert kel[0].bas == 0.0 and kel[0].bit == 0.6 and kel[-1].bit == 1.5
+    assert tr_kucuk("IŞIK İPTAL") == "ışık iptal"

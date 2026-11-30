@@ -81,6 +81,13 @@ kbd {
 .baglanti { margin-left: auto; display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--soluk); }
 .baglanti .nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--sikayet); }
 .baglanti.canli .nokta { background: #2f9e5b; }
+.baglanti.yok .nokta { background: var(--kufur); }
+.baglanti.kontrol .nokta { background: var(--soluk); }
+.uyari {
+  margin-top: 0.5rem; padding: 0.45rem 0.75rem; border-radius: 8px; font-size: 0.85rem; font-weight: 550;
+  background: color-mix(in srgb, var(--sikayet) 14%, var(--yuzey)); color: var(--metin);
+  border: 1px solid color-mix(in srgb, var(--sikayet) 40%, transparent);
+}
 .icerik { flex: 1; padding: 1.5rem; max-width: 1320px; width: 100%; margin: 0 auto; }
 
 /* ---------- düğmeler ---------- */

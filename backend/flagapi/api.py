@@ -1,0 +1,274 @@
+"""HTTP API (FastAPI).
+
+    uvicorn flagapi.api:app --app-dir backend --port 8000
+
+Uçlar:
+  POST /api/calls                    çağrı dosyası yükle → analiz kuyruğa alınır
+  GET  /api/calls                    çağrı listesi (durum / flag türü süzgeci)
+  GET  /api/calls/{id}               çağrı ayrıntısı + flag sayıları + iş durumu
+  GET  /api/calls/{id}/transcript    zaman damgalı, BILOU etiketli transkript (arayüzün AnalizSonucu biçimi)
+  GET  /api/calls/{id}/flags         tespit edilen flag'ler
+  GET  /api/calls/{id}/audio         ses dosyası (arayüzde oynatmak için)
+  GET  /api/jobs/{id}                analiz işinin durumu
+  POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
+  GET  /api/reports/summary          özet: flag sayıları, inceleme doğruluk oranları
+  GET  /api/saglik                   sistem durumu
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import shutil
+import tempfile
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, text
+
+from .ayarlar import Ayarlar
+from .db import Cagri, Flag, Inceleme, Is, baglan
+from .flag import FlagMotoru, flag_motoru_kur
+from .isleme import Isleyici
+from .kuyruk import RedisKuyruk, ThreadKuyruk
+from .stt import Stt, stt_kur
+
+log = logging.getLogger(__name__)
+UZANTILAR = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".amr", ".webm", ".wma", ".3gp", ".mp4"}
+TURLER = ("SIKAYET", "IPTAL", "KUFUR")
+
+
+class IncelemeIstegi(BaseModel):
+    cagri_id: str
+    karar: Literal["dogru", "yanlis", "eksik", "tur_degisti"]
+    flag_id: int | None = None
+    dogru_tur: Literal["SIKAYET", "IPTAL", "KUFUR"] | None = None
+    sira_no: int | None = None
+    kelime_bas: int | None = Field(None, ge=0)
+    kelime_bit: int | None = Field(None, ge=0)
+    not_: str | None = Field(None, alias="not", max_length=2000)
+    inceleyen: str | None = Field(None, max_length=64)
+
+
+def _cagri_ozet(c: Cagri, sayilar: dict[str, int] | None = None) -> dict:
+    return {"id": c.id, "dosya": c.dosya_adi, "durum": c.durum, "hata": c.hata, "sure": c.sure,
+            "kanal_sayisi": c.kanal_sayisi, "stt_motoru": c.stt_motoru, "model_surumu": c.model_surumu,
+            "olusturma": c.olusturma.isoformat(), "bitis": c.bitis.isoformat() if c.bitis else None,
+            "flag_sayilari": sayilar if sayilar is not None else {}, "ek_bilgi": c.ek_bilgi}
+
+
+def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: FlagMotoru | None = None,
+                 kuyruk=None) -> FastAPI:
+    a = ayarlar or Ayarlar()
+    a.depo.mkdir(parents=True, exist_ok=True)
+    if a.db_url.startswith("sqlite:///"):
+        Path(a.db_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+    _, Oturum = baglan(a.db_url)
+
+    if kuyruk is None:
+        if a.redis_url:
+            import redis
+
+            kuyruk = RedisKuyruk(redis.Redis.from_url(a.redis_url))
+        else:
+            kuyruk = ThreadKuyruk(a.isci_sayisi, a.max_deneme)
+    isleyici = None
+    if isinstance(kuyruk, ThreadKuyruk):  # yerel mod: modeller bu süreçte yüklenir
+        isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi),
+                            flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
+        kuyruk.bagla(isleyici.isle, isleyici.birak)
+
+    @asynccontextmanager
+    async def yasam(_app):
+        if isinstance(kuyruk, ThreadKuyruk):  # kapanışta yarım kalan işleri yeniden kuyruğa al
+            with Oturum() as s:
+                for is_id in s.scalars(select(Is.id).where(Is.durum.in_(("sirada", "isleniyor")))):
+                    kuyruk.ekle(is_id)
+        yield
+        kuyruk.kapat(bekle=False)
+
+    app = FastAPI(title="Ses Flag Tespiti API", version="0.1.0", lifespan=yasam)
+    app.add_middleware(CORSMiddleware, allow_origins=a.cors, allow_methods=["*"], allow_headers=["*"])
+    app.state.ayarlar, app.state.oturum, app.state.kuyruk = a, Oturum, kuyruk
+
+    def _cagri(s, cagri_id: str) -> Cagri:
+        c = s.get(Cagri, cagri_id)
+        if c is None:
+            raise HTTPException(404, "çağrı bulunamadı")
+        return c
+
+    def _flag_sayilari(s, cagri_ids: list[str]) -> dict[str, dict[str, int]]:
+        sonuc: dict[str, dict[str, int]] = {i: {} for i in cagri_ids}
+        if cagri_ids:
+            for cid, tur, n in s.execute(select(Flag.cagri_id, Flag.tur, func.count())
+                                         .where(Flag.cagri_id.in_(cagri_ids)).group_by(Flag.cagri_id, Flag.tur)):
+                sonuc[cid][tur] = n
+        return sonuc
+
+    @app.post("/api/calls", status_code=202)
+    async def cagri_yukle(dosya: UploadFile = File(...), ek_bilgi: str | None = Form(None)):
+        uz = Path(dosya.filename or "").suffix.lower()
+        if uz not in UZANTILAR:
+            raise HTTPException(415, f"desteklenmeyen biçim: {uz or '?'} (desteklenen: {', '.join(sorted(UZANTILAR))})")
+        try:
+            ek = json.loads(ek_bilgi) if ek_bilgi else {}
+            if not isinstance(ek, dict):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(422, "ek_bilgi bir JSON nesnesi olmalı") from None
+        # diske akıt + özet (büyük dosyayı belleğe almadan)
+        ozet, boyut, sinir = hashlib.sha256(), 0, a.max_dosya_mb * 1024 * 1024
+        with tempfile.NamedTemporaryFile(delete=False, dir=a.depo, suffix=uz) as gecici:
+            while parca := await dosya.read(1 << 20):
+                boyut += len(parca)
+                if boyut > sinir:
+                    gecici.close()
+                    Path(gecici.name).unlink(missing_ok=True)
+                    raise HTTPException(413, f"dosya {a.max_dosya_mb} MB'tan büyük")
+                ozet.update(parca)
+                gecici.write(parca)
+        if boyut == 0:
+            Path(gecici.name).unlink(missing_ok=True)
+            raise HTTPException(422, "dosya boş")
+        sha = ozet.hexdigest()
+        with Oturum() as s:
+            eski = s.scalars(select(Cagri).where(Cagri.sha256 == sha, Cagri.durum != "hata")).first()
+            if eski is not None:  # aynı dosya daha önce yüklenmiş: yeniden işleme
+                Path(gecici.name).unlink(missing_ok=True)
+                is_ = s.scalars(select(Is).where(Is.cagri_id == eski.id).order_by(Is.olusturma.desc())).first()
+                return {"cagri_id": eski.id, "is_id": is_.id if is_ else None, "durum": eski.durum, "tekrar": True}
+            hedef = a.depo / f"{sha}{uz}"
+            shutil.move(gecici.name, hedef)
+            c = Cagri(dosya_adi=Path(dosya.filename).name[:255], sha256=sha, yol=str(hedef), ek_bilgi=ek)
+            s.add(c)
+            s.flush()
+            is_ = Is(cagri_id=c.id)
+            s.add(is_)
+            s.commit()
+            cagri_id, is_id = c.id, is_.id
+        kuyruk.ekle(is_id)
+        return {"cagri_id": cagri_id, "is_id": is_id, "durum": "sirada", "tekrar": False}
+
+    @app.get("/api/calls")
+    def cagrilar(durum: str | None = None, flag: str | None = Query(None, description="SIKAYET|IPTAL|KUFUR"),
+                 sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=200)):
+        with Oturum() as s:
+            q = select(Cagri)
+            if durum:
+                q = q.where(Cagri.durum == durum)
+            if flag:
+                q = q.where(Cagri.id.in_(select(Flag.cagri_id).where(Flag.tur == flag.upper())))
+            toplam = s.scalar(select(func.count()).select_from(q.subquery()))
+            liste = list(s.scalars(q.order_by(Cagri.olusturma.desc()).offset((sayfa - 1) * boyut).limit(boyut)))
+            sayilar = _flag_sayilari(s, [c.id for c in liste])
+            return {"toplam": toplam, "sayfa": sayfa, "cagrilar": [_cagri_ozet(c, sayilar[c.id]) for c in liste]}
+
+    @app.get("/api/calls/{cagri_id}")
+    def cagri(cagri_id: str):
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            is_ = s.scalars(select(Is).where(Is.cagri_id == c.id).order_by(Is.olusturma.desc())).first()
+            d = _cagri_ozet(c, _flag_sayilari(s, [c.id])[c.id])
+            d["is"] = None if is_ is None else {"id": is_.id, "durum": is_.durum, "deneme": is_.deneme,
+                                               "hata": is_.hata, "sureler": is_.sureler}
+            return d
+
+    @app.get("/api/calls/{cagri_id}/transcript")
+    def transkript(cagri_id: str):
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            return {"dosya": c.dosya_adi, "sure": c.sure or 0, "stt_motoru": c.stt_motoru,
+                    "model_surumu": c.model_surumu,
+                    "siralar": [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "bas": x.bas,
+                                 "bit": x.bit, "kelimeler": x.kelimeler} for x in c.siralar]}
+
+    @app.get("/api/calls/{cagri_id}/flags")
+    def flagler(cagri_id: str):
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            return [{"id": f.id, "tur": f.tur, "metin": f.metin, "sira_no": f.sira_no, "kelime_bas": f.kelime_bas,
+                     "kelime_bit": f.kelime_bit, "bas": f.bas, "bit": f.bit, "konusmaci": f.konusmaci,
+                     "model_surumu": f.model_surumu} for f in c.flagler]
+
+    @app.get("/api/calls/{cagri_id}/audio")
+    def ses_dosyasi(cagri_id: str):
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if not Path(c.yol).exists():
+                raise HTTPException(410, "ses dosyası artık yok (saklama süresi dolmuş olabilir)")
+            return FileResponse(c.yol, filename=c.dosya_adi)
+
+    @app.get("/api/jobs/{is_id}")
+    def is_durumu(is_id: str):
+        with Oturum() as s:
+            is_ = s.get(Is, is_id)
+            if is_ is None:
+                raise HTTPException(404, "iş bulunamadı")
+            return {"id": is_.id, "cagri_id": is_.cagri_id, "durum": is_.durum, "deneme": is_.deneme,
+                    "hata": is_.hata, "sureler": is_.sureler}
+
+    @app.post("/api/reviews", status_code=201)
+    def inceleme(istek: IncelemeIstegi):
+        with Oturum() as s:
+            _cagri(s, istek.cagri_id)
+            if istek.flag_id is not None:
+                f = s.get(Flag, istek.flag_id)
+                if f is None or f.cagri_id != istek.cagri_id:
+                    raise HTTPException(422, "flag bu çağrıya ait değil")
+            elif istek.karar != "eksik":
+                raise HTTPException(422, "flag_id yalnızca karar='eksik' iken boş olabilir")
+            if istek.karar in ("eksik", "tur_degisti") and istek.dogru_tur is None:
+                raise HTTPException(422, "bu karar için dogru_tur gerekli")
+            if istek.karar == "eksik" and None in (istek.sira_no, istek.kelime_bas, istek.kelime_bit):
+                raise HTTPException(422, "eksik flag için sira_no, kelime_bas, kelime_bit gerekli")
+            kayit = Inceleme(cagri_id=istek.cagri_id, flag_id=istek.flag_id, karar=istek.karar,
+                             dogru_tur=istek.dogru_tur, sira_no=istek.sira_no, kelime_bas=istek.kelime_bas,
+                             kelime_bit=istek.kelime_bit, not_=istek.not_, inceleyen=istek.inceleyen)
+            s.add(kayit)
+            s.commit()
+            return {"id": kayit.id}
+
+    @app.get("/api/reports/summary")
+    def ozet():
+        with Oturum() as s:
+            durumlar = dict(s.execute(select(Cagri.durum, func.count()).group_by(Cagri.durum)).all())
+            flag_say = dict(s.execute(select(Flag.tur, func.count()).group_by(Flag.tur)).all())
+            karar = s.execute(select(Flag.tur, Inceleme.karar, func.count()).join(Flag, Inceleme.flag_id == Flag.id)
+                              .group_by(Flag.tur, Inceleme.karar)).all()
+            eksik = dict(s.execute(select(Inceleme.dogru_tur, func.count()).where(Inceleme.karar == "eksik")
+                                   .group_by(Inceleme.dogru_tur)).all())
+            tur_ozet = {}
+            for t in TURLER:
+                k = {kr: n for tur, kr, n in karar if tur == t}
+                dogru, incelenen = k.get("dogru", 0), sum(k.values())
+                tur_ozet[t] = {"flag": flag_say.get(t, 0), "incelenen": incelenen,
+                               "kesinlik": round(dogru / incelenen, 3) if incelenen else None,
+                               "model_kacirdi": eksik.get(t, 0)}
+            return {"cagrilar": durumlar, "turler": tur_ozet}
+
+    @app.get("/api/saglik")
+    def saglik():
+        with Oturum() as s:
+            s.execute(text("SELECT 1"))
+        d = {"durum": "ok", "kuyruk": kuyruk.durum()}
+        if isleyici is not None:
+            d |= {"stt_motoru": isleyici.stt.ad, "model_surumu": isleyici.flag.surum}
+        return d
+
+    return app
+
+
+def __getattr__(ad: str):
+    """`uvicorn flagapi.api:app` için: uygulama ilk erişimde kurulur (testler içe aktarırken kurulmaz)."""
+    if ad == "app":
+        global app
+        app = uygulama_kur()
+        return app
+    raise AttributeError(ad)

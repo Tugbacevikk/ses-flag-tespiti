@@ -1,0 +1,118 @@
+"""Konuşma tanıma motorları. Arayüz: yaz(16 kHz float32 bölüt) → [Kelime] (bölütün başına göre zamanlı).
+
+MihuStt kaynağı: Tugbacevikk/sesli-asistan-gateway src/sesli_asistan/stt/sherpa_engine.py (yükleme, baş/son
+sessizlik) ve Tugbacevikk/vietnamese-speech-to-text-models sherpa_asr.py `_group_tokens` (parçaları kelimeye
+birleştirme ve zaman verme). Model: mihuai/turkish-stt-66m-v2 — mihu Community License v1.0 ("Powered by mihu").
+"""
+from __future__ import annotations
+
+import logging
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+
+log = logging.getLogger(__name__)
+SR = 16000
+BAS_SESSIZLIK = 0.3   # akışlı model ilk kelimeyi düşürmesin (gateway santral denemesi, 02.11.2026)
+SON_SESSIZLIK = 0.5   # kod çözücü son kelimeleri de versin
+_AYIRICI = ("▁", " ")
+
+
+@dataclass
+class Kelime:
+    metin: str
+    bas: float
+    bit: float
+
+
+class Stt(Protocol):
+    ad: str
+
+    def yaz(self, ornekler: np.ndarray) -> list[Kelime]: ...
+
+
+def tr_kucuk(metin: str) -> str:
+    return metin.replace("I", "ı").replace("İ", "i").lower()
+
+
+def parcalari_birlestir(parcalar: list[str], zamanlar: list[float], bitis: float,
+                        max_kelime_sn: float = 1.0) -> list[Kelime]:
+    """BPE parçaları ("▁iptal", "▁et", "mek") → kelimeler. Bitiş = sonraki kelimenin başı (en fazla max_kelime_sn)."""
+    kelimeler: list[list] = []
+    yeni = True
+    for p, t in zip(parcalar, zamanlar):
+        if p.strip(" ▁") == "":
+            yeni = True
+            continue
+        if p.startswith(_AYIRICI) or yeni or not kelimeler:
+            kelimeler.append([p.lstrip(" ▁"), float(t)])
+            yeni = False
+        else:
+            kelimeler[-1][0] += p
+    sonuc = []
+    for i, (m, b) in enumerate(kelimeler):
+        sonraki = kelimeler[i + 1][1] if i + 1 < len(kelimeler) else bitis
+        m = "".join(ch for ch in tr_kucuk(m) if ch.isalnum() or ch in "'’")
+        if m:
+            sonuc.append(Kelime(m, round(b, 3), round(max(b, min(sonraki, b + max_kelime_sn)), 3)))
+    return sonuc
+
+
+class MihuStt:
+    ad = "mihu-turkish-stt-66m-v2"
+
+    def __init__(self, model_dir: str, is_parcacigi: int = 2, esz_cozum: int = 2, tanimlayici=None):
+        self.rec = tanimlayici if tanimlayici is not None else self._yukle(Path(model_dir), is_parcacigi)
+        self._yuva = threading.Semaphore(max(1, esz_cozum))
+
+    @staticmethod
+    def _yukle(d: Path, is_parcacigi: int):
+        import sherpa_onnx
+
+        dosyalar = {k: next(iter(sorted(d.glob(f"{k}*.onnx"))), None) for k in ("encoder", "decoder", "joiner")}
+        eksik = [k for k, v in dosyalar.items() if v is None] + ([] if (d / "tokens.txt").exists() else ["tokens.txt"])
+        if eksik:
+            raise FileNotFoundError(f"{d}: {', '.join(eksik)} yok. Modeli indir: "
+                                    "huggingface.co/mihuai/turkish-stt-66m-v2 (lisansı oku) → MIHU_DIR")
+        log.info("mihu yükleniyor: %s (%d iş parçacığı)", d, is_parcacigi)
+        return sherpa_onnx.OnlineRecognizer.from_transducer(
+            tokens=str(d / "tokens.txt"), encoder=str(dosyalar["encoder"]), decoder=str(dosyalar["decoder"]),
+            joiner=str(dosyalar["joiner"]), num_threads=is_parcacigi, sample_rate=SR, feature_dim=80,
+            decoding_method="modified_beam_search", max_active_paths=4)
+
+    def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
+        if ornekler.size == 0:
+            return []
+        x = np.ascontiguousarray(ornekler, dtype=np.float32)
+        with self._yuva:
+            s = self.rec.create_stream()
+            s.accept_waveform(SR, np.zeros(int(SR * BAS_SESSIZLIK), np.float32))
+            s.accept_waveform(SR, x)
+            s.accept_waveform(SR, np.zeros(int(SR * SON_SESSIZLIK), np.float32))
+            s.input_finished()
+            while self.rec.is_ready(s):
+                self.rec.decode_stream(s)
+            r = self.rec.get_result_all(s)
+        sure = x.size / SR
+        zamanlar = [max(0.0, t - BAS_SESSIZLIK) for t in r.timestamps]  # baştaki eklenen sessizliği düş
+        return [Kelime(k.metin, min(k.bas, sure), min(k.bit, sure))
+                for k in parcalari_birlestir(list(r.tokens), zamanlar, sure)]
+
+
+class SessizStt:
+    """Model yokken (geliştirme/test) boş sonuç verir; sistemin geri kalanı çalışır."""
+    ad = "yok"
+
+    def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
+        return []
+
+
+def stt_kur(motor: str, model_dir: str, is_parcacigi: int) -> Stt:
+    if motor == "mihu":
+        return MihuStt(model_dir, is_parcacigi)
+    if motor == "yok":
+        return SessizStt()
+    raise ValueError(f"bilinmeyen STT motoru: {motor} (mihu | yok)")

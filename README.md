@@ -12,6 +12,14 @@ LLM → etiketli diyalog (data/raw)  →  BILOU (data/bilou)  →  BERTurk eğit
                 Piper TTS → ses → Whisper → STT hatalı metin
 ```
 
+## Backend
+
+`backend/` klasöründe (FastAPI + SQLite/PostgreSQL + Redis Streams, STT: mihu). Ayrıntılar: [backend/README.md](backend/README.md), kararlar: [docs/kararlar.md](docs/kararlar.md)
+
+```bash
+cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 8000
+```
+
 ## Arayüz
 
 `web/` klasöründe (React + Vite + TS). Ayrıntılar: [web/README.md](web/README.md)
@@ -71,3 +79,6 @@ python src/tahmin.py modeller/berturk-v1 "aboneliğimi iptal edin" --onnx model-
 | `src/tahmin.py` | Modeli çalıştırır (`FlagModeli`, backend de bunu kullanacak) |
 | `src/hiz_testi.py` | Hız ve doğruluk karşılaştırması |
 | `web/` | Arayüz: Ses Analizi + Veri İnceleme |
+| `backend/` | API, kuyruk, ses → kanal → mihu → flag modeli hattı |
+| `docs/kararlar.md` | Mimari kararlar ve gerekçeleri |
+| `src/gercek_indir.py` | Gerçek insan yazısı veri setlerini indirir |
