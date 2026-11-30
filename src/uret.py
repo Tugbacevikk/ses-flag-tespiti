@@ -8,6 +8,10 @@ OpenAI uyumlu her API ile çalışır: Ollama (yerel, ücretsiz), vLLM, OpenAI, 
 Diyalog ve etiket için farklı model kullanılabilir (etiketleme daha zor iştir):
     $env:LLM_ETIKET_MODEL="qwen2.5:14b"
 
+Gemini (OpenAI uyumlu uç nokta):
+    $env:LLM_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai/"
+    $env:LLM_API_KEY="<AI Studio anahtarı>"; $env:LLM_MODEL="<gemini flash modeli>"; $env:LLM_REASONING_EFFORT="low"
+
 Her kayıtta kalite alanları tutulur:
     eksik_flagler   : senaryoda istenip etiketlerde çıkmayan türler (LLM istenen davranışı yazmamış ya da etiketleyememiş)
     kufur_eklendi   : KUFUR istenip LLM yazmadığı için hakaret kalıbı eklendi mi
@@ -49,16 +53,22 @@ def openai_llm(sicaklik: float) -> LLM:
     client = OpenAI(base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
                     api_key=os.getenv("LLM_API_KEY", "ollama"))
     sema_destegi = {"var": True}
+    efor = os.getenv("LLM_REASONING_EFFORT")  # ör. "low" (Gemini 3'te düşünme tamamen kapatılamıyor)
 
     def cagir(sistem: str, mesajlar: list[dict], sema: dict, model: str) -> dict:
         tum = [{"role": "system", "content": sistem}, *mesajlar]
-        # Üst sınır: küçük modeller bazen durmadan üretir (ilk denemede 3.500 token, 651 sn)
+        # Üst sınır: küçük modeller bazen durmadan üretir (ilk denemede 3.500 token, 651 sn).
+        # "Düşünen" modellerde (Gemini 3 vb.) düşünme tokenları da sınıra sayıldığı için sınır büyütülür.
         sinir = 400 if "flagler" in sema["properties"] else 2000
+        ek = {}
+        if efor:
+            ek["reasoning_effort"] = efor
+            sinir *= 8
         if sema_destegi["var"]:
             try:  # JSON şemasıyla sınırlı çıktı (Ollama ≥ 0.5, OpenAI destekler)
                 r = client.chat.completions.create(
                     model=model, temperature=sicaklik, messages=tum, max_tokens=sinir,
-                    response_format={"type": "json_schema", "json_schema": {"name": "cikti", "schema": sema}},
+                    response_format={"type": "json_schema", "json_schema": {"name": "cikti", "schema": sema}}, **ek,
                 )
                 return json_ayikla(r.choices[0].message.content)
             except Exception as e:  # noqa: BLE001
@@ -67,19 +77,22 @@ def openai_llm(sicaklik: float) -> LLM:
                 print("  ! sunucu JSON şemasını desteklemiyor, serbest JSON moduna geçiliyor")
                 sema_destegi["var"] = False
         r = client.chat.completions.create(model=model, temperature=sicaklik, messages=tum, max_tokens=sinir,
-                                           response_format={"type": "json_object"})
+                                           response_format={"type": "json_object"}, **ek)
         return json_ayikla(r.choices[0].message.content)
 
     return cagir
 
 
-def tekrarla(fn, deneme: int = 3):
+def tekrarla(fn, deneme: int = 4):
     for i in range(deneme):
         try:
             return fn()
         except Exception as e:  # noqa: BLE001
-            print(f"  deneme {i + 1} hata: {e}")
-            time.sleep(1)
+            mesaj = str(e)
+            limit = "429" in mesaj or "RESOURCE_EXHAUSTED" in mesaj or "rate" in mesaj.lower()
+            bekle = 20 * (i + 1) if limit else 1  # ücretsiz katmanın dakikalık istek sınırı
+            print(f"  deneme {i + 1} hata: {mesaj[:200]}" + (f" → {bekle} sn bekleniyor" if limit else ""))
+            time.sleep(bekle)
     return None
 
 
