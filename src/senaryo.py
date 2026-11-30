@@ -15,7 +15,7 @@ SEKTORLER = {
 }
 
 MUSTERI_TIPLERI = [
-    "sakin ve kibar", "sinirli ve sabırsız", "çok sinirli, bağırıyor", "yaşlı, yavaş konuşan",
+    "sakin ve kibar", "sinirli ve sabırsız", "çok sinirli, bağırıyor", "yaşlı, nazik ama bıkkın",
     "genç, sokak ağzıyla konuşan", "kibar ama kararlı", "alaycı", "yorgun ve bıkmış",
     "aceleci", "kafası karışık",
 ]
@@ -33,8 +33,9 @@ FLAG_KOMBINASYONLARI = [
 ]
 
 KONUSMA_TARZLARI = [
-    "resmi", "günlük", "devrik cümleli ve yarım cümleli", "bol dolgu kelimeli (yani, şey, ıı)",
-    "kısa ve kesik", "uzun açıklamalı",
+    # Not: "kesik", "yavaş", "dolgu kelimeli" gibi tarzlar küçük modellerde "Mer... hem..." kekelemesine
+    # yol açtığı için çıkarıldı. STT çıktısında zaten "..." olmaz.
+    "resmi", "günlük", "devrik cümleli", "arada 'yani', 'şey' diyen", "kısa cevaplar veren", "uzun açıklamalı",
 ]
 
 

@@ -86,3 +86,13 @@ def test_numaralandirma_tokenize_ile_ayni():
     from prompts import numarala
     kel = [t[0] for t in tokenize("Hattımı kapatın, Telekom'un hizmeti kötü!")]
     assert numarala(kel) == "0:Hattımı 1:kapatın 2:, 3:Telekom'un 4:hizmeti 5:kötü 6:!"
+
+
+def test_kekeleme_reddedilir():
+    import pytest
+    from uret import kekeleme_hatasi
+    with pytest.raises(ValueError):
+        kekeleme_hatasi([{"metin": "Mer... hem... internetim..."}, {"metin": "Buyurun."}])
+    with pytest.raises(ValueError):  # çok sırada tek tek "..."
+        kekeleme_hatasi([{"metin": "Peki..."}, {"metin": "Hmm..."}, {"metin": "Tamam."}, {"metin": "Evet."}])
+    kekeleme_hatasi([{"metin": "Bilmiyorum... bakarsınız."}] + [{"metin": "Tamam."}] * 4)  # tek bir tane sorun değil

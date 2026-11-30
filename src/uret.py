@@ -52,10 +52,12 @@ def openai_llm(sicaklik: float) -> LLM:
 
     def cagir(sistem: str, mesajlar: list[dict], sema: dict, model: str) -> dict:
         tum = [{"role": "system", "content": sistem}, *mesajlar]
+        # Üst sınır: küçük modeller bazen durmadan üretir (ilk denemede 3.500 token, 651 sn)
+        sinir = 400 if "flagler" in sema["properties"] else 2000
         if sema_destegi["var"]:
             try:  # JSON şemasıyla sınırlı çıktı (Ollama ≥ 0.5, OpenAI destekler)
                 r = client.chat.completions.create(
-                    model=model, temperature=sicaklik, messages=tum,
+                    model=model, temperature=sicaklik, messages=tum, max_tokens=sinir,
                     response_format={"type": "json_schema", "json_schema": {"name": "cikti", "schema": sema}},
                 )
                 return json_ayikla(r.choices[0].message.content)
@@ -64,7 +66,7 @@ def openai_llm(sicaklik: float) -> LLM:
                     raise
                 print("  ! sunucu JSON şemasını desteklemiyor, serbest JSON moduna geçiliyor")
                 sema_destegi["var"] = False
-        r = client.chat.completions.create(model=model, temperature=sicaklik, messages=tum,
+        r = client.chat.completions.create(model=model, temperature=sicaklik, messages=tum, max_tokens=sinir,
                                            response_format={"type": "json_object"})
         return json_ayikla(r.choices[0].message.content)
 
@@ -90,7 +92,18 @@ def diyalog_yaz(llm: LLM, model: str, s: dict) -> list[dict]:
     siralar = [x for x in siralar if x["metin"] and x["konusmaci"] in ("TEMSILCI", "MUSTERI")]
     if sum(x["konusmaci"] == "MUSTERI" for x in siralar) < 2:
         raise ValueError("diyalogda yeterli müşteri sırası yok")
+    kekeleme_hatasi(siralar)
     return siralar
+
+
+def kekeleme_hatasi(siralar: list[dict]) -> None:
+    """"Mer... hem... internetim..." tarzı diyalogları reddeder (tekrar üretilir).
+    Bir sırada 2+ üç nokta varsa ya da sıraların %25'inden fazlasında üç nokta geçiyorsa bozuk sayılır."""
+    for x in siralar:
+        x["metin"] = x["metin"].replace("…", "...")
+    noktali = [x["metin"].count("...") for x in siralar]
+    if max(noktali) >= 2 or sum(n > 0 for n in noktali) > len(siralar) * 0.25:
+        raise ValueError("diyalog kekeleme ('...') içeriyor, yeniden üretiliyor")
 
 
 def _ornek_mesajlar() -> list[dict]:
