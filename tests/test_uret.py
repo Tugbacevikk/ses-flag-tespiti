@@ -11,15 +11,23 @@ KOK = Path(__file__).parent.parent
 
 
 def sahte_llm(diyalog: dict, etiketler: dict[str, dict]):
-    """Diyalog isteğine sabit diyalog, etiket isteğine metne göre sabit cevap döner."""
+    """Diyalog isteğine sabit diyalog; toplu etiket isteğinde her [n] cümle için metne göre sabit cevap."""
+    import re as _re
+
+    cagrilar = []
+
     def cagir(sistem, mesajlar, sema, model):
-        if "flagler" in sema["properties"]:
+        cagrilar.append(sema)
+        if "cumleler" in sema["properties"]:
             son = mesajlar[-1]["content"]
-            for anahtar, cevap in etiketler.items():
-                if anahtar in son:
-                    return cevap
-            return {"flagler": []}
+            parcalar = _re.split(r"^\[(\d+)\] ", son, flags=_re.M)[1:]
+            cevap = []
+            for no, govde in zip(parcalar[0::2], parcalar[1::2]):
+                bulunan = next((c for a, c in etiketler.items() if a in govde), {"flagler": []})
+                cevap.append({"no": int(no), **bulunan})
+            return {"cumleler": cevap}
         return diyalog
+    cagir.cagrilar = cagrilar
     return cagir
 
 
@@ -96,3 +104,47 @@ def test_kekeleme_reddedilir():
     with pytest.raises(ValueError):  # çok sırada tek tek "..."
         kekeleme_hatasi([{"metin": "Peki..."}, {"metin": "Hmm..."}, {"metin": "Tamam."}, {"metin": "Evet."}])
     kekeleme_hatasi([{"metin": "Bilmiyorum... bakarsınız."}] + [{"metin": "Tamam."}] * 4)  # tek bir tane sorun değil
+
+
+def test_diyalog_iki_istekte_uretilir():
+    diyalog = {"siralar": [
+        {"konusmaci": "TEMSILCI", "metin": "Buyurun."},
+        {"konusmaci": "MUSTERI", "metin": "Üç gündür internetim çekmiyor."},
+        {"konusmaci": "TEMSILCI", "metin": "Bakıyorum."},
+        {"konusmaci": "MUSTERI", "metin": "Aboneliğimi iptal edin."},
+        {"konusmaci": "MUSTERI", "metin": "Teşekkürler."},
+    ]}
+    llm = sahte_llm(diyalog, {"internetim": {"flagler": [{"tur": "SIKAYET", "bas": 0, "bit": 3}]},
+                              "Aboneliğimi": {"flagler": [{"tur": "IPTAL", "bas": 0, "bit": 2}]}})
+    s = {"sektor": "x", "konu": "y", "musteri_tipi": "z", "konusma_tarzi": "t", "sira_sayisi": 5,
+         "flagler": ["SIKAYET", "IPTAL"]}
+    sonuc = diyalog_uret(llm, "m", "m", s, [], random.Random(0))
+    assert len(llm.cagrilar) == 2  # 1 diyalog + 1 toplu etiket (eskiden müşteri sırası başına 1)
+    assert [x["flagler"][0]["tur"] if x["flagler"] else None for x in sonuc["siralar"]] == \
+        [None, "SIKAYET", None, "IPTAL", None]
+    assert sonuc["eksik_flagler"] == []
+
+
+def test_toplu_cevapta_eksik_cumle_hata_verir():
+    import pytest
+    from uret import toplu_etiketle
+
+    def eksik_llm(sistem, mesajlar, sema, model):
+        return {"cumleler": [{"no": 1, "flagler": []}]}  # 2. cümleyi atladı
+
+    with pytest.raises(ValueError, match="eksik"):
+        toplu_etiketle(eksik_llm, "m", [(None, "birinci cümle"), (None, "ikinci cümle")])
+
+
+def test_gunluk_kota_hemen_durdurur():
+    import pytest
+    from uret import GunlukKotaDoldu, tekrarla
+    sayac = []
+
+    def kota():
+        sayac.append(1)
+        raise RuntimeError("Error code: 429 - Quota exceeded for metric: GenerateRequestsPerDayPerProjectPerModel")
+
+    with pytest.raises(GunlukKotaDoldu):
+        tekrarla(kota)
+    assert len(sayac) == 1  # dakikalık sınır gibi bekleyip tekrar denemez

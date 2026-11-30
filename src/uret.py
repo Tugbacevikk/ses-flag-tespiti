@@ -33,8 +33,8 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import ETIKETLER, tokenize  # noqa: E402
 from prompts import (  # noqa: E402
-    DIYALOG_SEMASI, DIYALOG_SISTEM, ETIKET_ORNEKLERI, ETIKET_SEMASI, ETIKET_SISTEM,
-    diyalog_promptu, etiket_promptu, json_ayikla,
+    DIYALOG_SEMASI, DIYALOG_SISTEM, ETIKET_ORNEKLERI, TOPLU_ETIKET_SEMASI, TOPLU_ETIKET_SISTEM,
+    diyalog_promptu, json_ayikla, toplu_etiket_promptu,
 )
 from senaryo import senaryo_uret  # noqa: E402
 
@@ -83,12 +83,25 @@ def openai_llm(sicaklik: float) -> LLM:
     return cagir
 
 
+class GunlukKotaDoldu(Exception):
+    """Ücretsiz katmanın GÜNLÜK istek hakkı bitti: beklemek işe yaramaz, yarın aynı komutla devam edilir."""
+
+
+def _gunluk_kota_mi(mesaj: str) -> bool:
+    m = mesaj.lower().replace("_", "").replace(" ", "")
+    return "perday" in m or "requestsperday" in m or "dailylimit" in m or "günlük" in m
+
+
 def tekrarla(fn, deneme: int = 4):
     for i in range(deneme):
         try:
             return fn()
+        except GunlukKotaDoldu:
+            raise
         except Exception as e:  # noqa: BLE001
             mesaj = str(e)
+            if _gunluk_kota_mi(mesaj):
+                raise GunlukKotaDoldu(mesaj[:300]) from e
             limit = "429" in mesaj or "RESOURCE_EXHAUSTED" in mesaj or "rate" in mesaj.lower()
             bekle = 20 * (i + 1) if limit else 1  # ücretsiz katmanın dakikalık istek sınırı
             print(f"  deneme {i + 1} hata: {mesaj[:200]}" + (f" → {bekle} sn bekleniyor" if limit else ""))
@@ -120,22 +133,17 @@ def kekeleme_hatasi(siralar: list[dict]) -> None:
 
 
 def _ornek_mesajlar() -> list[dict]:
-    m = []
-    for onceki, metin, cevap in ETIKET_ORNEKLERI:
-        m.append({"role": "user", "content": etiket_promptu(onceki, [t[0] for t in tokenize(metin)])})
-        m.append({"role": "assistant", "content": json.dumps(cevap, ensure_ascii=False)})
-    return m
+    """Örnekler tek bir toplu istek/cevap çifti olarak verilir."""
+    ogeler = [(onceki, [t[0] for t in tokenize(metin)]) for onceki, metin, _ in ETIKET_ORNEKLERI]
+    cevap = {"cumleler": [{"no": i, **c} for i, (_, _, c) in enumerate(ETIKET_ORNEKLERI, 1)]}
+    return [{"role": "user", "content": toplu_etiket_promptu(ogeler)},
+            {"role": "assistant", "content": json.dumps(cevap, ensure_ascii=False)}]
 
 
-def sira_etiketle(llm: LLM, model: str, onceki: str | None, metin: str) -> tuple[list[dict], int]:
-    """Bir müşteri sırasını etiketler. (geçerli flagler, atılan geçersiz flag sayısı) döner."""
-    kelimeler = [t[0] for t in tokenize(metin)]
-    if not kelimeler:
-        return [], 0
-    veri = llm(ETIKET_SISTEM, _ornek_mesajlar() + [{"role": "user", "content": etiket_promptu(onceki, kelimeler)}],
-               ETIKET_SEMASI, model)
+def flagleri_dogrula(kelimeler: list[str], ham: list) -> tuple[list[dict], int]:
+    """LLM'in verdiği öbekleri denetler: tür, aralık, kenar noktalaması, çakışma. (geçerliler, atılan sayısı)"""
     gecerli, gecersiz, dolu = [], 0, set()
-    for f in veri.get("flagler", []):
+    for f in ham or []:
         try:
             tur, bas, bit = str(f["tur"]).upper(), int(f["bas"]), int(f["bit"])
         except (KeyError, TypeError, ValueError):
@@ -156,6 +164,37 @@ def sira_etiketle(llm: LLM, model: str, onceki: str | None, metin: str) -> tuple
         dolu |= aralik
         gecerli.append({"tur": tur, "bas": bas, "bit": bit, "metin": " ".join(kelimeler[bas: bit + 1])})
     return gecerli, gecersiz
+
+
+def toplu_etiketle(llm: LLM, model: str, ogeler: list[tuple[str | None, str]]) -> list[tuple[list[dict], int]]:
+    """Birden çok müşteri cümlesini TEK istekte etiketler: [(önceki temsilci cümlesi, metin)] →
+    her biri için (geçerli flagler, atılan geçersiz sayısı). Cevapta eksik kalan cümle varsa hata fırlatır
+    (sessizce "flag yok" sayılmaz; yoksa kaçırılan flag'ler eğitime yanlış negatif olarak girer)."""
+    kelimeler = [[t[0] for t in tokenize(m)] for _, m in ogeler]
+    dolu = [(i, (o, k)) for i, ((o, _), k) in enumerate(zip(ogeler, kelimeler)) if k]
+    sonuc: list[tuple[list[dict], int]] = [([], 0)] * len(ogeler)
+    if not dolu:
+        return sonuc
+    veri = llm(TOPLU_ETIKET_SISTEM,
+               _ornek_mesajlar() + [{"role": "user", "content": toplu_etiket_promptu([x for _, x in dolu])}],
+               TOPLU_ETIKET_SEMASI, model)
+    cevaplar = {}
+    for c in veri.get("cumleler", []):
+        try:
+            cevaplar[int(c["no"])] = c.get("flagler", [])
+        except (KeyError, TypeError, ValueError):
+            continue
+    eksik = [n for n in range(1, len(dolu) + 1) if n not in cevaplar]
+    if eksik:
+        raise ValueError(f"toplu cevapta {len(eksik)} cümle eksik: {eksik[:5]}")
+    for n, (i, (_, k)) in enumerate(dolu, 1):
+        sonuc[i] = flagleri_dogrula(k, cevaplar[n])
+    return sonuc
+
+
+def sira_etiketle(llm: LLM, model: str, onceki: str | None, metin: str) -> tuple[list[dict], int]:
+    """Tek cümle (toplu_etiketle'nin tek öğeli hâli)."""
+    return toplu_etiketle(llm, model, [(onceki, metin)])[0]
 
 
 def kaliplari_oku(yol: Path) -> list[str]:
@@ -179,18 +218,22 @@ def kufur_ekle(sira: dict, kalip: str) -> None:
 def diyalog_uret(llm: LLM, diyalog_modeli: str, etiket_modeli: str, s: dict, kaliplar: list[str],
                  rng: random.Random) -> dict:
     siralar = diyalog_yaz(llm, diyalog_modeli, s)
-    gecersiz = 0
-    onceki = None
-    for sira in siralar:
+    # tüm müşteri sıraları tek istekte etiketlenir (diyalog başına 2 istek: yaz + etiketle)
+    ogeler, musteri_idx, onceki = [], [], None
+    for i, sira in enumerate(siralar):
+        sira["flagler"] = []
         if sira["konusmaci"] == "MUSTERI":
-            sonuc = tekrarla(lambda: sira_etiketle(llm, etiket_modeli, onceki, sira["metin"]))
-            if sonuc is None:
-                raise ValueError("etiketleme başarısız")
-            sira["flagler"], g = sonuc
-            gecersiz += g
+            ogeler.append((onceki, sira["metin"]))
+            musteri_idx.append(i)
         else:
-            sira["flagler"] = []
             onceki = sira["metin"]
+    sonuc = tekrarla(lambda: toplu_etiketle(llm, etiket_modeli, ogeler))
+    if sonuc is None:
+        raise ValueError("etiketleme başarısız")
+    gecersiz = 0
+    for i, (flagler, g) in zip(musteri_idx, sonuc):
+        siralar[i]["flagler"] = flagler
+        gecersiz += g
 
     istenen = set(s["flagler"]) & set(ETIKETLER)
     bulunan = {f["tur"] for x in siralar for f in x["flagler"]}
@@ -239,7 +282,12 @@ def main() -> None:
         for i in range(mevcut, mevcut + args.adet):
             s = senaryo_uret(rng)
             t = time.time()
-            sonuc = tekrarla(lambda: diyalog_uret(llm, diyalog_modeli, etiket_modeli, s, kaliplar, rng))
+            try:
+                sonuc = tekrarla(lambda: diyalog_uret(llm, diyalog_modeli, etiket_modeli, s, kaliplar, rng))
+            except GunlukKotaDoldu as e:
+                print(f"\nGÜNLÜK KOTA DOLDU ({e}).\n{basarili} diyalog kaydedildi. Yarın AYNI komutu çalıştır, "
+                      "kaldığı yerden devam eder.")
+                break
             if sonuc is None:
                 hatali += 1
                 print(f"[{i}] BAŞARISIZ {s['sektor']} / {s['flagler']}")

@@ -161,6 +161,37 @@ ETIKET_SEMASI = {
 }
 
 
+# ---------------------------------------------------------------- 2b. toplu etiket (ücretsiz kotada istek tasarrufu)
+
+TOPLU_ETIKET_SISTEM = ETIKET_SISTEM.split("ÇIKTI:")[0] + """TOPLU GİRDİ
+Sana birden çok müşteri cümlesi verilir: her biri "[n]" ile numaralı, kendi bağlamı ve kendi kelime numaralarıyla.
+Her cümleyi AYRI etiketle; kelime numaraları o cümlenin kendi numaralarıdır. Hiçbir cümleyi atlama; flag yoksa boş liste ver.
+
+ÇIKTI: sadece JSON: {"cumleler": [{"no": 1, "flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}, {"no": 2, "flagler": []}]}"""
+
+
+def toplu_etiket_promptu(ogeler: list[tuple[str | None, list[str]]]) -> str:
+    parcalar = [f"[{i}] Önceki temsilci cümlesi (bağlam): {onceki or '-'}\n    Müşteri: {numarala(kel)}"
+                for i, (onceki, kel) in enumerate(ogeler, 1)]
+    return "\n".join(parcalar) + f"\nToplam {len(ogeler)} cümle. Sadece JSON döndür."
+
+
+TOPLU_ETIKET_SEMASI = {
+    "type": "object",
+    "properties": {
+        "cumleler": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"no": {"type": "integer", "minimum": 1}, "flagler": ETIKET_SEMASI["properties"]["flagler"]},
+                "required": ["no", "flagler"],
+            },
+        }
+    },
+    "required": ["cumleler"],
+}
+
+
 def json_ayikla(cevap: str) -> dict:
     """LLM cevabından JSON'u çıkarır (```json bloklarını da tolere eder)."""
     bas, bit = cevap.find("{"), cevap.rfind("}")
