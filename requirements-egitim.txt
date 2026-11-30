@@ -10,3 +10,6 @@ seqeval>=1.2.2
 onnx>=1.16
 onnxscript
 onnxruntime>=1.19
+huggingface_hub>=0.24
+pandas>=2.0
+pyarrow>=15
