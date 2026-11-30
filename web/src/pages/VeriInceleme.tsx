@@ -15,6 +15,13 @@ export default function VeriInceleme() {
   const [dosyaAdi, setDosyaAdi] = useState('')
   const [hata, setHata] = useState<string | null>(null)
   const [degisti, setDegisti] = useState(false)
+  // yüklendiği andaki etiketler: hangi satırların düzeltildiğini saymak için
+  const [orijinal, setOrijinal] = useState<Map<string, string>>(new Map())
+  const yukle = (veri: VeriSatiri[], ad: string) => {
+    setSatirlar(veri)
+    setDosyaAdi(ad)
+    setOrijinal(new Map(veri.map((x) => [x.id, x.etiketler.join(' ')])))
+  }
 
   useEffect(() => {
     if (!degisti) return
@@ -35,8 +42,7 @@ export default function VeriInceleme() {
         return s
       })
       if (!veri.length) throw new Error('Dosya boş')
-      setSatirlar(veri)
-      setDosyaAdi(f.name)
+      yukle(veri, f.name)
       setDegisti(false)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -55,7 +61,7 @@ export default function VeriInceleme() {
           <input type="file" accept=".jsonl,.json,.txt" hidden onChange={(e) => e.target.files?.[0] && dosyaAc(e.target.files[0])} />
         </label>
         <div className="yukleme-alt">
-          <button className="dugme ikincil" onClick={() => { setSatirlar(structuredClone(DEMO_VERI)); setDosyaAdi('ornek_veri.jsonl') }}>
+          <button className="dugme ikincil" onClick={() => yukle(structuredClone(DEMO_VERI), 'ornek_veri.jsonl')}>
             Örnek veriyle dene
           </button>
         </div>
@@ -72,6 +78,7 @@ export default function VeriInceleme() {
   return (
     <Inceleyici
       satirlar={satirlar}
+      orijinal={orijinal}
       dosyaAdi={dosyaAdi}
       onDegis={(s) => { setSatirlar(s); setDegisti(true) }}
       onKaydet={() => setDegisti(false)}
@@ -86,8 +93,9 @@ export default function VeriInceleme() {
   )
 }
 
-function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }: {
+function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, degisti }: {
   satirlar: VeriSatiri[]
+  orijinal: Map<string, string>
   dosyaAdi: string
   onDegis: (s: VeriSatiri[]) => void
   onKaydet: () => void
@@ -125,6 +133,14 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
     return true
   })
   const kontrolSayisi = diyaloglar.filter((d) => durum(d.idx).kontrol).length
+  const duzeltildiMi = (x: VeriSatiri) => orijinal.get(x.id) !== x.etiketler.join(' ')
+  const kontrolluSatir = satirlar.filter((x) => x.kontrol)
+  const duzeltilen = kontrolluSatir.filter(duzeltildiMi).length
+  const [aktarimMesaji, setAktarimMesaji] = useState<string | null>(null)
+  // dosya açılınca odak sekme düğmesinde kalırsa ilk Enter onay yerine o düğmeye basar
+  useEffect(() => { kok.current?.focus({ preventScroll: true }) }, [])
+  // fareyle tıklanan liste/gezinme düğmeleri odağı tutmasın: sonraki Enter onaylasın
+  const odakBirak = (e: React.MouseEvent<HTMLElement>) => { if (e.detail > 0) e.currentTarget.blur() }
   const aktif = diyaloglar.find((d) => d.id === aktifId) ?? diyaloglar[0]
   const aktifSira = filtreli.findIndex((d) => d.id === aktif.id)
 
@@ -181,8 +197,11 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
   }, [etiketle, kontrolEt, gec])
 
   function disaAktar() {
-    indir(dosyaAdi.replace(/(\.jsonl)?$/, '').replace(/_kontrollu$/, '') + '_kontrollu.jsonl',
-      satirlar.map((s) => JSON.stringify(s)).join('\n') + '\n', 'application/x-ndjson')
+    const ad = dosyaAdi.replace(/(\.jsonl)?$/, '').replace(/_kontrollu$/, '') + '_kontrollu.jsonl'
+    // her satıra "duzeltildi" eklenir: hangi etiketlerin elle değiştiği eğitim/ölçüm için bilinsin
+    indir(ad, satirlar.map((x) => JSON.stringify({ ...x, duzeltildi: duzeltildiMi(x) })).join('\n') + '\n',
+      'application/x-ndjson')
+    setAktarimMesaji(ad)
     onKaydet()
   }
 
@@ -190,7 +209,7 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
   const secimMetni = secim ? satirlar[secim.satir].tokenler.slice(Math.min(secim.bas, secim.bit), Math.max(secim.bas, secim.bit) + 1).join(' ') : ''
 
   return (
-    <div className="inceleme" ref={kok}>
+    <div className="inceleme" ref={kok} tabIndex={-1}>
       <aside className="diyalog-liste">
         <div className="ilerleme">
           <div className="ilerleme-ust">
@@ -198,6 +217,12 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
             <span className="soluk kucuk">diyalog kontrol edildi</span>
           </div>
           <div className="ilerleme-cubuk"><div style={{ width: `${(kontrolSayisi / diyaloglar.length) * 100}%` }} /></div>
+          {kontrolluSatir.length > 0 && (
+            <p className="kucuk duzeltme-sayaci">
+              <strong>{duzeltilen}</strong> / {kontrolluSatir.length} kontrol edilen satır düzeltildi
+              {' '}<span className="soluk">(%{Math.round((duzeltilen / kontrolluSatir.length) * 100)})</span>
+            </p>
+          )}
         </div>
         <select value={filtre} onChange={(e) => setFiltre(e.target.value as Filtre)} aria-label="Filtre">
           <option value="hepsi">Tümü ({diyaloglar.length})</option>
@@ -210,9 +235,9 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
             const { kontrol, flag } = durum(d.idx)
             return (
               <li key={d.id}>
-                <button className={`diyalog-oge ${d.id === aktif.id ? 'aktif' : ''}`} onClick={() => { setAktifId(d.id); setSecim(null) }}>
+                <button className={`diyalog-oge ${d.id === aktif.id ? 'aktif' : ''}`} onClick={(e) => { setAktifId(d.id); setSecim(null); odakBirak(e) }}>
                   <span className={`nokta ${kontrol ? 'tamam' : ''}`} aria-label={kontrol ? 'kontrol edildi' : 'bekliyor'} />
-                  <span className="diyalog-ad">{d.id}</span>
+                  <span className="diyalog-ad" title={d.id}>{d.id.replace(/^gercek_/, '')}</span>
                   <span className="soluk kucuk">{flag ? `${flag} flag` : '—'}</span>
                 </button>
               </li>
@@ -225,6 +250,12 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
             Dışa aktar{degisti && <span className="degisti-nokta" title="Kaydedilmemiş değişiklik" />}
           </button>
           <button className="dugme metin" onClick={onKapat}>Dosyayı kapat</button>
+          {aktarimMesaji && (
+            <p className="kucuk aktarim-mesaji" role="status">
+              <strong>{aktarimMesaji}</strong> tarayıcının <strong>İndirilenler</strong> klasörüne kaydedildi.
+              Projeye taşı: <code>data/bilou/</code>
+            </p>
+          )}
         </div>
       </aside>
 
@@ -239,12 +270,12 @@ function Inceleyici({ satirlar, dosyaAdi, onDegis, onKaydet, onKapat, degisti }:
               <input type="checkbox" checked={etiketGoster} onChange={(e) => setEtiketGoster(e.target.checked)} />
               BILOU etiketlerini göster
             </label>
-            <button className="dugme ikincil" onClick={() => gec(-1)} aria-label="Önceki">←</button>
-            <button className="dugme ikincil" onClick={() => gec(1)} aria-label="Sonraki">→</button>
+            <button className="dugme ikincil" onClick={(e) => { gec(-1); odakBirak(e) }} aria-label="Önceki">←</button>
+            <button className="dugme ikincil" onClick={(e) => { gec(1); odakBirak(e) }} aria-label="Sonraki">→</button>
             {aktifDurum.kontrol ? (
-              <button className="dugme ikincil" onClick={() => kontrolEt(false, false)}>✓ Kontrol edildi</button>
+              <button className="dugme ikincil" onClick={(e) => { kontrolEt(false, false); odakBirak(e) }}>✓ Kontrol edildi</button>
             ) : (
-              <button className="dugme" onClick={() => kontrolEt(true, true)}>Onayla ve sonraki ↵</button>
+              <button className="dugme" onClick={(e) => { kontrolEt(true, true); odakBirak(e) }}>Onayla ve sonraki ↵</button>
             )}
           </div>
         </div>

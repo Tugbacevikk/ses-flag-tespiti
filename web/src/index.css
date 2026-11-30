@@ -220,6 +220,7 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 .flag-metin { font-size: 0.88rem; }
 
 /* ---------- veri inceleme ---------- */
+.inceleme:focus { outline: none; }
 .inceleme { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; align-items: start; }
 .diyalog-liste {
   position: sticky; top: 72px; height: calc(100vh - 96px);
@@ -240,7 +241,12 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 }
 .diyalog-oge:hover { background: var(--yuzey-2); }
 .diyalog-oge.aktif { background: var(--yuzey-2); font-weight: 600; }
-.diyalog-ad { flex: 1; font-family: var(--mono); font-size: 0.82rem; }
+.diyalog-ad { flex: 1; min-width: 0; font-family: var(--mono); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duzeltme-sayaci { margin-top: 0.5rem; }
+.aktarim-mesaji {
+  margin: 0.4rem 0 0; padding: 0.5rem 0.6rem; border-radius: 8px; line-height: 1.4;
+  background: color-mix(in srgb, #2f9e5b 12%, var(--yuzey)); border: 1px solid color-mix(in srgb, #2f9e5b 35%, transparent);
+}
 .nokta { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--soluk); flex: none; }
 .nokta.tamam { background: #2f9e5b; border-color: #2f9e5b; }
 .bosluk { padding: 0.5rem; }
