@@ -32,8 +32,18 @@ describe('araligiEtiketle', () => {
     const et = ['B-SIKAYET', 'I-SIKAYET', 'I-SIKAYET', 'L-SIKAYET', 'O']
     expect(araligiEtiketle(et, 0, 1, null)).toEqual(['O', 'O', 'B-SIKAYET', 'L-SIKAYET', 'O'])
   })
-  it('yan yana iki aynı tür öbek birleşmez', () => {
-    const et = araligiEtiketle(araligiEtiketle(bos, 0, 1, 'SIKAYET'), 2, 3, 'SIKAYET')
-    expect(et).toEqual(['B-SIKAYET', 'L-SIKAYET', 'B-SIKAYET', 'L-SIKAYET', 'O'])
+  it('kelimeleri tek tek etiketlemek tek öbek üretir', () => {
+    let et = araligiEtiketle(bos, 1, 1, 'IPTAL')
+    et = araligiEtiketle(et, 2, 2, 'IPTAL')
+    et = araligiEtiketle(et, 3, 3, 'IPTAL')
+    expect(et).toEqual(['O', 'B-IPTAL', 'I-IPTAL', 'L-IPTAL', 'O'])
+  })
+  it('ortadaki boşluğu doldurmak iki öbeği birleştirir', () => {
+    const et = araligiEtiketle(['U-SIKAYET', 'O', 'U-SIKAYET', 'O'], 1, 1, 'SIKAYET')
+    expect(et).toEqual(['B-SIKAYET', 'I-SIKAYET', 'L-SIKAYET', 'O'])
+  })
+  it('farklı tür bitişik öbekle birleşmez; aradaki boşlukla ayrılanlar da birleşmez', () => {
+    expect(araligiEtiketle(['U-KUFUR', 'O', 'O', 'O', 'O'], 1, 2, 'SIKAYET')).toEqual(['U-KUFUR', 'B-SIKAYET', 'L-SIKAYET', 'O', 'O'])
+    expect(araligiEtiketle(['B-SIKAYET', 'L-SIKAYET', 'O', 'O', 'O'], 3, 4, 'SIKAYET')).toEqual(['B-SIKAYET', 'L-SIKAYET', 'O', 'B-SIKAYET', 'L-SIKAYET'])
   })
 })

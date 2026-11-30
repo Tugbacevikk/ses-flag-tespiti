@@ -72,8 +72,19 @@ export function araligiEtiketle(etiketler: Etiket[], bas: number, bit: number, t
     turler[id] = s.tur
     for (let k = s.bas; k <= s.bit; k++) kimlik[k] = id
   })
-  const yeniId = turler.length
-  if (tur) turler[yeniId] = tur
+  let yeniId = turler.length
+  if (tur) {
+    // Bitişik (arada boşluk olmadan dokunan) aynı tür öbek varsa ona katıl: kelimeleri tek tek
+    // etiketlemek "U U U" yerine tek öbek üretsin. Arada noktalama varsa (iki ayrı şikâyet) birleşmez.
+    const sol = bas > 0 ? kimlik[bas - 1] : null
+    const sag = bit + 1 < kimlik.length ? kimlik[bit + 1] : null
+    const komsu = [sol, sag].find((id) => id !== null && turler[id] === tur)
+    if (komsu !== undefined && komsu !== null) {
+      yeniId = komsu
+      // iki yandaki aynı tür öbekler de bu id'ye katılır
+      for (const id of [sol, sag]) if (id !== null && id !== komsu && turler[id] === tur) kimlik.forEach((x, i) => { if (x === id) kimlik[i] = komsu })
+    } else turler[yeniId] = tur
+  }
   for (let k = bas; k <= bit; k++) kimlik[k] = tur ? yeniId : null
 
   // ardışık aynı kimlik = bir öbek

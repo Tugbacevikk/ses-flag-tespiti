@@ -27,6 +27,9 @@ describe('denetim', () => {
     expect(uyarilar(iki)).toHaveLength(1)
     expect(uyarilar(satir('Hizmetimi iptal etmek istiyorum', ['B-SIKAYET', 'I-SIKAYET', 'I-SIKAYET', 'L-SIKAYET'])).join()).toMatch(/İPTAL olmalı/)
   })
+  it('tek tek etiketlenmiş bitişik öbekler', () => {
+    expect(uyarilar(satir('aboneliğimi iptal etmek istiyorum', ['O', 'U-IPTAL', 'U-IPTAL', 'U-IPTAL'])).join()).toMatch(/bitişik/)
+  })
   it('bozuk konuşmacı, temiz satır, temsilci', () => {
     expect(uyarilar(satir('yeter', ['O'], 'MUSTENI'))[0]).toMatch(/bozuk/)
     expect(uyarilar(satir('aboneliğimi iptal etmek istiyorum', ['B-IPTAL', 'I-IPTAL', 'I-IPTAL', 'L-IPTAL']))).toEqual([])

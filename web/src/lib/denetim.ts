@@ -17,6 +17,11 @@ export function uyarilar(s: VeriSatiri): string[] {
   const k = s.tokenler.map(kucuk)
   const spanlar = etiketlerdenSpanlar(s.etiketler)
 
+  spanlar.forEach((sp, i) => {
+    const onceki = spanlar[i - 1]
+    if (onceki && onceki.tur === sp.tur && onceki.bit + 1 === sp.bas)
+      u.push(`"${s.tokenler.slice(onceki.bas, sp.bit + 1).join(' ')}" aynı türden bitişik ayrı öbekler: tek öbek olmalı mı?`)
+  })
   for (const sp of spanlar) {
     const kel = k.slice(sp.bas, sp.bit + 1).filter((x) => /\p{L}/u.test(x))
     const ozet = `"${s.tokenler.slice(sp.bas, sp.bit + 1).join(' ')}"`
