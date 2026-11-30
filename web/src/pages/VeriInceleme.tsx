@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_VERI } from '../demo'
 import { araligiEtiketle, etiketTuru } from '../lib/bilou'
+import { uyarilar } from '../lib/denetim'
 import { FLAG_BILGI, indir } from '../lib/flagler'
 import { FLAG_TURLERI, type FlagTuru, type VeriSatiri } from '../types'
 
-type Filtre = 'hepsi' | 'bekleyen' | 'flagli' | 'flagsiz'
+type Filtre = 'hepsi' | 'bekleyen' | 'flagli' | 'flagsiz' | 'uyarili'
 interface Secim { satir: number; bas: number; bit: number }
 
 const diyalogId = (id: string) => id.replace(/_\d+$/, '')
@@ -123,11 +124,13 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
   const durum = (idx: number[]) => ({
     kontrol: idx.every((i) => satirlar[i].kontrol),
     flag: idx.reduce((t, i) => t + flagSayisi(satirlar[i]), 0),
+    uyari: idx.reduce((t, i) => t + uyarilar(satirlar[i]).length, 0),
   })
 
   const filtreli = diyaloglar.filter((d) => {
-    const { kontrol, flag } = durum(d.idx)
+    const { kontrol, flag, uyari } = durum(d.idx)
     if (filtre === 'bekleyen') return !kontrol
+    if (filtre === 'uyarili') return uyari > 0
     if (filtre === 'flagli') return flag > 0
     if (filtre === 'flagsiz') return flag === 0
     return true
@@ -229,15 +232,17 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
           <option value="bekleyen">Kontrol bekleyen</option>
           <option value="flagli">Flag içeren</option>
           <option value="flagsiz">Flag içermeyen</option>
+          <option value="uyarili">Uyarılı ({diyaloglar.filter((d) => durum(d.idx).uyari > 0).length})</option>
         </select>
         <ul>
           {filtreli.map((d) => {
-            const { kontrol, flag } = durum(d.idx)
+            const { kontrol, flag, uyari } = durum(d.idx)
             return (
               <li key={d.id}>
                 <button className={`diyalog-oge ${d.id === aktif.id ? 'aktif' : ''}`} onClick={(e) => { setAktifId(d.id); setSecim(null); odakBirak(e) }}>
                   <span className={`nokta ${kontrol ? 'tamam' : ''}`} aria-label={kontrol ? 'kontrol edildi' : 'bekliyor'} />
                   <span className="diyalog-ad" title={d.id}>{d.id.replace(/^gercek_/, '')}</span>
+                  {uyari > 0 && <span className="uyari-rozet" title={`${uyari} uyarı`}>!</span>}
                   <span className="soluk kucuk">{flag ? `${flag} flag` : '—'}</span>
                 </button>
               </li>
@@ -303,8 +308,12 @@ function Inceleyici({ satirlar, orijinal, dosyaAdi, onDegis, onKaydet, onKapat, 
           {aktif.idx.map((si) => {
             const s = satirlar[si]
             const musteri = s.konusmaci === 'MUSTERI'
+            const u = uyarilar(s)
             return (
               <div key={s.id} className={`veri-satir ${musteri ? 'musteri' : 'temsilci'}`}>
+                {u.length > 0 && (
+                  <ul className="satir-uyarilari">{u.map((x, i) => <li key={i}>⚠ {x}</li>)}</ul>
+                )}
                 <div className="konusmaci">{musteri ? 'Müşteri' : s.konusmaci === 'TEMSILCI' ? 'Temsilci' : s.konusmaci}</div>
                 <div className={`tokenler ${etiketGoster ? 'etiketli' : ''}`}>
                   {s.tokenler.map((tok, j) => {

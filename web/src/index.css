@@ -305,3 +305,14 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
   .sira, .veri-satir { grid-template-columns: 1fr; gap: 0.25rem; }
   .sira-bas { flex-direction: row; gap: 0.5rem; align-items: baseline; }
 }
+
+.uyari-rozet {
+  flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sikayet); color: #fff; font-size: 0.7rem; font-weight: 700;
+}
+.satir-uyarilari {
+  grid-column: 1 / -1; list-style: none; margin: 0 0 0.25rem; padding: 0.45rem 0.7rem; border-radius: 8px;
+  font-size: 0.82rem; background: color-mix(in srgb, var(--sikayet) 12%, var(--yuzey));
+  border: 1px solid color-mix(in srgb, var(--sikayet) 35%, transparent);
+}
+.satir-uyarilari li + li { margin-top: 0.2rem; }
