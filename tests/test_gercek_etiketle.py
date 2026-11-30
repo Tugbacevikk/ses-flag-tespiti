@@ -73,3 +73,42 @@ def test_rapor(tmp_path, capsys):
     g.rapor(yol)
     out = capsys.readouterr().out
     assert "offenseval_off" in out and "50%" in out and "bunlar hep böyle zaten" in out
+
+
+def test_duzelt_yeniden_etiketler_ve_sozluk_agi(tmp_path, monkeypatch):
+    def satir(i, kaynak, metin, flagler):
+        return {"id": f"gercek_{i}", "kaynak": kaynak, "siralar": [{"konusmaci": "MUSTERI", "metin": metin, "flagler": flagler}]}
+    yol = tmp_path / "gercek.jsonl"
+    satirlar = [
+        satir(0, "offenseval_off", "Manyak mısın bilader", []),                                   # yeniden etiketlenecek
+        satir(1, "offenseval_off", "herkes orospu çocugudur neden nankörsünüz",                   # LLM yine atlarsa ağ ekler
+              [{"tur": "SIKAYET", "bas": 4, "bit": 4, "metin": "nankörsünüz"}]),
+        satir(2, "nanelimon_sikayet", "bu salak modem yine bozuldu",
+              [{"tur": "SIKAYET", "bas": 0, "bit": 4, "metin": "bu salak modem yine bozuldu"}]),  # ağ: salak KUFUR eklenir
+    ]
+    yol.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in satirlar), encoding="utf-8")
+    istenen = []
+
+    def sahte(sicaklik):
+        def cagir(sistem, mesajlar, sema, model):
+            istenen.append(mesajlar[-1]["content"].count("Müşteri:"))
+            # 1. cümlede KUFUR bulur, 2.'de yine atlar
+            return {"cumleler": [{"no": 1, "flagler": [{"tur": "KUFUR", "bas": 0, "bit": 1, "metin": "Manyak mısın"}]},
+                                 {"no": 2, "flagler": []}]}
+        return cagir
+    monkeypatch.setattr(g, "openai_llm", sahte)
+    g.duzelt(yol, toplu=10, istek_arasi=0, gunluk_istek=10)
+    sonuc = [json.loads(l) for l in yol.read_text(encoding="utf-8").splitlines()]
+    assert istenen == [2]
+    assert [(f["tur"], f["metin"]) for f in sonuc[0]["siralar"][0]["flagler"]] == [("KUFUR", "Manyak mısın")]
+    assert [(f["tur"], f["metin"]) for f in sonuc[1]["siralar"][0]["flagler"]] == [("KUFUR", "orospu çocugudur")]
+    assert sonuc[1]["kufur_sozlukten"] == 1 and sonuc[1]["yeniden_etiketlendi"]
+    assert [(f["tur"], f["metin"]) for f in sonuc[2]["siralar"][0]["flagler"]] == [
+        ("SIKAYET", "bu salak modem yine bozuldu"), ("KUFUR", "salak")]
+    # BILOU'da şikâyet küfrün etrafında bölünür, kaybolmaz
+    from bilou import bilou_cevir
+    _, et, _ = bilou_cevir(sonuc[2]["siralar"][0]["metin"], sonuc[2]["siralar"][0]["flagler"])
+    assert et == ["U-SIKAYET", "U-KUFUR", "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    assert (tmp_path / "gercek.jsonl.bak").exists()
+    g.duzelt(yol, toplu=10, istek_arasi=0, gunluk_istek=10)   # tekrar: yeniden istek atılmaz
+    assert istenen == [2]

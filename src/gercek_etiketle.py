@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import tokenize  # noqa: E402
+from kufur_sozluk import kufur_bul  # noqa: E402
 from uret import KISISEL_VERI, GunlukKotaDoldu, openai_llm, tekrarla, toplu_etiketle  # noqa: E402
 
 KOK = Path(__file__).parent.parent
@@ -148,6 +149,66 @@ def etiketle(cikti: Path, toplu: int, gunluk_istek: int, istek_arasi: float) -> 
             time.sleep(istek_arasi)
 
 
+def _kufursuz_off(x: dict) -> bool:
+    return x["kaynak"] == "offenseval_off" and not any(f["tur"] == "KUFUR" for f in x["siralar"][0]["flagler"])
+
+
+def sozluk_agi(x: dict) -> int:
+    """Açık küfür geçip KUFUR etiketi olmayan yerlere KUFUR ekler. Çakışan SIKAYET/IPTAL öbeği SİLİNMEZ:
+    BILOU dönüşümünde KUFUR öncelikli olduğu için o öbek küfrün etrafında bölünür ("bu salak modem yine
+    bozuldu" → "salak" KUFUR, "modem yine bozuldu" SIKAYET). Eklenen sayısını döner; satır işaretlenir."""
+    sira = x["siralar"][0]
+    kelimeler = [t[0] for t in tokenize(sira["metin"])]
+    eklenen = 0
+    for bas, bit in kufur_bul(kelimeler):
+        aralik = set(range(bas, bit + 1))
+        if any(f["tur"] == "KUFUR" and aralik & set(range(f["bas"], f["bit"] + 1)) for f in sira["flagler"]):
+            continue
+        sira["flagler"].append({"tur": "KUFUR", "bas": bas, "bit": bit, "metin": " ".join(kelimeler[bas: bit + 1])})
+        eklenen += 1
+    if eklenen:
+        x["kufur_sozlukten"] = x.get("kufur_sozlukten", 0) + eklenen
+    return eklenen
+
+
+def duzelt(cikti: Path, toplu: int, istek_arasi: float, gunluk_istek: int) -> None:
+    """1) Küfür bulunmamış saldırgan tweet'leri (yeni kurallarla) yeniden etiketle,
+    2) tüm satırlara sözlük güvenlik ağını uygula. Dosya yerinde güncellenir (.bak yedeği alınır)."""
+    satirlar = [json.loads(l) for l in cikti.open(encoding="utf-8")]
+    yedek = cikti.with_suffix(".jsonl.bak")
+    if not yedek.exists():
+        yedek.write_text(cikti.read_text(encoding="utf-8"), encoding="utf-8")
+    hedef = [x for x in satirlar if _kufursuz_off(x) and not x.get("yeniden_etiketlendi")]
+    print(f"Yeniden etiketlenecek (saldırgan ama KUFUR'suz): {len(hedef)}")
+    model = os.getenv("LLM_ETIKET_MODEL") or os.getenv("LLM_MODEL", "qwen2.5:7b")
+    llm = openai_llm(0.2) if hedef else None
+    istek = degisen = 0
+    for i in range(0, len(hedef), toplu):
+        if istek >= gunluk_istek:
+            print("İstek sınırı doldu; kalanlar bir sonraki çalıştırmada.")
+            break
+        grup = hedef[i: i + toplu]
+        try:
+            sonuc = tekrarla(lambda: toplu_etiketle(llm, model, [(None, g["siralar"][0]["metin"]) for g in grup]))
+        except GunlukKotaDoldu as e:
+            print(f"GÜNLÜK KOTA DOLDU ({e}). Yapılanlar kaydedildi; yarın aynı komutla devam.")
+            break
+        istek += 1
+        if sonuc is None:
+            continue
+        for g, (flagler, gecersiz) in zip(grup, sonuc):
+            once = g["siralar"][0]["flagler"]
+            g["siralar"][0]["flagler"], g["gecersiz_etiket"] = flagler, gecersiz
+            g["yeniden_etiketlendi"], g["etiket_modeli"] = True, model
+            degisen += once != flagler
+        print(f"  istek {istek}: {sum(any(f['tur'] == 'KUFUR' for f in x[0]) for x in sonuc)}/{len(grup)} cümlede KUFUR")
+        time.sleep(istek_arasi)
+    ag = sum(sozluk_agi(x) > 0 for x in satirlar)
+    cikti.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in satirlar), encoding="utf-8")
+    print(f"Yeniden etiketlemede değişen: {degisen} cümle; sözlük ağının KUFUR eklediği: {ag} cümle "
+          f"(Veri İnceleme'de 'kufur_sozlukten' alanıyla bakılabilir). Yedek: {yedek}")
+
+
 def rapor(cikti: Path, ornek: int = 5, tohum: int = 1) -> None:
     """Kaynak (orijinal etiket) bazında Gemini etiketlerinin oranı + elle bakılacak örnekler.
 
@@ -189,7 +250,12 @@ def main() -> None:
     ap.add_argument("--gunluk-istek", type=int, default=200, help="bu çalıştırmada en fazla istek")
     ap.add_argument("--istek-arasi", type=float, default=4.0, help="istekler arası bekleme (sn; dakikalık sınır)")
     ap.add_argument("--rapor", action="store_true", help="kaynak bazında oranlar + şüpheli örnekler (LLM yok)")
+    ap.add_argument("--duzelt", action="store_true",
+                    help="küfür bulunmamış saldırgan tweet'leri yeniden etiketle + sözlük güvenlik ağı")
     a = ap.parse_args()
+    if a.duzelt:
+        duzelt(Path(a.cikti), a.toplu, a.istek_arasi, a.gunluk_istek)
+        return
     if a.rapor:
         rapor(Path(a.cikti))
         return

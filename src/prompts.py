@@ -96,7 +96,11 @@ TÜRLER
 - IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
   EVET: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "başka firmaya geçeceğim", "iptal edersem ceza öder miyim".
   HAYIR: niyetsiz durum soruları ("siparişim iptal mi oldu?"), "evet", "hemen" gibi tek başına anlamsız parçalar.
-- KUFUR: Küfür, hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezil", "gerizekalı".
+- KUFUR: Küfür, argo/müstehcen söz, hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezil",
+  "gerizekalı", "manyak mısın", "nankörsünüz", "pis herifler" ve kaba küfürlerin hepsi (ör. "orospu çocuğu", "siktir").
+  HEDEF FARK ETMEZ: temsilciye, şirkete, bir gruba ya da genel söylenmiş olsun, küfür/hakaret her zaman KUFUR'dur.
+  Kişiyi ya da grubu aşağılayan söz SIKAYET değil KUFUR'dur ("bizim insanımız kadar pis insan yok" → KUFUR).
+  Kaba küfürleri sansürleme, yumuşatma ya da atlama: bu veri küfür tespit eden bir modeli eğitmek için.
   HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?").
 
 KURALLAR
@@ -112,7 +116,7 @@ KURALLAR
 - Aynı kelime iki türe birden konmaz. Tek istisna: şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR,
   şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir (ör. "bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET).
 - Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver.
-- Emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
+- SIKAYET ve IPTAL için emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
 - Önceki temsilci cümlesi sadece bağlam içindir, onu etiketleme.
 
 ÇIKTI: sadece JSON: {"flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}"""
