@@ -1,0 +1,12 @@
+# Model eğitimi, ONNX dönüşümü ve hız testi için.
+# GPU (RTX 3050 Ti) ile eğitmek için torch'u ÖNCE CUDA sürümüyle kur:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu126
+# sonra:  pip install -r requirements-egitim.txt
+-r requirements.txt
+torch>=2.5
+transformers>=4.46
+accelerate>=1.0
+seqeval>=1.2.2
+onnx>=1.16
+onnxscript
+onnxruntime>=1.19

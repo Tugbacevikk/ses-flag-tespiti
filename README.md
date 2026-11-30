@@ -38,6 +38,23 @@ python src/donustur.py                       # data/bilou/veri.jsonl + sorunlu.j
 - `uret.py` kaldığı yerden devam eder; tekrar çalıştırınca yeni diyalogları dosyanın sonuna ekler.
 - `sorunlu.jsonl`: LLM'in verdiği flag metni konuşmada birebir bulunamayan sıralar. Eğitime girmez, elle bakılır.
 
+## Aşama 2: Model eğitimi
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu126   # GPU için
+pip install -r requirements-egitim.txt
+
+python src/egit.py --veri data/bilou/veri_kontrollu.jsonl --cikti modeller/berturk-v1
+python src/onnx_cevir.py modeller/berturk-v1          # model.onnx + model-int8.onnx
+python src/hiz_testi.py modeller/berturk-v1 --veri data/bilou/veri_kontrollu.jsonl
+python src/tahmin.py modeller/berturk-v1 "aboneliğimi iptal edin" --onnx model-int8.onnx
+```
+
+- Veri diyalog bazında bölünür (%80 eğitim, %10 doğrulama, %10 test); aynı diyalog iki kümeye düşmez.
+- Ölçüt: `seqeval` ile BILOU şemasında, öbek bazında (strict) F1. Sonuçlar `metrikler.json` içinde.
+- Daha küçük bir model denemek için: `--model <huggingface-adı>`.
+- `hiz_testi.py`: PyTorch / ONNX fp32 / ONNX int8 için tek cümle gecikmesi, toplu verim ve F1.
+
 ## Dosyalar
 
 | Dosya | Görev |
@@ -48,4 +65,9 @@ python src/donustur.py                       # data/bilou/veri.jsonl + sorunlu.j
 | `src/uret.py` | LLM'den diyalog üretir |
 | `src/bilou.py` | Flag öbeklerini BILOU'ya ve geri çevirir |
 | `src/donustur.py` | Ham veriyi eğitim verisine çevirir, rapor verir |
+| `src/etiketler.py` | Modelin 13 etiketi (O + B/I/L/U × 3 tür) |
+| `src/egit.py` | Flag modelini eğitir ve test eder |
+| `src/onnx_cevir.py` | Modeli ONNX'e çevirir, int8'e sıkıştırır, doğrular |
+| `src/tahmin.py` | Modeli çalıştırır (`FlagModeli`, backend de bunu kullanacak) |
+| `src/hiz_testi.py` | Hız ve doğruluk karşılaştırması |
 | `web/` | Arayüz: Ses Analizi + Veri İnceleme |

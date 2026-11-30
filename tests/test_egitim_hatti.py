@@ -1,0 +1,91 @@
+"""Eğitim → ONNX → tahmin → hız testi hattının uçtan uca çalıştığını kontrol eder.
+
+Gerçek BERTurk'ü indirmez: küçücük, rastgele ağırlıklı bir BERT'i yerelde kurar. Amaç skor değil,
+scriptlerin birbirine doğru bağlandığını görmek. torch/transformers kurulu değilse atlanır.
+"""
+from __future__ import annotations
+
+import json
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("transformers")
+pytest.importorskip("onnxruntime")
+pytest.importorskip("seqeval")
+
+KOK = Path(__file__).parent.parent
+SRC = KOK / "src"
+
+SABLONLAR = [
+    ("MUSTERI", "üç/B-SIKAYET gündür/I-SIKAYET internetim/I-SIKAYET çekmiyor/L-SIKAYET artık"),
+    ("MUSTERI", "aboneliğimi/B-IPTAL iptal/I-IPTAL edin/L-IPTAL lütfen"),
+    ("MUSTERI", "siz/O ne/O beceriksizsiniz/U-KUFUR ya"),
+    ("MUSTERI", "faturam ne zaman gelir ?"),
+    ("TEMSILCI", "iyi günler size nasıl yardımcı olabilirim ?"),
+]
+
+
+def _veri(yol: Path, diyalog_sayisi: int = 40) -> None:
+    rng = random.Random(0)
+    with yol.open("w", encoding="utf-8") as f:
+        for d in range(diyalog_sayisi):
+            for n, (k, m) in enumerate(rng.sample(SABLONLAR, 4)):
+                p = [x.split("/") for x in m.split()]
+                f.write(json.dumps({"id": f"dlg_{d:05d}_{n:02d}", "konusmaci": k,
+                                    "tokenler": [x[0] for x in p], "etiketler": [x[1] if len(x) > 1 else "O" for x in p]},
+                                   ensure_ascii=False) + "\n")
+
+
+def _minik_bert(klasor: Path, veri: Path) -> None:
+    from transformers import BertConfig, BertForMaskedLM, BertTokenizerFast
+
+    kelimeler = sorted({t for l in veri.open(encoding="utf-8") for t in json.loads(l)["tokenler"]})
+    klasor.mkdir(parents=True)
+    (klasor / "vocab.txt").write_text("\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", *kelimeler]), encoding="utf-8")
+    tok = BertTokenizerFast(vocab_file=str(klasor / "vocab.txt"), do_lower_case=False)
+    tok.save_pretrained(klasor)
+    cfg = BertConfig(vocab_size=len(tok), hidden_size=32, num_hidden_layers=2, num_attention_heads=2,
+                     intermediate_size=64, max_position_embeddings=128)
+    BertForMaskedLM(cfg).save_pretrained(klasor)
+
+
+def _calistir(*args: str) -> str:
+    r = subprocess.run([sys.executable, *args], cwd=KOK, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-4000:]
+    return r.stdout
+
+
+def test_uctan_uca(tmp_path: Path) -> None:
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    model = tmp_path / "model"
+
+    _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(model),
+              "--epok", "3", "--batch", "8", "--ogrenme-orani", "1e-3")
+    metrik = json.loads((model / "metrikler.json").read_text(encoding="utf-8"))
+    assert "test" in metrik and "micro avg" in metrik["test"]
+    assert json.loads((model / "bolum.json").read_text(encoding="utf-8"))
+
+    cikti = _calistir(str(SRC / "onnx_cevir.py"), str(model))
+    assert (model / "model.onnx").exists() and (model / "model-int8.onnx").exists()
+    assert "fp32 ONNX PyTorch ile uyuşmuyor" not in cikti
+
+    sys.path.insert(0, str(SRC))
+    from tahmin import FlagModeli
+
+    for onnx in (None, "model.onnx", "model-int8.onnx"):
+        m = FlagModeli(str(model), onnx=onnx)
+        et = m.etiketle([["aboneliğimi", "iptal", "edin"], ["faturam", "ne", "zaman", "gelir", "?"]])
+        assert [len(x) for x in et] == [3, 5]
+        assert isinstance(m.flagler("Aboneliğimi iptal edin lütfen."), list)
+
+    _calistir(str(SRC / "hiz_testi.py"), str(model), "--veri", str(veri), "--tekrar", "20")
+    hiz = json.loads((model / "hiz.json").read_text(encoding="utf-8"))
+    assert set(hiz) == {"pytorch", "onnx-fp32", "onnx-int8"} and all("f1" in v for v in hiz.values())
