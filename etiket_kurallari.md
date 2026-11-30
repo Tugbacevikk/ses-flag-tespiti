@@ -18,6 +18,8 @@ Müşterinin ürün, hizmet veya personelden memnuniyetsizliğini ya da yaşadı
 | Arıza / sorun | "üç gündür internetim çekmiyor" | ✅ SIKAYET |
 | Fatura itirazı | "faturama fazladan para yansımış" | ✅ SIKAYET |
 | Personel / süreç | "kaç kere aradım kimse ilgilenmedi" | ✅ SIKAYET |
+| Gecikmeye sitem | "siparişim 10 gün oldu", "bir haftadır bekliyorum" | ✅ SIKAYET |
+| Hizmeti kötüleme | "berbat bir hizmet", "kötü hizmet veriyorsunuz" | ✅ SIKAYET (KUFUR değil) |
 | Bilgi sorusu | "faturam ne zaman gelir?" | ❌ O |
 | Destek talebi (memnuniyetsizlik yok) | "modemi nasıl resetlerim?" | ❌ O |
 

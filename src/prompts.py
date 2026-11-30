@@ -90,7 +90,8 @@ Görevin: aşağıdaki türlerdeki ifadeleri bulup başlangıç ve bitiş kelime
 
 TÜRLER
 - SIKAYET: Ürün, hizmet veya personelden memnuniyetsizlik ya da yaşanan somut bir sorun.
-  EVET: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse geri dönmedi", "hep aynı şeyi söylüyorsunuz".
+  EVET: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse geri dönmedi", "hep aynı şeyi söylüyorsunuz",
+  gecikmeye sitem ("siparişim 10 gün oldu", "bir haftadır bekliyorum"), hizmeti kötüleme ("berbat bir hizmet", "kötü hizmet veriyorsunuz").
   HAYIR: bilgi soruları ("faturam ne zaman gelir?"), sorunsuz işlem talepleri, dolgu sözcükleri ("işte", "yani"),
   tek başına anlamsız parçalar ("10 gün!").
 - IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
