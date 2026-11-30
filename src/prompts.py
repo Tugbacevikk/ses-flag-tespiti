@@ -101,6 +101,8 @@ TÜRLER
 
 KURALLAR
 - Öbek, anlamı taşıyan EN KISA kelime aralığıdır. Baştaki/sondaki "ya", "yani", "abi", "işte" ve noktalama dahil edilmez.
+- SIKAYET öbeği sorunu anlatan YÜKLEMİ de içerir; fiil dışarıda kalmaz:
+  "kargoyu tam 8 gün bekledim" (✗ "kargoyu tam 8 gün"), "kartımdan aidat ücreti kesilmiş" (✗ "aidat ücreti").
 - SIKAYET öbeği SORUNU anlatan kısımdır; arkasından gelen talep/rica dahil değildir:
   "internetim çok yavaş, çabuk bakın" → sadece "internetim çok yavaş".
 - Sabırsızlık ve acele ifadeleri tek başına şikâyet değildir: "uzatmayın", "bekliyorum zaten", "çabuk olun".

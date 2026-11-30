@@ -43,13 +43,17 @@ SECIMLER = [
     ("offenseval", "NOT", "offenseval_not", 100, 1),
 ]
 # çağrı merkezi diline hiç uymayan konular (bahis siteleri vb.)
-DISLA = re.compile(r"\b(bet|bahis|casino|kumar|slot|rulet|iddaa|oslobet|\w+bet)\b", re.I)
+DISLA = re.compile(r"\b(bet|bahis|casino|kumar|slot|rulet|iddaa|oslobet|\w+bet|çevrim şartı|freespin)\b|"
+                   r"\boyun(a|u|da|dan|lar)?\b|\bbakiye", re.I)
+# kart/hesap numarasının son haneleri ("sonu 0469 ile biten", "5009 ile biten") — kişisel veri sayılır
+KART_SONU = re.compile(r"\b(sonu\s+)?\d{4}\s+ile\s+biten|\bsonu\s+\d{4}\b", re.I)
 # çağrı merkezi konularına yakın metinler öne alınır (nanelimon'un çoğu ürün yorumu: "çanta küçük geldi")
 HIZMET = re.compile(r"(müşteri hizmet|arıza|servis|teknik|kargo|teslim|iade|fatura|abone|iptal|sipariş|destek|"
                     r"aradım|ulaşam|ücret|hesab|hattım|hat |internet|operatör|çağrı|temsilci|şikayet|şikâyet|"
                     r"bekliyorum|dönüş|cevap ver|kart|banka|taahhüt|sözleşme|kesinti)", re.I)
 _EMOJI = re.compile("[\U0001F000-\U0001FFFF☀-➿️‍]")
-_CUMLE = re.compile(r"(?<=[.!?…])\s+(?=[A-ZÇĞİÖŞÜ\"'])")
+# cümle sonu: sayıdan sonraki nokta bölmez ("Tüketici Kanunu 31. madde", "05.08.2024")
+_CUMLE = re.compile(r"(?<=[^\d\s][.!?…])\s+(?=[A-ZÇĞİÖŞÜ\"'])")
 
 
 def temizle(metin: str) -> str:
@@ -68,7 +72,7 @@ def cumlelere_bol(metin: str, en_az: int = 3, en_cok: int = 40) -> list[str]:
     for c in _CUMLE.split(metin):
         c = c.strip()
         n = len([t for t in tokenize(c) if re.search(r"\w", t[0])])
-        if en_az <= n <= en_cok and not KISISEL_VERI.search(c) and not DISLA.search(c):
+        if en_az <= n <= en_cok and not KISISEL_VERI.search(c) and not KART_SONU.search(c) and not DISLA.search(c):
             sonuc.append(c)
     return sonuc
 
@@ -90,6 +94,8 @@ def hazirla(adetler: dict[str, int], tohum: int) -> Path:
                 satirlar.sort(key=lambda s: not HIZMET.search(s["metin"]))
             hedef, secilen = adetler.get(ad, varsayilan), []
             for s in satirlar:
+                if DISLA.search(s["metin"]):  # konu metnin tamamına bakılarak elenir (bahis şikâyetinin her cümlesi)
+                    continue
                 for c in cumlelere_bol(temizle(s["metin"]))[:metin_basi]:
                     secilen.append({"id": f"gercek_{ad}_{len(secilen):05d}", "kaynak": ad,
                                     "kaynak_id": s["id"], "orijinal_etiket": etiket, "metin": c})

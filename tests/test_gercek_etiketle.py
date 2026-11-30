@@ -50,3 +50,12 @@ def test_hizmet_sikayetleri_once(tmp_path, monkeypatch):
     g.hazirla({"nanelimon_sikayet": 1}, tohum=0)
     secilen = [json.loads(l) for l in (tmp_path / "havuz.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [x["metin"] for x in secilen] == ["Kargo on gündür teslim edilmedi kimse dönmüyor."]
+
+
+def test_havuz_filtreleri():
+    assert g.cumlelere_bol("Tüketici Kanunu 31. madde açık. Kargom gelmedi hâlâ bekliyorum.") == [
+        "Tüketici Kanunu 31. madde açık.", "Kargom gelmedi hâlâ bekliyorum."]
+    assert g.cumlelere_bol("Sonu 0469 ile biten kartımdan aidat kesildi.") == []
+    assert g.cumlelere_bol("5009 ile biten kartıma ücret yansıtıldı.") == []
+    assert g.DISLA.search("Oynamak bir şans oyunudur ama oyuna giremiyorum")
+    assert not g.DISLA.search("Kombi arızası için servis çağırdım")
