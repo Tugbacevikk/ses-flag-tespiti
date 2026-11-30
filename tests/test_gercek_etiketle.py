@@ -59,3 +59,17 @@ def test_havuz_filtreleri():
     assert g.cumlelere_bol("5009 ile biten kartıma ücret yansıtıldı.") == []
     assert g.DISLA.search("Oynamak bir şans oyunudur ama oyuna giremiyorum")
     assert not g.DISLA.search("Kombi arızası için servis çağırdım")
+
+
+def test_rapor(tmp_path, capsys):
+    def satir(kaynak, metin, flagler):
+        return json.dumps({"kaynak": kaynak, "siralar": [{"metin": metin, "flagler": flagler}]})
+    yol = tmp_path / "g.jsonl"
+    yol.write_text("\n".join([
+        satir("offenseval_off", "sen ne salak adamsın", [{"tur": "KUFUR", "metin": "salak"}]),
+        satir("offenseval_off", "bunlar hep böyle zaten", []),
+        satir("offenseval_not", "köpekler havlıyor", []),
+    ]), encoding="utf-8")
+    g.rapor(yol)
+    out = capsys.readouterr().out
+    assert "offenseval_off" in out and "50%" in out and "bunlar hep böyle zaten" in out

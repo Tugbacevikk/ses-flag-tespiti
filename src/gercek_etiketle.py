@@ -148,6 +148,37 @@ def etiketle(cikti: Path, toplu: int, gunluk_istek: int, istek_arasi: float) -> 
             time.sleep(istek_arasi)
 
 
+def rapor(cikti: Path, ornek: int = 5, tohum: int = 1) -> None:
+    """Kaynak (orijinal etiket) bazında Gemini etiketlerinin oranı + elle bakılacak örnekler.
+
+    Beklenen: offenseval_off'ta KUFUR oranı yüksek, offenseval_not'ta ~0; nanelimon_sikayet'te SIKAYET yüksek,
+    nanelimon_normal'da düşük. Sapmalar LLM'in kaçırdığı/uydurduğu etiketlere işaret eder."""
+    satirlar = [json.loads(l) for l in cikti.open(encoding="utf-8")]
+    gruplar: dict[str, list[dict]] = {}
+    for s in satirlar:
+        gruplar.setdefault(s["kaynak"], []).append(s)
+    rng = random.Random(tohum)
+    print(f"{'kaynak':20s} {'cümle':>6s} {'SIKAYET':>8s} {'IPTAL':>6s} {'KUFUR':>6s}   (flag içeren cümle oranı)")
+    for ad, ss in sorted(gruplar.items()):
+        oran = {t: sum(any(f["tur"] == t for f in x["siralar"][0]["flagler"]) for x in ss) / len(ss)
+                for t in ("SIKAYET", "IPTAL", "KUFUR")}
+        print(f"{ad:20s} {len(ss):6d} {oran['SIKAYET']:8.0%} {oran['IPTAL']:6.0%} {oran['KUFUR']:6.0%}")
+    # en şüpheli iki grup: saldırgan ama küfür bulunmamış / saldırgan değil ama küfür bulunmuş
+    supheli = {
+        "offenseval_off, KUFUR YOK": [x for x in gruplar.get("offenseval_off", [])
+                                      if not any(f["tur"] == "KUFUR" for f in x["siralar"][0]["flagler"])],
+        "offenseval_not, KUFUR VAR": [x for x in gruplar.get("offenseval_not", [])
+                                      if any(f["tur"] == "KUFUR" for f in x["siralar"][0]["flagler"])],
+        "nanelimon_sikayet, FLAG YOK": [x for x in gruplar.get("nanelimon_sikayet", [])
+                                        if not x["siralar"][0]["flagler"]],
+    }
+    for baslik, liste in supheli.items():
+        print(f"\n--- {baslik}: {len(liste)} cümle, örnekler:")
+        for x in rng.sample(liste, min(ornek, len(liste))):
+            f = ", ".join(f"{y['tur']}:{y['metin']}" for y in x["siralar"][0]["flagler"]) or "-"
+            print(f"  • {x['siralar'][0]['metin'][:140]}\n      → {f}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hazirla", action="store_true", help="cümle havuzunu (yeniden) oluştur")
@@ -157,7 +188,11 @@ def main() -> None:
     ap.add_argument("--toplu", type=int, default=10, help="bir istekte etiketlenen cümle")
     ap.add_argument("--gunluk-istek", type=int, default=200, help="bu çalıştırmada en fazla istek")
     ap.add_argument("--istek-arasi", type=float, default=4.0, help="istekler arası bekleme (sn; dakikalık sınır)")
+    ap.add_argument("--rapor", action="store_true", help="kaynak bazında oranlar + şüpheli örnekler (LLM yok)")
     a = ap.parse_args()
+    if a.rapor:
+        rapor(Path(a.cikti))
+        return
     if a.hazirla:
         hazirla({k: int(v) for k, v in (x.split("=") for x in a.adet)}, a.tohum)
         return
