@@ -135,9 +135,41 @@ def kekeleme_hatasi(siralar: list[dict]) -> None:
 def _ornek_mesajlar() -> list[dict]:
     """Örnekler tek bir toplu istek/cevap çifti olarak verilir."""
     ogeler = [(onceki, [t[0] for t in tokenize(metin)]) for onceki, metin, _ in ETIKET_ORNEKLERI]
-    cevap = {"cumleler": [{"no": i, **c} for i, (_, _, c) in enumerate(ETIKET_ORNEKLERI, 1)]}
+    cevap = {"cumleler": [
+        {"no": i, "flagler": [{**f, "metin": " ".join(kel[f["bas"]: f["bit"] + 1])} for f in c["flagler"]]}
+        for i, ((_, kel), (_, _, c)) in enumerate(zip(ogeler, ETIKET_ORNEKLERI), 1)]}
     return [{"role": "user", "content": toplu_etiket_promptu(ogeler)},
             {"role": "assistant", "content": json.dumps(cevap, ensure_ascii=False)}]
+
+
+def _kelime_anahtari(k: str) -> str:
+    return "".join(ch for ch in k.replace("I", "ı").replace("İ", "i").lower() if ch.isalnum())
+
+
+def _numara_duzelt(kelimeler: list[str], bas: int, bit: int, metin: str) -> tuple[int, int] | None:
+    """LLM'in yazdığı öbek metni, verdiği numaralarla uyuşuyorsa aynen; uyuşmuyorsa metni cümlede arar
+    (birden çok yerde geçiyorsa verilen numaraya en yakını). Hiç yoksa None (uydurma öbek)."""
+    hedef = [a for a in (_kelime_anahtari(t) for t in metin.split()) if a]
+    anahtar = [_kelime_anahtari(k) for k in kelimeler]
+    if not hedef:
+        return None
+    if 0 <= bas <= bit < len(kelimeler) and [a for a in anahtar[bas: bit + 1] if a] == hedef:
+        return bas, bit
+    adaylar = []
+    for i in range(len(anahtar)):
+        j, n = i, 0  # noktalama tokenlerini atlayarak eşleştir
+        while j < len(anahtar) and n < len(hedef):
+            if anahtar[j] == "":
+                j += 1
+                continue
+            if anahtar[j] != hedef[n]:
+                break
+            j, n = j + 1, n + 1
+        if n == len(hedef) and anahtar[i]:
+            adaylar.append((i, j - 1))
+    if not adaylar:
+        return None
+    return min(adaylar, key=lambda a: abs(a[0] - bas))
 
 
 def flagleri_dogrula(kelimeler: list[str], ham: list) -> tuple[list[dict], int]:
@@ -149,7 +181,16 @@ def flagleri_dogrula(kelimeler: list[str], ham: list) -> tuple[list[dict], int]:
         except (KeyError, TypeError, ValueError):
             gecersiz += 1
             continue
-        if tur not in ETIKETLER or not 0 <= bas <= bit < len(kelimeler):
+        if tur not in ETIKETLER:
+            gecersiz += 1
+            continue
+        if f.get("metin"):  # çift kontrol: numara ile yazılan metin uyuşmuyorsa metni cümlede ara
+            duzeltilmis = _numara_duzelt(kelimeler, bas, bit, str(f["metin"]))
+            if duzeltilmis is None:
+                gecersiz += 1
+                continue
+            bas, bit = duzeltilmis
+        if not 0 <= bas <= bit < len(kelimeler):
             gecersiz += 1
             continue
         # noktalamayı kenarlardan kırp

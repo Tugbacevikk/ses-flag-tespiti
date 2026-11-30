@@ -148,3 +148,15 @@ def test_gunluk_kota_hemen_durdurur():
     with pytest.raises(GunlukKotaDoldu):
         tekrarla(kota)
     assert len(sayac) == 1  # dakikalık sınır gibi bekleyip tekrar denemez
+
+
+def test_cift_kontrol_kaymis_numarayi_duzeltir_uydurmayi_atar():
+    from uret import flagleri_dogrula
+    kel = [t[0] for t in tokenize("Renkler çok alakasız, hiçbir renk uyumlu değil ama 1 TL ekledim ona göre")]
+    gecerli, gecersiz = flagleri_dogrula(kel, [
+        {"tur": "SIKAYET", "bas": 12, "bit": 15, "metin": "hiçbir renk uyumlu değil"},   # numara kaymış
+        {"tur": "SIKAYET", "bas": 0, "bit": 2, "metin": "Renkler çok alakasız"},         # doğru
+        {"tur": "KUFUR", "bas": 5, "bit": 5, "metin": "berbat"},                         # cümlede yok
+    ])
+    assert [g["metin"] for g in gecerli] == ["hiçbir renk uyumlu değil", "Renkler çok alakasız"]
+    assert gecersiz == 1

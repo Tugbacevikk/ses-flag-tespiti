@@ -39,3 +39,14 @@ def test_etiketle_kaldigi_yerden_devam(tmp_path, monkeypatch):
     satirlar = [json.loads(l) for l in cikti.read_text().splitlines()]
     assert istekler == [10, 10, 5] and len({s["id"] for s in satirlar}) == 25
     assert satirlar[0]["siralar"][0]["flagler"][0]["metin"] == "internetim 0 gündür çekmiyor"
+
+
+def test_hizmet_sikayetleri_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, "GERCEK", tmp_path)
+    metinler = ["Çanta çok küçük geldi beğenmedim hiç.", "Kargo on gündür teslim edilmedi kimse dönmüyor."]
+    (tmp_path / "nanelimon.jsonl").write_text("\n".join(json.dumps(
+        {"kaynak": "nanelimon", "id": str(i), "metin": m, "orijinal_etiket": "1.0"}) for i, m in enumerate(metinler)),
+        encoding="utf-8")
+    g.hazirla({"nanelimon_sikayet": 1}, tohum=0)
+    secilen = [json.loads(l) for l in (tmp_path / "havuz.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [x["metin"] for x in secilen] == ["Kargo on gündür teslim edilmedi kimse dönmüyor."]

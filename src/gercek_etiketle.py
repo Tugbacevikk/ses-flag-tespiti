@@ -44,6 +44,10 @@ SECIMLER = [
 ]
 # çağrı merkezi diline hiç uymayan konular (bahis siteleri vb.)
 DISLA = re.compile(r"\b(bet|bahis|casino|kumar|slot|rulet|iddaa|oslobet|\w+bet)\b", re.I)
+# çağrı merkezi konularına yakın metinler öne alınır (nanelimon'un çoğu ürün yorumu: "çanta küçük geldi")
+HIZMET = re.compile(r"(müşteri hizmet|arıza|servis|teknik|kargo|teslim|iade|fatura|abone|iptal|sipariş|destek|"
+                    r"aradım|ulaşam|ücret|hesab|hattım|hat |internet|operatör|çağrı|temsilci|şikayet|şikâyet|"
+                    r"bekliyorum|dönüş|cevap ver|kart|banka|taahhüt|sözleşme|kesinti)", re.I)
 _EMOJI = re.compile("[\U0001F000-\U0001FFFF☀-➿️‍]")
 _CUMLE = re.compile(r"(?<=[.!?…])\s+(?=[A-ZÇĞİÖŞÜ\"'])")
 
@@ -82,6 +86,8 @@ def hazirla(adetler: dict[str, int], tohum: int) -> Path:
             satirlar = [json.loads(l) for l in yol.open(encoding="utf-8")]
             satirlar = [s for s in satirlar if str(s.get("orijinal_etiket")) == etiket]
             rng.shuffle(satirlar)
+            if kaynak == "nanelimon":  # hizmet şikâyetleri önce (sıralama kararlı: karışıklık korunur)
+                satirlar.sort(key=lambda s: not HIZMET.search(s["metin"]))
             hedef, secilen = adetler.get(ad, varsayilan), []
             for s in satirlar:
                 for c in cumlelere_bol(temizle(s["metin"]))[:metin_basi]:

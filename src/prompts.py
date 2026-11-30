@@ -152,8 +152,9 @@ ETIKET_SEMASI = {
                     "tur": {"type": "string", "enum": list(ETIKETLER)},
                     "bas": {"type": "integer", "minimum": 0},
                     "bit": {"type": "integer", "minimum": 0},
+                    "metin": {"type": "string"},
                 },
-                "required": ["tur", "bas", "bit"],
+                "required": ["tur", "bas", "bit", "metin"],
             },
         }
     },
@@ -167,7 +168,9 @@ TOPLU_ETIKET_SISTEM = ETIKET_SISTEM.split("ÇIKTI:")[0] + """TOPLU GİRDİ
 Sana birden çok müşteri cümlesi verilir: her biri "[n]" ile numaralı, kendi bağlamı ve kendi kelime numaralarıyla.
 Her cümleyi AYRI etiketle; kelime numaraları o cümlenin kendi numaralarıdır. Hiçbir cümleyi atlama; flag yoksa boş liste ver.
 
-ÇIKTI: sadece JSON: {"cumleler": [{"no": 1, "flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}, {"no": 2, "flagler": []}]}"""
+Her öbek için "metin" alanına bas..bit arasındaki kelimeleri AYNEN yaz (kontrol için; numarayla uyuşmalı).
+
+ÇIKTI: sadece JSON: {"cumleler": [{"no": 1, "flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6, "metin": "..."}]}, {"no": 2, "flagler": []}]}"""
 
 
 def toplu_etiket_promptu(ogeler: list[tuple[str | None, list[str]]]) -> str:
