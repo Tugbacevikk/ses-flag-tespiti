@@ -70,7 +70,56 @@ class Isleyici:
             cagri.durum, cagri.hata = "hata", neden[:2000]
             s.commit()
 
-    # -------------------------------------------------------------- analiz
+    # -------------------------------------------------------------- flag aşaması (metin → flag)
+    def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:
+        """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
+        Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
+        etiketler = self.flag.etiketle([[k["metin"] for k in h["kelimeler"]] for h in ham])
+        siralar, flagler = [], []
+        for no, (h, et) in enumerate(zip(ham, etiketler)):
+            temsilci = h["konusmaci"] == "TEMSILCI"
+            kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
+            for k, e in zip(kel, et):
+                # kural: temsilci sözleri flag sayılmaz (etiket_kurallari.md). Modelin ham çıktısı
+                # hata analizi için "model_etiket"te kalır; görünen etiket O olur.
+                k["etiket"] = "O" if temsilci else e
+                if temsilci and e != "O":
+                    k["model_etiket"] = e
+            siralar.append({"no": no, "konusmaci": h["konusmaci"], "kanal": h["kanal"],
+                            "bas": kel[0]["bas"], "bit": kel[-1]["bit"], "kelimeler": kel})
+            if temsilci:
+                continue
+            for sp in bilou_to_spans([k["metin"] for k in kel], et):
+                flagler.append({"sira_no": no, "tur": sp["tur"], "metin": sp["metin"],
+                                "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
+                                "bas": kel[sp["bas"]]["bas"], "bit": kel[sp["bit"]]["bit"],
+                                "konusmaci": h["konusmaci"]})
+        return siralar, flagler
+
+    def yeniden_flagle(self, cagri_id: str) -> dict:
+        """Saklanmış metni şimdiki flag modeliyle yeniden etiketler (STT tekrar çalışmaz)."""
+        t0 = time.perf_counter()
+        with self.oturum() as s:
+            cagri = s.get(Cagri, cagri_id)
+            if cagri is None or cagri.durum != "bitti":
+                raise ValueError("çağrı yok ya da analizi bitmemiş")
+            eski_surum = cagri.model_surumu
+            eski = {(f.sira_no, f.kelime_bas, f.kelime_bit, f.tur) for f in cagri.flagler}
+            ham = [{"konusmaci": x.konusmaci, "kanal": x.kanal, "kelimeler": x.kelimeler} for x in cagri.siralar]
+            siralar, flagler = self.flag_asamasi(ham)
+            s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))
+            for x, yeni in zip(cagri.siralar, siralar):
+                x.kelimeler = yeni["kelimeler"]
+            for f in flagler:
+                s.add(Flag(cagri_id=cagri_id, model_surumu=self.flag.surum, **f))
+            cagri.model_surumu = self.flag.surum
+            s.commit()
+        yeni = {(f["sira_no"], f["kelime_bas"], f["kelime_bit"], f["tur"]) for f in flagler}
+        return {"cagri_id": cagri_id, "eski_model": eski_surum, "yeni_model": self.flag.surum,
+                "flag": len(flagler), "eklenen": len(yeni - eski), "kalkan": len(eski - yeni),
+                "sure_ms": round((time.perf_counter() - t0) * 1000, 1)}
+
+    # -------------------------------------------------------------- analiz (ses → metin → flag)
     def analiz(self, yol: str):
         t0 = time.perf_counter()
         ses = oku(yol)
@@ -95,26 +144,7 @@ class Isleyici:
         ham.sort(key=lambda x: x["bas"])
         t2 = time.perf_counter()
 
-        etiketler = self.flag.etiketle([[k["metin"] for k in h["kelimeler"]] for h in ham])
-        siralar, flagler = [], []
-        for no, (h, et) in enumerate(zip(ham, etiketler)):
-            temsilci = h["konusmaci"] == "TEMSILCI"
-            for k, e in zip(h["kelimeler"], et):
-                # kural: temsilci sözleri flag sayılmaz (etiket_kurallari.md). Modelin ham çıktısı
-                # hata analizi için "model_etiket"te kalır; görünen etiket O olur.
-                k["etiket"] = "O" if temsilci else e
-                if temsilci and e != "O":
-                    k["model_etiket"] = e
-            kel = h["kelimeler"]
-            siralar.append({"no": no, "konusmaci": h["konusmaci"], "kanal": h["kanal"],
-                            "bas": kel[0]["bas"], "bit": kel[-1]["bit"], "kelimeler": kel})
-            if temsilci:
-                continue
-            for sp in bilou_to_spans([k["metin"] for k in kel], et):
-                flagler.append({"sira_no": no, "tur": sp["tur"], "metin": sp["metin"],
-                                "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
-                                "bas": kel[sp["bas"]]["bas"], "bit": kel[sp["bit"]]["bit"],
-                                "konusmaci": h["konusmaci"]})
+        siralar, flagler = self.flag_asamasi(ham)
         t3 = time.perf_counter()
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3), "flag_sn": round(t3 - t2, 3),
                    "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, ornekAnaliz, type IsDurumu } from '../api'
+import { analizEt, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -56,7 +56,7 @@ export default function Analiz() {
 
   if (!sonuc) return <Yukleme onSec={baslat} hata={hata} />
 
-  return <Sonuc sonuc={sonuc} sesUrl={sesUrl} onYeni={sifirla} />
+  return <Sonuc sonuc={sonuc} sesUrl={sesUrl} onYeni={sifirla} onGuncelle={setSonuc} />
 }
 
 function Yukleme({ onSec, hata }: { onSec: (f: File | null) => void; hata: string | null }) {
@@ -100,7 +100,26 @@ function Yukleme({ onSec, hata }: { onSec: (f: File | null) => void; hata: strin
   )
 }
 
-function Sonuc({ sonuc, sesUrl, onYeni }: { sonuc: AnalizSonucu; sesUrl: string | null; onYeni: () => void }) {
+function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
+  sonuc: AnalizSonucu; sesUrl: string | null; onYeni: () => void; onGuncelle: (s: AnalizSonucu) => void
+}) {
+  const [flagMesaji, setFlagMesaji] = useState<string | null>(null)
+  const [flagleniyor, setFlagleniyor] = useState(false)
+  async function flagle() {
+    if (!sonuc.cagriId) return
+    setFlagleniyor(true)
+    try {
+      const { ozet, sonuc: yeni } = await yenidenFlagle(sonuc.cagriId)
+      onGuncelle(yeni)
+      setFlagMesaji(ozet.eski_model === ozet.yeni_model
+        ? `Aynı model (${ozet.yeni_model}); değişiklik yok · ${ozet.sure_ms} ms`
+        : `${ozet.eski_model} → ${ozet.yeni_model}: ${ozet.eklenen} flag eklendi, ${ozet.kalkan} kalktı · ${ozet.sure_ms} ms (ses yeniden çevrilmedi)`)
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+    } finally {
+      setFlagleniyor(false)
+    }
+  }
   const flagler = useMemo(() => flagleriCikar(sonuc), [sonuc])
   const [filtre, setFiltre] = useState<Set<FlagTuru>>(new Set(FLAG_TURLERI))
   const [zaman, setZaman] = useState(0)
@@ -156,6 +175,7 @@ function Sonuc({ sonuc, sesUrl, onYeni }: { sonuc: AnalizSonucu; sesUrl: string 
             {sonuc.stt_motoru && ` · STT: ${sonuc.stt_motoru}`}
             {sonuc.model_surumu && sonuc.model_surumu !== 'yok' && ` · model: ${sonuc.model_surumu}`}
           </p>
+          {flagMesaji && <p className="kucuk soluk" role="status">{flagMesaji}</p>}
           {sonuc.ornek && <p className="uyari">Bu bir ÖRNEK sonuçtur (uydurma çağrı), gerçek analiz değildir.</p>}
           {sonuc.model_surumu === 'yok' && (
             <p className="uyari">Flag modeli yüklü değil: metin gerçek, ama flag tespiti yapılmadı.</p>
@@ -165,6 +185,12 @@ function Sonuc({ sonuc, sesUrl, onYeni }: { sonuc: AnalizSonucu; sesUrl: string 
           )}
         </div>
         <div className="dugmeler">
+          {sonuc.cagriId && (
+            <button className="dugme ikincil" onClick={flagle} disabled={flagleniyor}
+              title="Saklanmış metni şimdiki flag modeliyle yeniden etiketle; ses tekrar metne çevrilmez">
+              {flagleniyor ? 'Flag\'leniyor…' : 'Yeniden flag\'le'}
+            </button>
+          )}
           <button className="dugme ikincil" onClick={jsonIndir}>JSON indir</button>
           <button className="dugme" onClick={onYeni}>Yeni analiz</button>
         </div>

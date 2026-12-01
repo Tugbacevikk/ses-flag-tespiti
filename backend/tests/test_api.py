@@ -214,3 +214,47 @@ def test_env_dosyasi(tmp_path, monkeypatch):
     import os
     assert os.environ["MIHU_DIR"] == "D:\\\\a b\\\\mihu".replace("\\\\\\\\", "\\\\") or os.environ["MIHU_DIR"].endswith("mihu")
     assert os.environ["STT_MOTORU"] == "mihu"
+
+
+class SayanStt(SahteStt):
+    def __init__(self):
+        super().__init__()
+        self.cagri = 0
+
+    def yaz(self, ornekler):
+        self.cagri += 1
+        return super().yaz(ornekler)
+
+
+class YeniFlag(SahteFlag):
+    """'Yeni eğitilmiş model': iptal'i bulmaz, internet şikâyetini bulur, ayrıca 'artık' kelimesini SIKAYET sayar."""
+    surum = "sahte:2"
+    KALIP = {("üç", "gündür", "internetim", "çekmiyor"): "SIKAYET", ("edin", "artık"): "SIKAYET"}
+
+
+def test_yeniden_flagleme_stt_calistirmaz(tmp_path):
+    a = Ayarlar()
+    a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
+    stt = SayanStt()
+    app = uygulama_kur(a, stt=stt, flag=SahteFlag(), kuyruk=ThreadKuyruk(1))
+    with TestClient(app) as c:
+        r = c.post("/api/calls", files={"dosya": ("y.wav", ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], 8, 1))}).json()
+        bekle(c, r["is_id"])
+        stt_sayisi = stt.cagri
+        assert {f["tur"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()} == {"IPTAL", "SIKAYET"}
+
+        # model değişti: aynı uygulamanın işleyicisine yeni flag modeli tak
+        app.state.kuyruk._isle.__self__.flag = YeniFlag()
+        y = c.post(f"/api/calls/{r['cagri_id']}/flagle").json()
+        assert y["eski_model"] == "sahte:1" and y["yeni_model"] == "sahte:2"
+        assert y["kalkan"] == 1 and y["eklenen"] == 1  # IPTAL gitti, "edin artık" geldi
+        assert stt.cagri == stt_sayisi                  # ses yeniden çevrilmedi
+        f = c.get(f"/api/calls/{r['cagri_id']}/flags").json()
+        assert sorted((x["tur"], x["metin"]) for x in f) == [("SIKAYET", "edin artık"), ("SIKAYET", "üç gündür internetim çekmiyor")]
+        assert all(x["model_surumu"] == "sahte:2" for x in f)
+        tr = c.get(f"/api/calls/{r['cagri_id']}/transcript").json()
+        assert tr["model_surumu"] == "sahte:2" and "B-IPTAL" not in str(tr)
+
+        # toplu: sürümü güncel olan atlanır
+        assert c.post("/api/flagle").json()["cagri"] == 0
+        assert c.post("/api/flagle", params={"hepsi": True}).json()["cagri"] == 1

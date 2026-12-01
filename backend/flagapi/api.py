@@ -10,6 +10,8 @@ Uçlar:
   GET  /api/calls/{id}/flags         tespit edilen flag'ler
   GET  /api/calls/{id}/audio         ses dosyası (arayüzde oynatmak için)
   GET  /api/jobs/{id}                analiz işinin durumu
+  POST /api/calls/{id}/flagle        saklı metni şimdiki flag modeliyle yeniden etiketle (STT tekrar çalışmaz)
+  POST /api/flagle                   eski model sürümüyle işlenmiş bütün çağrıları yeniden etiketle
   POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
   GET  /api/reports/summary          özet: flag sayıları, inceleme doğruluk oranları
   GET  /api/saglik                   sistem durumu
@@ -89,6 +91,16 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         else:
             kuyruk = ThreadKuyruk(a.isci_sayisi, a.max_deneme)
     isleyici = None
+    flag_isleyici: dict = {}  # Redis modunda yeniden flagleme için STT'siz işleyici (ilk istekte kurulur)
+
+    def flagleyici() -> Isleyici:
+        if isleyici is not None:
+            return isleyici
+        if "i" not in flag_isleyici:
+            from .stt import SessizStt
+            flag_isleyici["i"] = Isleyici(a, Oturum, SessizStt(), flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
+        return flag_isleyici["i"]
+
     if isinstance(kuyruk, ThreadKuyruk):  # yerel mod: modeller bu süreçte yüklenir
         isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi),
                             flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
@@ -215,6 +227,26 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             if not Path(c.yol).exists():
                 raise HTTPException(410, "ses dosyası artık yok (saklama süresi dolmuş olabilir)")
             return FileResponse(c.yol, filename=c.dosya_adi)
+
+    @app.post("/api/calls/{cagri_id}/flagle")
+    def yeniden_flagle(cagri_id: str):
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+        return flagleyici().yeniden_flagle(cagri_id)
+
+    @app.post("/api/flagle")
+    def hepsini_flagle(hepsi: bool = Query(False, description="true: sürümü aynı olanlar da")):
+        f = flagleyici()
+        with Oturum() as s:
+            q = select(Cagri.id).where(Cagri.durum == "bitti")
+            if not hepsi:
+                q = q.where((Cagri.model_surumu != f.flag.surum) | Cagri.model_surumu.is_(None))
+            idler = list(s.scalars(q))
+        sonuc = [f.yeniden_flagle(i) for i in idler]
+        return {"model": f.flag.surum, "cagri": len(sonuc), "eklenen": sum(x["eklenen"] for x in sonuc),
+                "kalkan": sum(x["kalkan"] for x in sonuc)}
 
     @app.get("/api/jobs/{is_id}")
     def is_durumu(is_id: str):

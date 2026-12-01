@@ -110,3 +110,12 @@ export async function veriKaydet(ad: string, satirlar: VeriSatiri[]): Promise<{ 
     body: JSON.stringify({ satirlar }),
   })
 }
+
+/** Saklanmış metni şimdiki flag modeliyle yeniden etiketler (ses yeniden metne çevrilmez), güncel transkripti döner. */
+export async function yenidenFlagle(cagriId: string): Promise<{ ozet: { eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }; sonuc: AnalizSonucu }> {
+  const ozet = await istek<{ eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }>(
+    `/api/calls/${cagriId}/flagle`, { method: 'POST' },
+  )
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
+  return { ozet, sonuc: { ...sonuc, cagriId } }
+}

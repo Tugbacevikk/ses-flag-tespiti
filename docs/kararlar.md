@@ -57,6 +57,16 @@ yalnızca "Örnek çağrıyla dene" ile ve "ÖRNEK" uyarısıyla gösterilir. Fl
 
 **Neden:** Gerçek analiz yapılmış gibi sahte sonuç göstermek yanıltıcı (teknik plan, madde 5).
 
+## K-007 · Ses → metin bir kez; flag aşaması ayrı ve tekrarlanabilir — 01.12.2026
+
+**Karar:** Analiz iki aşamadır: (1) ses → metin (kelime zamanlarıyla) veritabanına kaydedilir, (2) flag modeli bu
+saklı metne uygulanır. `POST /api/calls/{id}/flagle` ve `POST /api/flagle` saklı metni şimdiki modelle yeniden
+etiketler; ses tekrar metne çevrilmez. Her flag hangi model sürümüyle bulunduğunu taşır.
+
+**Neden:** Flag modeli sık yeniden eğitilecek (BERTurk → küçük model → gerçek veriyle). Yeni model eski çağrılara
+milisaniyede uygulanabilir ve iki modelin aynı çağrılardaki farkı (eklenen/kalkan flag) görülebilir.
+**Sonra:** STT metnini elle düzeltme (gerçek çağrılar gelince; düzeltmeler STT hata verisi olur).
+
 ## Kaynak: teknik plan
 
 `telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı
