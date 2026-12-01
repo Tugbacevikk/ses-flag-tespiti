@@ -154,6 +154,9 @@ def main() -> None:
     ap.add_argument("--musteri-sesi", help="TTS ses adı (boş: servisteki 2. ses)")
     ap.add_argument("--temsilci-sesi", help="TTS ses adı (boş: servisteki 1. ses)")
     ap.add_argument("--tohum", type=int, default=3)
+    ap.add_argument("--bolum", help="egit.py'nin bolum.json'u: yalnız --kume'deki diyaloglar seslendirilir "
+                    "(eğitimde görülen diyalogla ölçüm yapılmasın)")
+    ap.add_argument("--kume", default="test", help="--bolum ile: test | dogrulama")
     a = ap.parse_args()
 
     seslendir, sesler = seslen_tts(a.tts)
@@ -168,9 +171,16 @@ def main() -> None:
     rng, nrng = random.Random(a.tohum), np.random.default_rng(a.tohum)
     diyaloglar = [json.loads(l) for l in Path(a.girdi).open(encoding="utf-8") if l.strip()]
     atilan = sum(1 for d in diyaloglar if "diyalog_modeli" not in d)
-    diyaloglar = [d for d in diyaloglar if not d.get("kisisel_veri") and "diyalog_modeli" in d][: a.adet]
+    diyaloglar = [d for d in diyaloglar if not d.get("kisisel_veri") and "diyalog_modeli" in d]
     if atilan:
         print(f"  {atilan} eski biçimli diyalog (ilk qwen denemesi) atlandı")
+    if a.bolum:
+        bolum = json.loads(Path(a.bolum).read_text(encoding="utf-8"))
+        diyaloglar = [d for d in diyaloglar if bolum.get(d["id"]) == a.kume]
+        print(f"  yalnız '{a.kume}' kümesi: {len(diyaloglar)} diyalog uygun")
+        if not diyaloglar:
+            sys.exit("Uygun diyalog yok (bolum.json bu diyalog dosyasıyla eğitilmiş modelin mi?)")
+    diyaloglar = diyaloglar[: a.adet]
     for d in diyaloglar:
         ses, dogru = cagri_uret(d, seslendir, musteri, temsilci, rng, a.mono)
         kanallar = []
