@@ -2,7 +2,7 @@ import { demoAnaliz } from './demo'
 import type { AnalizSonucu, VeriSatiri } from './types'
 
 /**
- * Backend adresi. Boşsa aynı adres kullanılır (geliştirmede Vite /api isteklerini localhost:8000'e aktarır,
+ * Backend adresi. Boşsa aynı adres kullanılır (geliştirmede Vite /api isteklerini localhost:8001'e aktarır,
  * bkz. vite.config.ts). Farklı sunucu için web/.env:  VITE_API_URL=http://sunucu:8000
  */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? ''
@@ -30,14 +30,14 @@ async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000): 
     cevap = await fetch(`${API_URL}${yol}`, { ...init, signal: AbortSignal.timeout(zamanAsimiMs) })
   } catch {
     throw new BackendYokHatasi(
-      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8000",
+      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8001",
     )
   }
   const tip = cevap.headers.get('content-type') ?? ''
   if (!cevap.ok && [502, 503, 504].includes(cevap.status) && !tip.includes('json')) {
     // ara sunucu (Vite proxy, nginx) var ama arkasındaki backend kapalı
     throw new BackendYokHatasi(
-      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8000",
+      "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8001",
     )
   }
   if (!cevap.ok) {

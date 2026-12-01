@@ -3,11 +3,14 @@
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn flagapi.api:app --port 8000          # http://localhost:8000/docs
+uvicorn flagapi.api:app --port 8001          # http://localhost:8001/docs
 python -m pytest -q tests
 ```
 
 Arayüz geliştirme sunucusu (`web/`, `npm run dev`) `/api` isteklerini otomatik olarak buraya aktarır.
+
+Ayarları her seferinde yazmamak için `backend/.env.ornek` dosyasını `backend/.env` olarak kopyalayıp yolları doldur
+(ortamda zaten tanımlı değişken varsa o geçerlidir). Port 8001: 8000'i sesli-asistan-gateway kullanıyor.
 
 ## Modeller
 

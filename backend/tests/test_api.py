@@ -203,3 +203,14 @@ def test_mihu_parcalari_kelimeye():
     assert [k.metin for k in kel] == ["aboneliğimi", "iptal", "etmek"]
     assert kel[0].bas == 0.0 and kel[0].bit == 0.6 and kel[-1].bit == 1.5
     assert tr_kucuk("IŞIK İPTAL") == "ışık iptal"
+
+
+def test_env_dosyasi(tmp_path, monkeypatch):
+    from flagapi.ayarlar import _env_dosyasi_oku
+    (tmp_path / ".env").write_text('# yorum\nMIHU_DIR="D:\\\\a b\\\\mihu"\nSTT_MOTORU=yok\n', encoding="utf-8")
+    monkeypatch.delenv("MIHU_DIR", raising=False)
+    monkeypatch.setenv("STT_MOTORU", "mihu")  # zaten tanımlı olan ezilmez
+    _env_dosyasi_oku(tmp_path / ".env")
+    import os
+    assert os.environ["MIHU_DIR"] == "D:\\\\a b\\\\mihu".replace("\\\\\\\\", "\\\\") or os.environ["MIHU_DIR"].endswith("mihu")
+    assert os.environ["STT_MOTORU"] == "mihu"

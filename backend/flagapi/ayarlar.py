@@ -8,6 +8,21 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parents[2]
 
 
+def _env_dosyasi_oku(yol: Path) -> None:
+    """backend/.env (ANAHTAR=deger satırları) ortam değişkenlerine eklenir; zaten tanımlı olanı ezmez."""
+    if not yol.exists():
+        return
+    for satir in yol.read_text(encoding="utf-8-sig").splitlines():
+        satir = satir.strip()
+        if not satir or satir.startswith("#") or "=" not in satir:
+            continue
+        anahtar, deger = satir.split("=", 1)
+        os.environ.setdefault(anahtar.strip(), deger.strip().strip('"').strip("'"))
+
+
+_env_dosyasi_oku(KOK / "backend" / ".env")
+
+
 def _liste(ad: str, varsayilan: str) -> list[str]:
     return [x.strip().upper() for x in os.getenv(ad, varsayilan).split(",") if x.strip()]
 

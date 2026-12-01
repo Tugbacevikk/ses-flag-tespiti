@@ -19,7 +19,7 @@ npm run build    # dist/
 
 ## Backend'e bağlama
 
-`npm run dev` sırasında `/api` istekleri `http://localhost:8000`'e aktarılır (vite.config.ts); backend'i
+`npm run dev` sırasında `/api` istekleri `http://localhost:8001`e aktarılır (vite.config.ts; 8000 sesli-asistan-gateway için boş bırakıldı, değiştirmek için web/.env: `BACKEND_URL=...`); backend'i
 `backend/README.md`'deki gibi başlatman yeterli. Başka sunucu için `web/.env`: `VITE_API_URL=http://sunucu:8000`.
 
 - Yüklenen dosya her zaman gerçek API'ye gider. Backend yoksa hata gösterilir, sahte sonuç gösterilmez.
@@ -28,7 +28,7 @@ npm run build    # dist/
 
 ## API
 
-Uçların listesi `backend/flagapi/api.py` başında; çalışan sunucuda `http://localhost:8000/docs`.
+Uçların listesi `backend/flagapi/api.py` başında; çalışan sunucuda `http://localhost:8001/docs`.
 Arayüzün kullandığı akış: `POST /api/calls` → `GET /api/jobs/{is_id}` (bitene kadar) → `GET /api/calls/{id}/transcript`.
 Transkriptte her kelime `{metin, bas, bit, etiket}`; flag listesini arayüz BILOU etiketlerinden çıkarır
 (temsilci sıraları hariç).

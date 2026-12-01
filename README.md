@@ -17,7 +17,7 @@ LLM → etiketli diyalog (data/raw)  →  BILOU (data/bilou)  →  BERTurk eğit
 `backend/` klasöründe (FastAPI + SQLite/PostgreSQL + Redis Streams, STT: mihu). Ayrıntılar: [backend/README.md](backend/README.md), kararlar: [docs/kararlar.md](docs/kararlar.md)
 
 ```bash
-cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 8000
+cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 8001
 ```
 
 ## Arayüz

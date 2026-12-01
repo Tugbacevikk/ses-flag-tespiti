@@ -1,6 +1,6 @@
 """HTTP API (FastAPI).
 
-    uvicorn flagapi.api:app --app-dir backend --port 8000
+    uvicorn flagapi.api:app --app-dir backend --port 8001
 
 Uçlar:
   POST /api/calls                    çağrı dosyası yükle → analiz kuyruğa alınır
