@@ -53,7 +53,7 @@ class Ayarlar:
     diarizasyon_gomme: str | None = field(default_factory=lambda: os.getenv("DIARIZASYON_GOMME") or None)
     # 0: konuşmacı sayısını eşikle bul; 2: her kayıtta tam iki kişi varsay
     diarizasyon_kisi: int = field(default_factory=lambda: int(os.getenv("DIARIZASYON_KISI", "0")))
-    diarizasyon_esik: float = field(default_factory=lambda: float(os.getenv("DIARIZASYON_ESIK", "0.2")))
+    diarizasyon_esik: float = field(default_factory=lambda: float(os.getenv("DIARIZASYON_ESIK", "0.3")))
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))

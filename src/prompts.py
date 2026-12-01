@@ -98,7 +98,9 @@ TÜRLER
   tek başına anlamsız parçalar ("10 gün!").
 - IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
   EVET: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "başka firmaya geçeceğim", "iptal edersem ceza öder miyim".
-  HAYIR: niyetsiz durum soruları ("siparişim iptal mi oldu?"), "evet", "hemen" gibi tek başına anlamsız parçalar.
+  HAYIR: niyetsiz durum soruları ("siparişim iptal mi oldu?"), "evet", "hemen" gibi tek başına anlamsız parçalar;
+  hukuki tehdit IPTAL DEĞİL, SIKAYET'tir ("sizi mahkemeye vereceğim", "dava açacağım", "tüketici hakem heyetine
+  başvuracağım", "savcılığa şikâyet edeceğim").
 - KUFUR: Küfür, argo/müstehcen söz, hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezil",
   "gerizekalı", "manyak mısın", "nankörsünüz", "pis herifler" ve kaba küfürlerin hepsi (ör. "orospu çocuğu", "siktir").
   HEDEF FARK ETMEZ: temsilciye, şirkete, bir gruba ya da genel söylenmiş olsun, küfür/hakaret her zaman KUFUR'dur.

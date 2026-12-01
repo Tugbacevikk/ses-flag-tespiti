@@ -7,7 +7,7 @@ from flagapi.konusmaci import KonusmaBolutu, birlestir, rolleri_bul  # noqa: E40
 
 
 def test_birlestir():
-    b = birlestir([KonusmaBolutu(0, 2, 0), KonusmaBolutu(2.3, 4, 0), KonusmaBolutu(4.2, 6, 1), KonusmaBolutu(8, 9, 1)])
+    b = birlestir([KonusmaBolutu(0, 2, 0), KonusmaBolutu(3.2, 4, 0), KonusmaBolutu(4.2, 6, 1), KonusmaBolutu(8, 9, 1)])
     assert [(x.bas, x.bit, x.konusmaci) for x in b] == [(0, 4, 0), (4.2, 6, 1), (8, 9, 1)]
 
 
@@ -18,6 +18,17 @@ def test_rolleri_bul():
     s2 = [{"konusmaci_no": 1, "metin": "merhaba", "bas": 0}, {"konusmaci_no": 0, "metin": "merhaba", "bas": 1}]
     assert rolleri_bul(s2) == {1: "TEMSILCI", 0: "MUSTERI"}         # kanıt yok: ilk konuşan temsilci
     assert rolleri_bul([{"konusmaci_no": 0, "metin": "x", "bas": 0}]) == {0: "BILINMIYOR"}
+
+
+def test_ivr_ve_aktarilan_ikinci_temsilci():
+    s = [{"konusmaci_no": 3, "metin": "müşteri temsilcisiyle görüşmek için sıfır tuşuna basın kayıt altına alınacaktır", "bas": 0},
+         {"konusmaci_no": 0, "metin": "iyi akşamlar nasıl yardımcı olabilirim", "bas": 13},
+         {"konusmaci_no": 1, "metin": "erkek temsilci istiyorum bana erkeği bağla ben sorunumu ona anlatacağım", "bas": 15},
+         {"konusmaci_no": 2, "metin": "iyi akşamlar beyefendi ben murat nasıl yardımcı olabilirim", "bas": 80},
+         {"konusmaci_no": 1, "metin": "altmış dört liraya anlaştım yetmiş bir lira yapmışlar kendi kafalarına göre", "bas": 90},
+         {"konusmaci_no": 2, "metin": "dinliyorum beyefendi probleminiz nedir", "bas": 100},
+         {"konusmaci_no": 4, "metin": "çözülmesini istiyorum arkadaş", "bas": 120}]  # bölünmüş müşteri
+    assert rolleri_bul(s) == {0: "TEMSILCI", 1: "MUSTERI", 2: "TEMSILCI", 3: "TEMSILCI", 4: "MUSTERI"}
 
 
 def test_mono_kayit_ayrilir(tmp_path):

@@ -52,6 +52,7 @@ Müşterinin bir hizmeti, aboneliği veya siparişi sonlandırma isteği, niyeti
 | Tehdit | "böyle giderse başka operatöre geçerim" | ✅ IPTAL |
 | İptal niyetli soru | "iptal edersem ceza öder miyim?" | ✅ IPTAL |
 | Durum sorusu (niyet yok) | "siparişim iptal mi oldu?" | ❌ O |
+| Hukuki tehdit | "sizi mahkemeye vereceğim", "tüketici hakem heyetine gideceğim" | ❌ IPTAL değil → ✅ SIKAYET |
 
 ## IADE (v3)
 Müşterinin **para ya da ürün iadesi talebi veya niyeti**. Öbek cümleciktir (talep fiili dahil).
