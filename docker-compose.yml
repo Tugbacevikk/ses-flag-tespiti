@@ -37,7 +37,7 @@ services:
       FLAG_MODEL_DIR: /modeller/${FLAG_MODEL:-flag-model-v2}
       FLAG_ONNX: model-int8.onnx
       MIHU_DIR: /mihu
-      API_ANAHTARI: ${API_ANAHTARI:?API_ANAHTARI .env içinde tanımlanmalı}
+      API_ANAHTARI: ${API_ANAHTARI:-}   # boşsa API açık çalışır; başkaları erişecekse mutlaka tanımla
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
       STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-2}
       SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-30}
