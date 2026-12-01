@@ -11,6 +11,7 @@ from sqlalchemy import delete
 from .ayarlar import KOK, Ayarlar
 from .db import Cagri, Flag, Is, Sira
 from .flag import FlagMotoru
+from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt
 
@@ -142,11 +143,12 @@ class Isleyici:
                                 "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
                                                "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
         ham.sort(key=lambda x: x["bas"])
+        maskelenen = sum(maskele(h["kelimeler"]) for h in ham) if self.a.maskeleme else 0
         t2 = time.perf_counter()
 
         siralar, flagler = self.flag_asamasi(ham)
         t3 = time.perf_counter()
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3), "flag_sn": round(t3 - t2, 3),
                    "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,
-                   "stereo": stereo}
+                   "stereo": stereo, "maskelenen_kelime": maskelenen}
         return siralar, flagler, sure, len(kanallar), sureler

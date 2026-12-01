@@ -51,6 +51,11 @@ class Ayarlar:
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
+    # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
+    maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
+    # Saklama süreleri (gün; 0 = süresiz). Ses kişisel veri içerir: kısa tutulur. Metin+flag daha uzun kalabilir.
+    ses_saklama_gun: int = field(default_factory=lambda: int(os.getenv("SES_SAKLAMA_GUN", "30")))
+    metin_saklama_gun: int = field(default_factory=lambda: int(os.getenv("METIN_SAKLAMA_GUN", "365")))
     # Kimlik: API_ANAHTARI tam yetki (yükleme, düzeltme, yeniden flagleme); OKUR_ANAHTARI yalnız okuma (GET).
     # İkisi de boşsa API AÇIK çalışır (yalnız geliştirme için; sağlık ucunda "kimlik": "kapali" görünür).
     api_anahtari: str | None = field(default_factory=lambda: os.getenv("API_ANAHTARI") or None)

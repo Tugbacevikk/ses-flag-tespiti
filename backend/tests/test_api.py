@@ -275,3 +275,43 @@ def test_kimliksiz_gelistirme(istemci):
     c = istemci()
     assert c.get("/api/saglik").json()["kimlik"] == "kapali"
     assert c.get("/api/calls").status_code == 200
+
+
+def test_kvkk_silme_ve_saklama(istemci):
+    from datetime import datetime, timedelta
+
+    from flagapi.saklama import temizle
+
+    wav1 = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
+    wav2 = ses_uret([(0, 1.0, 3.0)], sure=5, kanal=1)
+    with istemci() as c:
+        r1 = c.post("/api/calls", files={"dosya": ("a.wav", wav1)}).json()
+        r2 = c.post("/api/calls", files={"dosya": ("b.wav", wav2)}).json()
+        bekle(c, r1["is_id"]), bekle(c, r2["is_id"])
+        # silme talebi
+        assert c.delete(f"/api/calls/{r1['cagri_id']}").status_code == 200
+        assert c.get(f"/api/calls/{r1['cagri_id']}").status_code == 404
+        # saklama: 40 gün sonra ses silinir (30 gün), metin kalır (365 gün)
+        a, Oturum = c.app.state.ayarlar, c.app.state.oturum
+        a.ses_saklama_gun, a.metin_saklama_gun = 30, 365
+        assert temizle(a, Oturum, datetime.now() + timedelta(days=40)) == {"ses_silinen": 1, "cagri_silinen": 0}
+        assert c.get(f"/api/calls/{r2['cagri_id']}/audio").status_code == 410
+        assert c.get(f"/api/calls/{r2['cagri_id']}/transcript").status_code == 200
+        # 400 gün sonra çağrı tümüyle silinir
+        assert temizle(a, Oturum, datetime.now() + timedelta(days=400))["cagri_silinen"] == 1
+        assert c.get("/api/calls").json()["toplam"] == 0
+
+
+def test_maskeleme_analizde(istemci):
+    class NumaraStt(SahteStt):
+        def yaz(self, ornekler):
+            kel = "kart numaram beş dört üç iki bir altı yedi sekiz".split()
+            return [Kelime(k, i * 0.3, i * 0.3 + 0.2) for i, k in enumerate(kel)]
+
+    wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
+    with istemci(stt=NumaraStt()) as c:
+        r = c.post("/api/calls", files={"dosya": ("n.wav", wav)}).json()
+        d = bekle(c, r["is_id"])
+        assert d["sureler"]["maskelenen_kelime"] == 8
+        kel = [k["metin"] for k in c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["siralar"][0]["kelimeler"]]
+        assert kel == ["kart", "numaram"] + ["[NUMARA]"] * 8

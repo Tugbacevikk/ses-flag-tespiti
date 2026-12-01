@@ -10,6 +10,8 @@ Uçlar:
   GET  /api/calls/{id}/flags         tespit edilen flag'ler
   GET  /api/calls/{id}/audio         ses dosyası (arayüzde oynatmak için)
   GET  /api/jobs/{id}                analiz işinin durumu
+  DELETE /api/calls/{id}             KVKK silme: çağrının sesi, metni, flag'leri, incelemeleri
+  POST /api/bakim/temizle            saklama süresi dolanları şimdi sil
   POST /api/calls/{id}/flagle        saklı metni şimdiki flag modeliyle yeniden etiketle (STT tekrar çalışmaz)
   POST /api/flagle                   eski model sürümüyle işlenmiş bütün çağrıları yeniden etiketle
   POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
@@ -44,6 +46,7 @@ from .db import Cagri, Flag, Inceleme, Is, baglan
 from .flag import FlagMotoru, flag_motoru_kur
 from .isleme import Isleyici
 from .kuyruk import RedisKuyruk, ThreadKuyruk
+from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
 
 log = logging.getLogger(__name__)
@@ -113,7 +116,10 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             with Oturum() as s:
                 for is_id in s.scalars(select(Is.id).where(Is.durum.in_(("sirada", "isleniyor")))):
                     kuyruk.ekle(is_id)
+        dur = zamanlayici_baslat(a, Oturum) if (a.ses_saklama_gun or a.metin_saklama_gun) else None
         yield
+        if dur:
+            dur.set()
         kuyruk.kapat(bekle=False)
 
     app = FastAPI(title="Ses Flag Tespiti API", version="0.1.0", lifespan=yasam)
@@ -250,6 +256,19 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             if not Path(c.yol).exists():
                 raise HTTPException(410, "ses dosyası artık yok (saklama süresi dolmuş olabilir)")
             return FileResponse(c.yol, filename=c.dosya_adi)
+
+    @app.delete("/api/calls/{cagri_id}")
+    def cagri_silme(cagri_id: str):
+        """KVKK silme talebi: ses, metin, flag ve incelemeler kalıcı olarak silinir."""
+        with Oturum() as s:
+            cagri_sil(s, _cagri(s, cagri_id))
+            s.commit()
+        return {"silindi": cagri_id}
+
+    @app.post("/api/bakim/temizle")
+    def bakim_temizle():
+        """Saklama süresi dolanları şimdi sil (normalde her 6 saatte bir kendiliğinden çalışır)."""
+        return {**temizle(a, Oturum), "ses_saklama_gun": a.ses_saklama_gun, "metin_saklama_gun": a.metin_saklama_gun}
 
     @app.post("/api/calls/{cagri_id}/flagle")
     def yeniden_flagle(cagri_id: str):
