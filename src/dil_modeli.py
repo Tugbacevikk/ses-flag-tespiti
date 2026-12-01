@@ -168,7 +168,8 @@ class SureSiniri:
         self.cb = _C()
 
 
-def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float) -> None:
+def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float,
+         adim: int | None = None, olcum_adimi: int = 10000) -> None:
     import torch
     from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
                               PreTrainedTokenizerFast, Trainer, TrainingArguments, set_seed)
@@ -189,8 +190,11 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
     args = TrainingArguments(
         output_dir=str(CIKTI / "kontrol_noktalari"), per_device_train_batch_size=batch,
         per_device_eval_batch_size=batch, learning_rate=ogrenme_orani, weight_decay=0.01,
-        warmup_steps=1000, num_train_epochs=10, lr_scheduler_type="linear",
-        eval_strategy="steps", eval_steps=2000, save_steps=2000, save_total_limit=2, logging_steps=200,
+        # adim verilirse öğrenme oranı tam o adımda sıfıra iner: süre sınırına göre ayarla (hız × saniye),
+        # yoksa eğitim süre dolunca öğrenme oranı hâlâ yüksekken kesilir
+        warmup_steps=min(10000, (adim or 100000) // 20), num_train_epochs=10, max_steps=adim or -1,
+        lr_scheduler_type="linear",
+        eval_strategy="steps", eval_steps=olcum_adimi, save_steps=olcum_adimi, save_total_limit=2, logging_steps=500,
         fp16=torch.cuda.is_available(), dataloader_num_workers=0, report_to=[])
     trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
                       data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
@@ -227,6 +231,9 @@ def main() -> None:
     e.add_argument("--boyut", type=int)
     e.add_argument("--en-cok-satir", type=int, help="derlemden en çok bu kadar satır (deneme için)")
     e.add_argument("--ogrenme-orani", type=float, default=5e-4)
+    e.add_argument("--adim", type=int, help="toplam eğitim adımı (öğrenme oranı bunda sıfıra iner). Öneri: "
+                   "saniyedeki adım × saat × 3600 × 0,9 (ör. 17 × 10 × 3600 × 0,9 ≈ 550000)")
+    e.add_argument("--olcum-adimi", type=int, default=10000, help="kaç adımda bir doğrulama + kayıt")
     a = ap.parse_args()
     if a.adim == "derlem":
         derlem(a.yodas, a.en_cok_dosya)
@@ -234,7 +241,8 @@ def main() -> None:
         sozluk(a.boyut)
     else:
         katman, boyut = BOYLAR[a.boy]
-        egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani)
+        egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani,
+             a.adim, a.olcum_adimi)
 
 
 if __name__ == "__main__":
