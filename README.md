@@ -78,6 +78,7 @@ python src/tahmin.py modeller/berturk-v1 "aboneliğimi iptal edin" --onnx model-
 | `src/onnx_cevir.py` | Modeli ONNX'e çevirir, int8'e sıkıştırır, doğrular |
 | `src/tahmin.py` | Modeli çalıştırır (`FlagModeli`, backend de bunu kullanacak) |
 | `src/hiz_testi.py` | Hız ve doğruluk karşılaştırması |
+| `src/ses_uret.py` | Diyalogları çağrı kaydı gibi seslendirir (Seslen TTS, stereo, G.711) + doğru cevap |
 | `web/` | Arayüz: Ses Analizi + Veri İnceleme |
 | `backend/` | API, kuyruk, ses → kanal → mihu → flag modeli hattı |
 | `docs/kararlar.md` | Mimari kararlar ve gerekçeleri |
