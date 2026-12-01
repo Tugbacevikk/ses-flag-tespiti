@@ -67,6 +67,17 @@ etiketler; ses tekrar metne çevrilmez. Her flag hangi model sürümüyle bulund
 milisaniyede uygulanabilir ve iki modelin aynı çağrılardaki farkı (eklenen/kalkan flag) görülebilir.
 **Sonra:** STT metnini elle düzeltme (gerçek çağrılar gelince; düzeltmeler STT hata verisi olur).
 
+## K-008 Ölçüt: esnek eşleşme; çıkarım sonrası toparlama
+
+**Karar:** Ana ölçüt esnek F1'dir (aynı tür + en az bir kelime örtüşmesi); en iyi model buna göre seçilir. Model
+çıktısı `src/toparla.py` ile toparlanır: aynı türden öbekler arası ≤2 kelimeyse birleşir, tek kelimelik
+ŞİKAYET/İPTAL dolgu kırıntıları ("bu", "zaten", "olsa") atılır, KÜFÜR'e dokunulmaz.
+
+**Neden:** Verideki öbek sınırları tutarsız (LLM etiketi); katı F1 0,3–0,5 iken esnek 0,77–0,80 idi ve hataların
+çoğu sınır farkıydı. Ürün için önemli olan flag'in hangi cümlede/saniyede olduğu. Toparlama yanlış alarmı 66→25,
+uçtan uca İPTAL fazlalığını 13→9 (7 doğru) indirdi; yakalama düşmedi. Ayrıntı: `docs/olcumler.md`.
+**Sonra:** Etiket sınır kuralını netleştirip veriyi yeniden etiketlemek; o zaman katı F1 de anlamlı olur.
+
 ## Kaynak: teknik plan
 
 `telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı
