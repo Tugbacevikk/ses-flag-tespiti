@@ -1,7 +1,7 @@
 // Backend ile frontend arasındaki veri sözleşmesi.
 // FastAPI tarafı da birebir bu şekli döndürmeli (README > API sözleşmesi).
 
-export const FLAG_TURLERI = ['SIKAYET', 'IPTAL', 'KUFUR'] as const
+export const FLAG_TURLERI = ['SIKAYET', 'IPTAL', 'KUFUR', 'IADE'] as const
 export type FlagTuru = (typeof FLAG_TURLERI)[number]
 
 /** BILOU etiketi: "O", "B-SIKAYET", "I-IPTAL", "L-KUFUR", "U-SIKAYET" ... */

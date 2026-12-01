@@ -28,6 +28,9 @@ FLAG_KOMBINASYONLARI = [
     (["SIKAYET", "KUFUR"], 10),
     (["SIKAYET", "IPTAL", "KUFUR"], 10),
     (["KUFUR"], 5),
+    (["SIKAYET", "IADE"], 12),
+    (["IADE"], 6),
+    (["SIKAYET", "IPTAL", "IADE"], 8),
     ([], 15),          # hiç flag yok — sıradan bilgi/işlem çağrısı
     (["TUZAK"], 15),   # flag'e benzeyen ama flag olmayan ifadeler
 ]

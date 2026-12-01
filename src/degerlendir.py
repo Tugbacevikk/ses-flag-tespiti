@@ -23,7 +23,7 @@ from bilou import bilou_to_spans  # noqa: E402
 from egit import diyalog_id, oku  # noqa: E402
 from stt_bicimi import satiri_cevir  # noqa: E402
 
-TURLER = ("SIKAYET", "IPTAL", "KUFUR")
+TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
 
 
 def karsilastir(gercek: list[dict], tahmin: list[dict]) -> dict:

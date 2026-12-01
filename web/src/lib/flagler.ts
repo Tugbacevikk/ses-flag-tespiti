@@ -25,6 +25,7 @@ export const FLAG_BILGI: Record<FlagTuru, { ad: string; kisa: string; renk: stri
   SIKAYET: { ad: 'Şikâyet', kisa: 'ŞİK', renk: 'var(--sikayet)' },
   IPTAL: { ad: 'İptal', kisa: 'İPT', renk: 'var(--iptal)' },
   KUFUR: { ad: 'Küfür', kisa: 'KÜF', renk: 'var(--kufur)' },
+  IADE: { ad: 'İade', kisa: 'İAD', renk: 'var(--iade)' },
 }
 
 export function sureYaz(sn: number): string {

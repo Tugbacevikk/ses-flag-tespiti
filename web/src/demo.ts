@@ -62,5 +62,5 @@ export const DEMO_VERI: VeriSatiri[] = [
   satir('dlg_00002_00', T, 'İyi akşamlar , Dizi Plus destek hattı .'),
   satir('dlg_00002_01', M, 'Uygulama/B-SIKAYET sürekli/I-SIKAYET donuyor/L-SIKAYET , hiçbir dizi açılmıyor .'),
   satir('dlg_00002_02', T, 'Uygulamayı güncellemeyi denediniz mi ?'),
-  satir('dlg_00002_03', M, 'Denedim . Üyeliğimi/B-IPTAL kapatın/L-IPTAL artık , param boşa gidiyor .'),
+  satir('dlg_00002_03', M, 'Denedim . Üyeliğimi/B-IPTAL kapatın/L-IPTAL artık , bu ayki/B-IADE paramı/I-IADE da/I-IADE iade/I-IADE edin/L-IADE .'),
 ]

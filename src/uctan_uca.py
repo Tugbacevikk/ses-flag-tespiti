@@ -18,7 +18,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-TURLER = ("SIKAYET", "IPTAL", "KUFUR")
+TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
 
 
 def normal(metin: str) -> list[str]:

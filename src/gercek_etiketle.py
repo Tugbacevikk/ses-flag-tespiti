@@ -220,11 +220,12 @@ def rapor(cikti: Path, ornek: int = 5, tohum: int = 1) -> None:
     for s in satirlar:
         gruplar.setdefault(s["kaynak"], []).append(s)
     rng = random.Random(tohum)
-    print(f"{'kaynak':20s} {'cümle':>6s} {'SIKAYET':>8s} {'IPTAL':>6s} {'KUFUR':>6s}   (flag içeren cümle oranı)")
+    print(f"{'kaynak':20s} {'cümle':>6s} {'SIKAYET':>8s} {'IPTAL':>6s} {'KUFUR':>6s} {'IADE':>6s}   (flag içeren cümle oranı)")
     for ad, ss in sorted(gruplar.items()):
         oran = {t: sum(any(f["tur"] == t for f in x["siralar"][0]["flagler"]) for x in ss) / len(ss)
-                for t in ("SIKAYET", "IPTAL", "KUFUR")}
-        print(f"{ad:20s} {len(ss):6d} {oran['SIKAYET']:8.0%} {oran['IPTAL']:6.0%} {oran['KUFUR']:6.0%}")
+                for t in ("SIKAYET", "IPTAL", "KUFUR", "IADE")}
+        print(f"{ad:20s} {len(ss):6d} {oran['SIKAYET']:8.0%} {oran['IPTAL']:6.0%} {oran['KUFUR']:6.0%} "
+              f"{oran['IADE']:6.0%}")
     # en şüpheli iki grup: saldırgan ama küfür bulunmamış / saldırgan değil ama küfür bulunmuş
     supheli = {
         "offenseval_off, KUFUR YOK": [x for x in gruplar.get("offenseval_off", [])

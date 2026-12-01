@@ -69,3 +69,12 @@ def test_eski_bicim():
     assert eski_bicim({"id": "dlg_00000", "model": "qwen2.5:7b", "siralar": []})
     assert not eski_bicim({"id": "dlg_00010", "diyalog_modeli": "gemini", "siralar": []})
     assert not eski_bicim({"id": "gercek_x", "kaynak": "nanelimon_sikayet", "siralar": []})
+
+
+def test_iade_turu():
+    from bilou import bilou_cevir
+    from etiketler import ETIKET_LISTESI
+    assert "B-IADE" in ETIKET_LISTESI and len(ETIKET_LISTESI) == 17
+    tok, et, uy = bilou_cevir("üyeliği iptal edin paramı iade edin",
+                              [{"tur": "IPTAL", "metin": "üyeliği iptal edin"}, {"tur": "IADE", "metin": "paramı iade edin"}])
+    assert et == ["B-IPTAL", "I-IPTAL", "L-IPTAL", "B-IADE", "I-IADE", "L-IADE"] and not uy

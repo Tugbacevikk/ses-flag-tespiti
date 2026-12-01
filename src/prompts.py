@@ -3,7 +3,7 @@
 1. DİYALOG: LLM sadece konuşmayı yazar, etiketlemez.
 2. ETİKET: Her müşteri sırası ayrı ayrı, kelimeleri NUMARALANMIŞ olarak LLM'e verilir;
    LLM metin kopyalamaz, kelime numarası döndürür (bas, bit). Böylece "flag metni bulunamadı" hatası olmaz.
-   Çıktı JSON şemasıyla sınırlandırılır: tür sadece SIKAYET / IPTAL / KUFUR olabilir.
+   Çıktı JSON şemasıyla sınırlandırılır: tür sadece SIKAYET / IPTAL / KUFUR / IADE olabilir.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from bilou import ETIKETLER
 # ---------------------------------------------------------------- 1. diyalog
 
 DIYALOG_SISTEM = """Sen Türkçe çağrı merkezi konuşmaları yazan bir senaristsin.
-Yazdığın konuşmalar, telefon görüşmelerinden şikâyet, iptal ve küfür tespit eden bir modeli eğitmek için kullanılacak.
+Yazdığın konuşmalar, telefon görüşmelerinden şikâyet, iptal, iade talebi ve küfür tespit eden bir modeli eğitmek için kullanılacak.
 
 KURALLAR
 - Dil: doğal, akıcı, dil bilgisi doğru, günlük konuşma Türkçesi. Çeviri gibi duran cümleler kurma.
@@ -40,13 +40,15 @@ _DAVRANIS = {
     "SIKAYET": "müşteri en az bir kez bir sorunu veya memnuniyetsizliğini dile getirsin",
     "IPTAL": "müşteri en az bir kez aboneliği/siparişi/hizmeti iptal etmek, kapatmak ya da başka firmaya geçmek istediğini söylesin",
     "KUFUR": "müşteri sinirlenip en az bir kez hakaret etsin (ör. 'beceriksizsiniz', 'salak sistem', 'rezalet')",
+    "IADE": "müşteri en az bir kez parasının ya da ürünün iadesini istesin (ör. 'paramı iade edin', "
+            "'ürünü iade etmek istiyorum', 'fazla çekilen ücreti geri istiyorum')",
 }
 
 _TUZAK = (
     "Bu bir TUZAK konuşma: müşteri gerçekte şikâyet etmesin, iptal istemesin, hakaret etmesin; "
     "AMA 'iptal', 'sorun', 'şikâyet', 'kapatmak' gibi kelimeler masum anlamda geçsin. Örnekler: "
     "'siparişim iptal mi oldu acaba?', 'geçen ay yaşadığım sorun çözüldü, teşekkür ederim', "
-    "'uygulamadan nasıl şikâyet kaydı açabilirim?', 'otomatik ödemeyi kapatmak değil, kartı değiştirmek istiyorum'."
+    "'uygulamadan nasıl şikâyet kaydı açabilirim?', 'otomatik ödemeyi kapatmak değil, kartı değiştirmek istiyorum', 'iade politikanız nedir?'."
 )
 
 
@@ -103,6 +105,11 @@ TÜRLER
   Kişiyi ya da grubu aşağılayan söz SIKAYET değil KUFUR'dur ("bizim insanımız kadar pis insan yok" → KUFUR).
   Kaba küfürleri sansürleme, yumuşatma ya da atlama: bu veri küfür tespit eden bir modeli eğitmek için.
   HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?").
+- IADE: Müşterinin PARA ya da ÜRÜN iadesi TALEBİ veya niyeti (geri ödeme, ücret iadesi, ürünü geri gönderme isteği).
+  EVET: "paramı iade edin", "ürünü iade etmek istiyorum", "fazla çekilen ücreti geri istiyorum",
+  "kesilen ücretin iadesini talep ediyorum", "iade edersem param ne zaman yatar".
+  HAYIR: iadenin YAPILMADIĞINA sitem → SIKAYET ("iade ettim param hala yatmadı", "iademi onaylamıyorlar");
+  genel bilgi sorusu ("iade politikanız nedir?"); geçmişte tamamlanmış iade ("geçen ay iade ettim, sorun yok").
 
 KURALLAR — ÖBEK SINIRI (v2; tutarlılık en önemli şey)
 - SIKAYET ve IPTAL öbeğinin birimi CÜMLECİKTİR: sorunu ya da iptal isteğini anlatan kelime grubunun TAMAMI —
@@ -123,7 +130,9 @@ KURALLAR — ÖBEK SINIRI (v2; tutarlılık en önemli şey)
   "siz gerçekten beceriksizsiniz" → sadece "beceriksizsiniz".
 - Şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR, şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir
   ("bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET). Başka çakışma yoktur.
-- Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver.
+- Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver. İptal ve iade birlikte istenirse AYRI öbeklerdir:
+  "üyeliğimi iptal edin paramı da iade edin" → "üyeliğimi iptal edin" IPTAL, "paramı da iade edin" IADE.
+- IADE öbeği de cümleciktir (talep fiili dahil: "paramı iade edin" tamamı).
 
 KURALLAR — FLAG OLMAYANLAR
 - Sabırsızlık ve acele tek başına şikâyet değildir: "uzatmayın", "bekliyorum zaten", "çabuk olun", "hızlı olalım".
@@ -132,7 +141,7 @@ KURALLAR — FLAG OLMAYANLAR
 - Olağan işlem ve durum bildirimi şikâyet değildir: "paketim bitmek üzere, ek paket almak istiyorum".
 - GEÇMİŞTE yapılmış iptali anlatmak IPTAL değildir ("geçen ay aboneliği iptal ettim"); iptal sözü ya da açık iptal
   niyeti olmayan ücret/tutar sorusu IPTAL değildir ("ne kadar çıkacağını öğrenebilir miyim").
-- SIKAYET ve IPTAL için emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
+- SIKAYET, IPTAL ve IADE için emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
 - Önceki temsilci cümlesi sadece bağlam içindir, onu etiketleme.
 
 ÇIKTI: sadece JSON: {"flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}"""
@@ -154,6 +163,10 @@ _ORNEKLER = [
     ("Talebinizi iletiyorum.",
      "Ama faturam yanlış gelmiş, lütfen kontrol edin, geçen ay da aynısı olmuştu.",
      [("SIKAYET", "faturam yanlış gelmiş"), ("SIKAYET", "geçen ay da aynısı olmuştu")]),
+    ("İşleminizi başlatıyorum.",
+     "Ürün kırık geldi, üyeliğimi de iptal edin, paramı da hemen iade edin. Geçen seferki iadem hala yatmadı!",
+     [("SIKAYET", "Ürün kırık geldi"), ("IPTAL", "üyeliğimi de iptal edin"),
+      ("IADE", "paramı da hemen iade edin"), ("SIKAYET", "Geçen seferki iadem hala yatmadı")]),
 ]
 
 

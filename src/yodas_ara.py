@@ -43,6 +43,9 @@ KALIPLAR = {
     "IPTAL": re.compile(
         r"iptal (et|ett|edin|edeceğim|etmek|ettir)|abonel\w* (iptal|sonlandır|bitir)|"
         r"hattımı (kapat|taşı)|başka (operatöre|firmaya|şirkete|bankaya) geç|cayma bedel|taahhüd?\w* (boz|iptal)"),
+    "IADE": re.compile(
+        r"(param\w*|ücret\w*|ürün\w*) (iade|geri) (et|ist|yap|ver|gönder)|iade (etmek|edin|istiyorum|talep)|"
+        r"iadesini (ist|talep|yap)|geri ödeme"),
 }
 # videoların büyük kısmı ilgisiz (oyun, ders, haber); çağrı/tüketici bağlamı puanı yükseltir
 BAGLAM = re.compile(r"müşteri|temsilci|operatör|abone|fatura|kargo|sipariş|çağrı merkez|aradım|telefon|"

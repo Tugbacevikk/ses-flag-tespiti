@@ -39,6 +39,10 @@ export function uyarilar(s: VeriSatiri): string[] {
     }
     if (sp.tur === 'SIKAYET' && kel.some((x) => /^iptal/.test(x)) && kel.some((x) => /istiyorum|edin|kapat/.test(x)))
       u.push(`ŞİKAYET ${ozet} iptal talebi gibi: İPTAL olmalı mı?`)
+    if (sp.tur === 'SIKAYET' && kel.some((x) => /^iade/.test(x)) && kel.some((x) => /^(edin|ediniz|istiyorum|etmek|talep)/.test(x)))
+      u.push(`ŞİKAYET ${ozet} iade talebi gibi: İADE olmalı mı?`)
+    if (sp.tur === 'IADE' && kel.some((x) => /^(yatmadı|gelmedi|onaylanmadı|yapılmadı|yapmadılar)$/.test(x)))
+      u.push(`İADE ${ozet} iadenin yapılmamasına sitem gibi: ŞİKAYET olmalı mı?`)
   }
 
   // iptal isteği/tehdidi geçen her yer bir İPTAL öbeğinin içinde mi? (satırda başka İPTAL olması yetmez)

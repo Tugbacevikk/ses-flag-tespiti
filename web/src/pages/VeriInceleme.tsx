@@ -236,6 +236,7 @@ function Inceleyici({ satirlar, orijinal, sunucuAdi, dosyaAdi, onDegis, onKaydet
       if (e.key === '1') etiketle('SIKAYET')
       else if (e.key === '2') etiketle('IPTAL')
       else if (e.key === '3') etiketle('KUFUR')
+      else if (e.key === '4') etiketle('IADE')
       else if (e.key === '0' || e.key === 'Backspace' || e.key === 'Delete') etiketle(null)
       else if (e.key === 'Escape') setSecim(null)
       else if (e.key === 'Enter') kontrolEt(true, true)
@@ -386,7 +387,7 @@ function Inceleyici({ satirlar, orijinal, sunucuAdi, dosyaAdi, onDegis, onKaydet
             </>
           ) : (
             <span className="soluk kucuk">
-              Müşteri sırasındaki kelimeleri sürükleyerek seç (ya da tıkla, <kbd>Shift</kbd>+tıkla). <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> etiketler,
+              Müşteri sırasındaki kelimeleri sürükleyerek seç (ya da tıkla, <kbd>Shift</kbd>+tıkla). <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> etiketler,
               <kbd>0</kbd> temizler, <kbd>↵</kbd> onaylar, <kbd>←</kbd><kbd>→</kbd> gezer.
             </span>
           )}

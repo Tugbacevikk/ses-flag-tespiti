@@ -13,6 +13,7 @@
   --sikayet: #c97a0a;
   --iptal: #2f62d8;
   --kufur: #d23a3a;
+  --iade: #18865f;
 
   --yaricap: 10px;
   --golge: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04);
@@ -41,6 +42,7 @@
     --sikayet: #e8a23a;
     --iptal: #6b93f0;
     --kufur: #f06a6a;
+    --iade: #3fc28f;
     --golge: none;
   }
 }

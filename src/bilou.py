@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import re
 
-ETIKETLER = ["SIKAYET", "IPTAL", "KUFUR"]
-ONCELIK = {"SIKAYET": 1, "IPTAL": 2, "KUFUR": 3}  # yüksek olan kazanır
+ETIKETLER = ["SIKAYET", "IPTAL", "KUFUR", "IADE"]
+ONCELIK = {"SIKAYET": 1, "IADE": 2, "IPTAL": 3, "KUFUR": 4}  # yüksek olan kazanır
 
 # Kelimeler (Türkçe harfler, rakamlar, kesme işaretli ekler: "Türk Telekom'un") ve noktalama ayrı token
 _TOKEN_RE = re.compile(r"\w+(?:['’]\w+)*|[^\w\s]", re.UNICODE)

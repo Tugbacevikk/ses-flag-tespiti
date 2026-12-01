@@ -6,7 +6,7 @@ Model neyi öğreneceğini buradan öğrenir; belirsiz bir durum çıkarsa önce
 ## Genel
 
 - Sadece **müşterinin** sözleri etiketlenir. Temsilcinin söyledikleri her zaman `O`.
-- Etiketler: `SIKAYET`, `IPTAL`, `KUFUR`
+- Etiketler: `SIKAYET`, `IPTAL`, `KUFUR`, `IADE` (v3)
 - Şema: BILOU (B = başlangıç, I = ara, L = son, U = tek kelimelik flag, O = flag değil)
 - Flag sınırı (v2): ŞİKAYET ve İPTAL'de birim **cümleciktir** (aşağıda "Öbek sınırı"); KÜFÜR'de yalnız hakaret sözü.
   Baştaki/sondaki bağlaç, dolgu, hitap ("ama", "yani", "zaten", "ya", "abi", "lütfen", "efendim") ve noktalama dahil edilmez.
@@ -52,6 +52,21 @@ Müşterinin bir hizmeti, aboneliği veya siparişi sonlandırma isteği, niyeti
 | Tehdit | "böyle giderse başka operatöre geçerim" | ✅ IPTAL |
 | İptal niyetli soru | "iptal edersem ceza öder miyim?" | ✅ IPTAL |
 | Durum sorusu (niyet yok) | "siparişim iptal mi oldu?" | ❌ O |
+
+## IADE (v3)
+Müşterinin **para ya da ürün iadesi talebi veya niyeti**. Öbek cümleciktir (talep fiili dahil).
+
+| Durum | Örnek | Etiket |
+|---|---|---|
+| Para iadesi talebi | "paramı iade edin", "fazla çekilen ücreti geri istiyorum" | ✅ IADE |
+| Ürün iadesi niyeti | "ürünü iade etmek istiyorum" | ✅ IADE |
+| İadeye yönelik soru | "iade edersem param ne zaman yatar?" | ✅ IADE |
+| İadenin yapılmamasına sitem | "iade ettim param hala yatmadı" | ❌ IADE değil → ✅ SIKAYET |
+| Genel bilgi sorusu | "iade politikanız nedir?" | ❌ O |
+| Tamamlanmış iade | "geçen ay iade ettim, sorun yok" | ❌ O |
+| İptal + iade birlikte | "üyeliğimi iptal edin paramı da iade edin" | "üyeliğimi iptal edin" IPTAL + "paramı da iade edin" IADE |
+
+Öncelik (çakışmada): KUFUR > IPTAL > IADE > SIKAYET.
 
 ## KUFUR
 Küfür, hakaret ve aşağılayıcı ifadeler (hafif hakaretler dahil). Çoğunlukla tek kelime → `U`.

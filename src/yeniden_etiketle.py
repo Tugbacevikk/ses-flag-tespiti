@@ -23,7 +23,7 @@ from donustur import eski_bicim  # noqa: E402
 from gercek_etiketle import DISLA, GERCEK, sozluk_agi  # noqa: E402
 from uret import KISISEL_VERI, GunlukKotaDoldu, openai_llm, tekrarla, toplu_etiketle  # noqa: E402
 
-KURAL_SURUMU = "v2"
+KURAL_SURUMU = "v3"  # v3: IADE türü eklendi
 
 
 def kaynak_metinleri() -> dict[str, str]:

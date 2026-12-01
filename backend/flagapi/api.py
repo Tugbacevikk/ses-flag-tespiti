@@ -47,7 +47,7 @@ from .stt import Stt, stt_kur
 
 log = logging.getLogger(__name__)
 UZANTILAR = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".amr", ".webm", ".wma", ".3gp", ".mp4"}
-TURLER = ("SIKAYET", "IPTAL", "KUFUR")
+TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
 ETIKET_SETI = {"O"} | {f"{on}-{t}" for t in TURLER for on in "BILU"}
 _DOSYA_ADI = re.compile(r"^[\w.-]+\.jsonl$")
 
@@ -60,7 +60,7 @@ class IncelemeIstegi(BaseModel):
     cagri_id: str
     karar: Literal["dogru", "yanlis", "eksik", "tur_degisti"]
     flag_id: int | None = None
-    dogru_tur: Literal["SIKAYET", "IPTAL", "KUFUR"] | None = None
+    dogru_tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
     sira_no: int | None = None
     kelime_bas: int | None = Field(None, ge=0)
     kelime_bit: int | None = Field(None, ge=0)
@@ -178,7 +178,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         return {"cagri_id": cagri_id, "is_id": is_id, "durum": "sirada", "tekrar": False}
 
     @app.get("/api/calls")
-    def cagrilar(durum: str | None = None, flag: str | None = Query(None, description="SIKAYET|IPTAL|KUFUR"),
+    def cagrilar(durum: str | None = None, flag: str | None = Query(None, description="SIKAYET|IPTAL|KUFUR|IADE"),
                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=200)):
         with Oturum() as s:
             q = select(Cagri)
