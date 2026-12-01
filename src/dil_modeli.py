@@ -12,7 +12,8 @@ Derlem (hepsi ticari kullanıma açık lisanslı ya da bizim ürettiğimiz):
   - YODAS Türkçe altyazıları (CC BY 3.0) — gerçek, günlük konuşma; asıl kaynak
   - kendi etiket verimizdeki metinler (data/raw/*.jsonl: nanelimon Apache-2.0, offenseval CC BY 2.0, Gemini diyalogları)
   - varsa STT eğitim verisinin metinleri (data/stt/*.tsv: ISSAI TSC MIT, Common Voice CC0)
-Model küçük tutulur (4 katman, 256 boyut, ~9 M parametre): 4 GB ekran kartında saatler içinde eğitilir, CPU'da hızlı.
+Boy (32 bin sözlükle): kucuk (4 katman, 256; ~12 M), orta (6, 512; ~36 M), buyuk (8, 640; ~60 M parametre).
+Karşılaştırma: BERTurk ~110 M. Büyük model daha iyi öğrenir ama daha uzun eğitim ve daha çok metin ister.
 Not: metin hep Türkçe küçük harfe çevrilir (STT çıktısı da öyle); İ/I doğru küçültülür.
 """
 from __future__ import annotations
@@ -30,6 +31,8 @@ DERLEM = KOK / "data" / "metin" / "derlem.txt"
 SOZLUK = KOK / "data" / "metin" / "sozluk"
 CIKTI = KOK / "modeller" / "kendi-dil-modeli"
 OZEL = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"]
+# (katman, gizli boyut). 4 GB ekran kartına sığar (fp16, 128 parça, batch 32). Büyüdükçe daha çok metin ve süre ister.
+BOYLAR = {"kucuk": (4, 256), "orta": (6, 512), "buyuk": (8, 640)}
 
 
 def tr_kucuk(m: str) -> str:
@@ -218,8 +221,10 @@ def main() -> None:
     e = alt.add_parser("egit")
     e.add_argument("--saat", type=float, default=3.0, help="en çok bu kadar saat eğit")
     e.add_argument("--batch", type=int, default=64)
-    e.add_argument("--katman", type=int, default=4)
-    e.add_argument("--boyut", type=int, default=256)
+    e.add_argument("--boy", choices=list(BOYLAR), default="kucuk",
+                   help="kucuk ~12 M, orta ~36 M, buyuk ~60 M parametre (32 bin sözlükle); --katman/--boyut ezer")
+    e.add_argument("--katman", type=int)
+    e.add_argument("--boyut", type=int)
     e.add_argument("--en-cok-satir", type=int, help="derlemden en çok bu kadar satır (deneme için)")
     e.add_argument("--ogrenme-orani", type=float, default=5e-4)
     a = ap.parse_args()
@@ -228,7 +233,8 @@ def main() -> None:
     elif a.adim == "sozluk":
         sozluk(a.boyut)
     else:
-        egit(a.saat, a.batch, a.katman, a.boyut, a.en_cok_satir, a.ogrenme_orani)
+        katman, boyut = BOYLAR[a.boy]
+        egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani)
 
 
 if __name__ == "__main__":
