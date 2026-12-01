@@ -29,3 +29,15 @@ def test_ele():
     assert y.ele(g, {"nanelimon:7": "200 bonus verdiler paramı çekemiyorum"}) == "bahis_vb_kaynak"
     g2 = dict(g, siralar=[{"konusmaci": "MUSTERI", "metin": "82 orana yatırdım çekemiyorum"}])
     assert y.ele(g2, {}) == "bahis_vb"
+
+
+def test_offenseval_siyaset_spor_elenir():
+    k = {"id": "g9", "kaynak": "offenseval_off", "kaynak_id": "1",
+         "siralar": [{"konusmaci": "MUSTERI", "metin": "Boğaziçi'ndeki o teröristler oylarını yine verecek"}]}
+    assert y.ele(k, {}) == "siyaset_spor"
+    k2 = dict(k, siralar=[{"konusmaci": "MUSTERI", "metin": "Hakem resmen şike yaptı"}])
+    assert y.ele(k2, {}) == "siyaset_spor"
+    k3 = dict(k, siralar=[{"konusmaci": "MUSTERI", "metin": "kargocu salak paketi kapıya attı"}])
+    assert y.ele(k3, {}) is None
+    k4 = dict(k, kaynak="nanelimon_sikayet", siralar=[{"konusmaci": "MUSTERI", "metin": "maçı izlerken internet koptu"}])
+    assert y.ele(k4, {}) is None  # şikâyet verisine uygulanmaz

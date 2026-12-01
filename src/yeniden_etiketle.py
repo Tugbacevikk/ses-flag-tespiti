@@ -25,6 +25,16 @@ from uret import KISISEL_VERI, GunlukKotaDoldu, openai_llm, tekrarla, toplu_etik
 
 KURAL_SURUMU = "v3"  # v3: IADE türü eklendi
 
+# offenseval (tweet) verisinin siyaset/spor kısmı çağrı merkezi diline benzemiyor ve etiketleri tartışmalı
+# («teröristler» KÜFÜR mü?): eğitimden çıkarılır. Yalnız offenseval kaynağına uygulanır.
+import re as _re  # noqa: E402
+
+KONU_DISI = _re.compile(
+    r"\b(seçim\w*|oy(lar\w*|u|unu|umu)?|parti\w*|chp|akp|ak parti|mhp|hdp|iyi parti|cumhurbaşkan\w*|başbakan\w*|"
+    r"milletvekil\w*|meclis\w*|terör\w*|pkk|fetö|erdoğan\w*|kılıçdaroğlu\w*|imamoğlu\w*|bahçeli\w*|"
+    r"maç\w*|gol\w*|hakem\w*|taraftar\w*|galatasaray\w*|fenerbahçe\w*|beşiktaş\w*|trabzon\w*|"
+    r"şampiyon\w*|teknik direktör\w*|\w*spor\b)", _re.I)
+
 
 def kaynak_metinleri() -> dict[str, str]:
     """gercek_indir.py çıktılarından kaynak_id → tam metin (bahis kontrolü için)."""
@@ -47,6 +57,9 @@ def ele(kayit: dict, kaynaklar: dict[str, str]) -> str | None:
         return "kisisel_veri"
     if any(DISLA.search(s["metin"]) for s in kayit["siralar"]):
         return "bahis_vb"
+    if kayit.get("kaynak", "").startswith("offenseval") and any(
+            KONU_DISI.search(s["metin"].replace("İ", "i").replace("I", "ı").lower()) for s in kayit["siralar"]):
+        return "siyaset_spor"
     if "kaynak_id" in kayit:
         tam = kaynaklar.get(f"{kayit['kaynak'].split('_')[0]}:{kayit['kaynak_id']}", "")
         if DISLA.search(tam):

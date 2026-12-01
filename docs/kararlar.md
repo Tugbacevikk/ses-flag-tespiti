@@ -94,6 +94,16 @@ konuşmacının temsilci olduğu kalıp ifadelerden ("nasıl yardımcı olabilir
 kanıt yoksa ilk konuşan temsilci sayılır. **Neden:** pyannote/torch gerektirmez, CPU'da ~0,1 RTF (57 sn ses 6 sn).
 **Sınır:** üst üste konuşma ve aynı cinsiyetten benzer sesler hataya açık; rol bulma Türkçe kalıplara dayanır.
 
+## K-011 Ses ölçümü metin hizalamasıyla; gerçek ses için rol yapma senaryoları
+
+**Karar:** uctan_uca.py flag'leri saniye ile değil, doğru metin ile sistem metnini kelime kelime hizalayarak eşler
+(Levenshtein). Doğru flag'in bir kelimesinin karşılığı sistemde aynı türdense "bulundu"; sistem flag'inin bir
+kelimesi doğru cevapta aynı türdense "doğru". Ayrıca çağrı düzeyi (bu çağrıda bu tür var mı) raporlanır.
+**Neden:** eski yöntem sıranın tamamının saniye aralığına bakıyordu (aynı sıradaki başka flag'i de doğru sayardı)
+ve gerçek kayıtta saniye bilinmez. Hizalama STT hatasına ve zaman kaymasına dayanıklıdır, her kayıtta çalışır.
+**Gerçek ses:** `rol_yapma.py` test kümesinden (eğitimde görülmemiş) senaryo + doğru cevap üretir; kayıt aynı
+adla klasöre konur, aynı komutla ölçülür. Eski yöntem `--zamanla` ile duruyor.
+
 ## Kaynak: teknik plan
 
 `telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı

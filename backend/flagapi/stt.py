@@ -7,6 +7,7 @@ birleştirme ve zaman verme). Model: mihuai/turkish-stt-66m-v2 — mihu Communit
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,10 +79,25 @@ class MihuStt:
             raise FileNotFoundError(f"{d}: {', '.join(eksik)} yok. Modeli indir: "
                                     "huggingface.co/mihuai/turkish-stt-66m-v2 (lisansı oku) → MIHU_DIR")
         log.info("mihu yükleniyor: %s (%d iş parçacığı)", d, is_parcacigi)
-        return sherpa_onnx.OnlineRecognizer.from_transducer(
-            tokens=str(d / "tokens.txt"), encoder=str(dosyalar["encoder"]), decoder=str(dosyalar["decoder"]),
-            joiner=str(dosyalar["joiner"]), num_threads=is_parcacigi, sample_rate=SR, feature_dim=80,
-            decoding_method="modified_beam_search", max_active_paths=4)
+        ortak = dict(tokens=str(d / "tokens.txt"), encoder=str(dosyalar["encoder"]), decoder=str(dosyalar["decoder"]),
+                     joiner=str(dosyalar["joiner"]), num_threads=is_parcacigi, sample_rate=SR, feature_dim=80,
+                     decoding_method="modified_beam_search", max_active_paths=4)
+        # Deneysel: STT_HOTWORDS dosyasındaki kelimelere (ör. küfürler) öncelik ver. Yanlış alarmı da artırabilir:
+        # açmadan önce uctan_uca ile AÇIK/KAPALI karşılaştır. BPE sözlüğü (bpe.vocab) yoksa çalışmaz, yok sayılır.
+        sicak = os.getenv("STT_HOTWORDS")
+        if sicak:
+            vocab = os.getenv("STT_BPE_VOCAB") or str(d / "bpe.vocab")
+            try:
+                if not Path(sicak).exists() or not Path(vocab).exists():
+                    raise FileNotFoundError(f"{sicak} ya da {vocab} yok")
+                rec = sherpa_onnx.OnlineRecognizer.from_transducer(
+                    **ortak, hotwords_file=sicak, hotwords_score=float(os.getenv("STT_HOTWORDS_SKOR", "1.5")),
+                    modeling_unit="bpe", bpe_vocab=vocab)
+                log.info("STT öncelikli kelimeler açık: %s", sicak)
+                return rec
+            except Exception as e:  # noqa: BLE001
+                log.warning("STT_HOTWORDS kullanılamadı (%s); normal çözümleme ile devam", e)
+        return sherpa_onnx.OnlineRecognizer.from_transducer(**ortak)
 
     def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
         if ornekler.size == 0:
