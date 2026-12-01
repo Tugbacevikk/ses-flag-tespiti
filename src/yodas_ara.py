@@ -191,8 +191,13 @@ def indir(alt_kume: str, en_iyi: int, en_cok_paket: int, min_puan: int = 3) -> N
         sonuc.append({**a, "dosya": dosya.name, "sure": round(len(dizi) / oran, 1),
                       "kaynak": f"https://www.youtube.com/watch?v={a['video']} (YODAS, CC BY 3.0)"})
         print(f"  {dosya.name}  {len(dizi) / oran:5.1f} sn  {sorted(a['turler'])}: {a['baglam_metni'][:100]}")
-    (CIKTI / "bulunan.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in sonuc),
-                                         encoding="utf-8")
+    yol = CIKTI / "bulunan.jsonl"  # birikir: önceki indirmelerin test videoları eğitimden dışlanmaya devam etsin
+    eski = {}
+    if yol.exists():
+        eski = {json.loads(l)["dosya"]: l for l in yol.open(encoding="utf-8") if l.strip()}
+    for x in sonuc:
+        eski[x["dosya"]] = json.dumps(x, ensure_ascii=False) + "\n"
+    yol.write_text("".join(eski.values()), encoding="utf-8")
     print(f"\n{len(sonuc)} ses → {CIKTI}  (arayüzde Ses Analizi'ne sürükle)")
 
 
