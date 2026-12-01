@@ -167,7 +167,10 @@ def main() -> None:
     cikti.mkdir(parents=True, exist_ok=True)
     rng, nrng = random.Random(a.tohum), np.random.default_rng(a.tohum)
     diyaloglar = [json.loads(l) for l in Path(a.girdi).open(encoding="utf-8") if l.strip()]
-    diyaloglar = [d for d in diyaloglar if not d.get("kisisel_veri")][: a.adet]
+    atilan = sum(1 for d in diyaloglar if "diyalog_modeli" not in d)
+    diyaloglar = [d for d in diyaloglar if not d.get("kisisel_veri") and "diyalog_modeli" in d][: a.adet]
+    if atilan:
+        print(f"  {atilan} eski biçimli diyalog (ilk qwen denemesi) atlandı")
     for d in diyaloglar:
         ses, dogru = cagri_uret(d, seslendir, musteri, temsilci, rng, a.mono)
         kanallar = []

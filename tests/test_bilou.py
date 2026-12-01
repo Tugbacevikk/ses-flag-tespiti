@@ -22,7 +22,14 @@ def test_kufur_sikayeti_boler():
         "bu salak internet yine çekmiyor",
         [{"tur": "SIKAYET", "metin": "bu salak internet yine çekmiyor"}, {"tur": "KUFUR", "metin": "salak"}],
     )
-    assert et == ["U-SIKAYET", "U-KUFUR", "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    assert et == ["O", "U-KUFUR", "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]  # "bu" kırıntısı atılır
+
+
+def test_kirinti_atilir_ama_tek_kelimelik_gercek_flag_kalir():
+    _, et, _ = bilou_cevir("salak sistem", [{"tur": "SIKAYET", "metin": "salak sistem"}, {"tur": "KUFUR", "metin": "salak"}])
+    assert et == ["U-KUFUR", "O"]
+    _, et, _ = bilou_cevir("ya rezalet", [{"tur": "KUFUR", "metin": "rezalet"}])
+    assert et == ["O", "U-KUFUR"]
 
 
 def test_buyuk_kucuk_harf_ve_noktalama():
@@ -53,4 +60,12 @@ def test_geri_donusum():
                               {"tur": "KUFUR", "metin": "salak"}])
     spanlar = bilou_to_spans(tok, et)
     assert [(s["tur"], s["metin"]) for s in spanlar] == [
-        ("SIKAYET", "bu"), ("KUFUR", "salak"), ("SIKAYET", "internet yine çekmiyor")]
+        ("KUFUR", "salak"), ("SIKAYET", "internet yine çekmiyor")]
+
+
+def test_eski_bicim():
+    sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+    from donustur import eski_bicim
+    assert eski_bicim({"id": "dlg_00000", "model": "qwen2.5:7b", "siralar": []})
+    assert not eski_bicim({"id": "dlg_00010", "diyalog_modeli": "gemini", "siralar": []})
+    assert not eski_bicim({"id": "gercek_x", "kaynak": "nanelimon_sikayet", "siralar": []})

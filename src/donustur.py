@@ -17,6 +17,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_cevir  # noqa: E402
 
 
+def eski_bicim(dlg: dict) -> bool:
+    """İlk (metin kopyalamalı) üretim denemesinin kaydı mı? Yeni kayıtlarda 'diyalog_modeli' (uret.py)
+    ya da 'kaynak' (gercek_etiketle.py) alanı vardır."""
+    return "diyalog_modeli" not in dlg and "kaynak" not in dlg
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--girdi", default="data/raw/diyaloglar.jsonl")
@@ -36,6 +42,9 @@ def main() -> None:
         for satir in gf:
             dlg = json.loads(satir)
             sayac["diyalog"] += 1
+            if eski_bicim(dlg):
+                sayac["eski_bicim_atlandi"] += 1  # ilk qwen denemesi: kekeleme, BILGI türü, tutarsız etiket
+                continue
             if dlg.get("kisisel_veri"):
                 sayac["kisisel_veri_atlandi"] += 1  # kimlik/telefon benzeri numara: eğitime alma
                 continue

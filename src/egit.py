@@ -100,6 +100,25 @@ def tahminleri_coz(logits: np.ndarray, etiketler: np.ndarray) -> tuple[list[list
     return gercek_liste, tahmin_liste
 
 
+def esnek_skor(gercek: list[list[str]], tahmin: list[list[str]]) -> dict[str, float]:
+    """Aynı tür + en az bir kelime örtüşmesi yeterli. Verideki öbek sınırları tutarsız olduğu için (bkz.
+    degerlendir.py) en iyi modeli seçmede katı F1'den daha güvenilir."""
+    from bilou import bilou_to_spans
+    from degerlendir import karsilastir
+
+    t_say = t_dogru = g_say = g_bulunan = 0
+    for g_et, t_et in zip(gercek, tahmin):
+        bos = [""] * len(g_et)
+        k = karsilastir(bilou_to_spans(bos, g_et), bilou_to_spans(bos, t_et))
+        t_say += len(k["esnek_dogru_tahmin"]) + len(k["yanlis_alarm"])
+        t_dogru += len(k["esnek_dogru_tahmin"])
+        g_say += len(k["esnek_bulunan_gercek"]) + len(k["kacirilan"])
+        g_bulunan += len(k["esnek_bulunan_gercek"])
+    p = t_dogru / t_say if t_say else 0.0
+    r = g_bulunan / g_say if g_say else 0.0
+    return {"esnek_kesinlik": p, "esnek_duyarlilik": r, "esnek_f1": 2 * p * r / (p + r) if p + r else 0.0}
+
+
 def metrik_hesapla(cikti) -> dict:
     gercek, tahmin = tahminleri_coz(cikti.predictions, cikti.label_ids)
     ortak = dict(mode="strict", scheme=BILOU, zero_division=0)
@@ -107,6 +126,7 @@ def metrik_hesapla(cikti) -> dict:
         "f1": f1_score(gercek, tahmin, **ortak),
         "kesinlik": precision_score(gercek, tahmin, **ortak),
         "duyarlilik": recall_score(gercek, tahmin, **ortak),
+        **esnek_skor(gercek, tahmin),
     }
 
 
@@ -190,7 +210,7 @@ def main() -> None:
         save_strategy="epoch",
         save_total_limit=2,
         load_best_model_at_end=True,
-        metric_for_best_model="f1",
+        metric_for_best_model="esnek_f1",
         greater_is_better=True,
         fp16=torch.cuda.is_available(),
         logging_steps=50,
@@ -217,6 +237,8 @@ def main() -> None:
     gercek, tahmin = tahminleri_coz(cikti_tahmin.predictions, cikti_tahmin.label_ids)
     rapor = classification_report(gercek, tahmin, mode="strict", scheme=BILOU, output_dict=True, zero_division=0)
     sonuc[hedef] = {k: {m: round(float(x), 4) for m, x in v.items()} for k, v in rapor.items()}
+    sonuc[hedef + "_esnek"] = {k: round(v, 4) for k, v in esnek_skor(gercek, tahmin).items()}
+    print("Esnek (aynı tür, örtüşen öbek): " + "  ".join(f"{k}={v:.3f}" for k, v in sonuc[hedef + "_esnek"].items()))
     print(f"\n=== {hedef} kümesi ===")
     print(classification_report(gercek, tahmin, mode="strict", scheme=BILOU, digits=3, zero_division=0))
     (cikti / "metrikler.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=2), encoding="utf-8")

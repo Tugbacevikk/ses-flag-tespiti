@@ -44,6 +44,7 @@ def bilou_cevir(metin: str, flagler: list[dict]) -> tuple[list[str], list[str], 
     atama: list[tuple[str, int] | None] = [None] * len(tokenler)
     uyarilar: list[str] = []
     kullanilan: set[tuple[int, int]] = set()
+    kapsam: dict[int, int] = {}
 
     for span_id, f in enumerate(flagler):
         tur = f.get("tur", "").upper()
@@ -64,6 +65,9 @@ def bilou_cevir(metin: str, flagler: list[dict]) -> tuple[list[str], list[str], 
         kullanilan.add(yer)
         bas, bit = yer
         for i, (tok, tb, tbit) in enumerate(tokenler):
+            if tb >= bas and tbit <= bit and re.search(r"\w", tok):
+                # öbeğin başta kapladığı kelime sayısı (üstüne başka öbek yazılmadan önce): kırıntıyı tanımak için
+                kapsam[span_id] = kapsam.get(span_id, 0) + 1
             if tb >= bas and tbit <= bit and not tok.strip(_KENAR) == "":
                 mevcut = atama[i]
                 if mevcut is None or ONCELIK[tur] > ONCELIK[mevcut[0]]:
@@ -80,6 +84,12 @@ def bilou_cevir(metin: str, flagler: list[dict]) -> tuple[list[str], list[str], 
         while j + 1 < len(tokenler) and atama[j + 1] == atama[i]:
             j += 1
         tur = atama[i][0]
+        kelime = sum(1 for k in range(i, j + 1) if re.search(r"\w", tokenler[k][0]))
+        if kelime <= 1 and kelime < kapsam.get(atama[i][1], 0):
+            # Bölünmüş öbekten kalan tek kelimelik kırıntı ("bu SALAK sistem" → "bu", "sistem"):
+            # tek başına şikâyet/iptal anlamı taşımaz, modele yanlış örnek olur → O
+            i = j + 1
+            continue
         if i == j:
             etiketler[i] = f"U-{tur}"
         else:

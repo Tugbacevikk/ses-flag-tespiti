@@ -40,12 +40,14 @@ def wer(dogru: list[str], tahmin: list[str]) -> tuple[int, int]:
 def flag_eslestir(dogru: dict, sistem: list[dict], pay: float = 0.5) -> dict:
     """dogru: ses_uret.py json'u; sistem: /api/calls/{id}/flags. Tür başına (doğru, sistem, eşleşen) sayıları."""
     hedefler = [(f["tur"], s["bas"] - pay, s["bit"] + pay) for s in dogru["siralar"]
-                if s["konusmaci"] == "MUSTERI" for f in s["flagler"]]
+                if s["konusmaci"] == "MUSTERI" for f in s["flagler"] if f.get("tur") in TURLER]  # BILGI vb. yok sayılır
     sayac = {t: {"dogru": 0, "sistem": 0, "eslesen_sistem": 0, "bulunan_dogru": 0} for t in TURLER}
     for tur, b, e in hedefler:
         sayac[tur]["dogru"] += 1
         sayac[tur]["bulunan_dogru"] += any(f["tur"] == tur and f["bas"] <= e and f["bit"] >= b for f in sistem)
     for f in sistem:
+        if f["tur"] not in sayac:
+            continue
         sayac[f["tur"]]["sistem"] += 1
         sayac[f["tur"]]["eslesen_sistem"] += any(t == f["tur"] and f["bas"] <= e and f["bit"] >= b for t, b, e in hedefler)
     return sayac

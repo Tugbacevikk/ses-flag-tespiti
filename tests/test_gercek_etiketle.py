@@ -108,7 +108,7 @@ def test_duzelt_yeniden_etiketler_ve_sozluk_agi(tmp_path, monkeypatch):
     # BILOU'da şikâyet küfrün etrafında bölünür, kaybolmaz
     from bilou import bilou_cevir
     _, et, _ = bilou_cevir(sonuc[2]["siralar"][0]["metin"], sonuc[2]["siralar"][0]["flagler"])
-    assert et == ["U-SIKAYET", "U-KUFUR", "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    assert et == ["O", "U-KUFUR", "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
     assert (tmp_path / "gercek.jsonl.bak").exists()
     g.duzelt(yol, toplu=10, istek_arasi=0, gunluk_istek=10)   # tekrar: yeniden istek atılmaz
     assert istenen == [2]

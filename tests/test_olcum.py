@@ -34,3 +34,9 @@ def test_flag_eslestir():
     s = flag_eslestir(dogru, sistem)
     assert s["IPTAL"] == {"dogru": 1, "sistem": 1, "eslesen_sistem": 1, "bulunan_dogru": 1}
     assert s["SIKAYET"]["bulunan_dogru"] == 0 and s["KUFUR"]["eslesen_sistem"] == 0
+
+
+def test_bilinmeyen_tur_yok_sayilir():
+    dogru = {"siralar": [{"konusmaci": "MUSTERI", "bas": 0, "bit": 2, "flagler": [{"tur": "BILGI"}, {"tur": "IPTAL"}]}]}
+    s = flag_eslestir(dogru, [{"tur": "IPTAL", "bas": 1, "bit": 1.5}])
+    assert s["IPTAL"]["bulunan_dogru"] == 1
