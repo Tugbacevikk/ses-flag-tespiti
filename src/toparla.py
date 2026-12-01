@@ -1,0 +1,49 @@
+"""Model çıktısını toparlama (çıkarım sonrası, eğitimi etkilemez).
+
+Ölçümde görülen iki kusur için:
+  1) Bölünme: aynı flag iki parça çıkıyor («iptal etmek istiyorum» + «derhal»). Aynı türden iki öbek arasında
+     en fazla `bosluk` kelime varsa (ve aradaki kelimeler başka bir flag'e ait değilse) tek öbek yapılır.
+  2) Kırıntı: tek başına anlamsız tek kelimelik öbekler («bu», «zaten», «olsa»). Tek kelimelik ŞİKAYET/İPTAL
+     öbeği bir dolgu kelimesiyse atılır. KÜFÜR'e dokunulmaz (tek kelimelik hakaret gerçektir).
+"""
+from __future__ import annotations
+
+from bilou import bilou_to_spans
+
+DOLGU = set("""
+bu şu o bunu şunu onu bunlar şunlar ben sen biz siz onlar beni seni bizi sizi
+ve ile ama fakat ancak ki de da mi mı mu mü ya yani zaten artık hala hâlâ bile hem daha en çok az
+olsa olur oldu olan olarak gibi için diye kadar sonra önce şimdi hemen derhal acil lütfen
+evet hayır yok var tamam peki efendim bir iki her hiç şey falan filan
+""".split())
+
+
+def _sade(kelime: str) -> str:
+    return kelime.replace("I", "ı").replace("İ", "i").lower().strip(".,!?;:'\"’…-")
+
+
+def _bilou(n: int, spanlar: list[dict]) -> list[str]:
+    et = ["O"] * n
+    for s in spanlar:
+        b, e, t = s["bas"], s["bit"], s["tur"]
+        if b == e:
+            et[b] = f"U-{t}"
+        else:
+            et[b], et[e] = f"B-{t}", f"L-{t}"
+            for i in range(b + 1, e):
+                et[i] = f"I-{t}"
+    return et
+
+
+def toparla(kelimeler: list[str], etiketler: list[str], bosluk: int = 2) -> list[str]:
+    spanlar = sorted(bilou_to_spans(kelimeler, etiketler), key=lambda s: s["bas"])
+    birlesik: list[dict] = []
+    for s in spanlar:
+        o = birlesik[-1] if birlesik else None
+        if o and o["tur"] == s["tur"] and s["bas"] - o["bit"] - 1 <= bosluk:
+            o["bit"] = max(o["bit"], s["bit"])  # sıralı ve başka öbek araya girmemiş (son öbek o)
+        else:
+            birlesik.append(dict(s))
+    kalan = [s for s in birlesik
+             if not (s["bas"] == s["bit"] and s["tur"] != "KUFUR" and _sade(kelimeler[s["bas"]]) in DOLGU)]
+    return _bilou(len(kelimeler), kalan)

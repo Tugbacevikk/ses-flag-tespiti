@@ -18,16 +18,19 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_to_spans, tokenize  # noqa: E402
+from toparla import toparla  # noqa: E402
 
 
 class FlagModeli:
-    def __init__(self, klasor: str, onnx: str | None = None, max_uzunluk: int = 128, cpu_is_parcacigi: int = 0):
+    def __init__(self, klasor: str, onnx: str | None = None, max_uzunluk: int = 128, cpu_is_parcacigi: int = 0,
+                 toparla: bool = True):
         from transformers import AutoConfig, AutoTokenizer
 
         self.klasor = Path(klasor)
         self.tokenizer = AutoTokenizer.from_pretrained(klasor)
         self.id2etiket = {int(k): v for k, v in AutoConfig.from_pretrained(klasor).id2label.items()}
         self.max_uzunluk = max_uzunluk
+        self.toparla = toparla  # bölünen flag'leri birleştir, dolgu kırıntılarını at (src/toparla.py)
         self.oturum = None
         self.model = None
         if onnx:
@@ -68,7 +71,7 @@ class FlagModeli:
                 if w is not None and w != onceki:
                     et[w] = self.id2etiket[int(tahmin[i][j])]
                 onceki = w
-            sonuc.append(et)
+            sonuc.append(toparla(kelimeler, et) if self.toparla else et)
         return sonuc
 
     def flagler(self, metin: str) -> list[dict]:

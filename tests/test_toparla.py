@@ -1,0 +1,28 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from toparla import toparla  # noqa: E402
+
+
+def test_bolunen_ayni_tur_birlesir():
+    k = "kapatmak istiyorum hemen derhal".split()
+    et = ["B-IPTAL", "L-IPTAL", "O", "U-IPTAL"]
+    assert toparla(k, et) == ["B-IPTAL", "I-IPTAL", "I-IPTAL", "L-IPTAL"]
+
+
+def test_uzak_ya_da_farkli_tur_birlesmez():
+    k = "rezalet bir hizmet bu salak şirket".split()
+    et = ["U-SIKAYET", "O", "O", "O", "U-KUFUR", "O"]
+    assert toparla(k, et) == et
+    k2 = "a b c d e".split()
+    et2 = ["U-SIKAYET", "O", "O", "O", "U-SIKAYET"]
+    assert toparla(k2, et2) == et2
+
+
+def test_dolgu_kirintisi_atilir_gercek_tek_kelime_kalir():
+    k = "zaten rezalet aptal bu".split()
+    et = ["U-SIKAYET", "O", "O", "O"]
+    assert toparla(k, et) == ["O"] * 4
+    assert toparla(k, ["O", "U-SIKAYET", "O", "O"]) == ["O", "U-SIKAYET", "O", "O"]
+    assert toparla(k, ["O", "O", "O", "U-KUFUR"]) == ["O", "O", "O", "U-KUFUR"]
