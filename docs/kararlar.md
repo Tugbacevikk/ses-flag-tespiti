@@ -92,6 +92,8 @@ sınırı görür. v2: yanlış alarm 35→26, kaçırılan 52→27, cümle düz
 OfflineSpeakerDiarization (pyannote segmentation-3.0 + WeSpeaker ResNet34, 2 küme) ile bölütlenir; hangi
 konuşmacının temsilci olduğu kalıp ifadelerden ("nasıl yardımcı olabilirim", "kaydınızı aldım"…) bulunur,
 kanıt yoksa ilk konuşan temsilci sayılır. **Neden:** pyannote/torch gerektirmez, CPU'da ~0,1 RTF (57 sn ses 6 sn).
+Konuşmacı sayısı sabit 2 değil, benzerlik eşiğiyle bulunur (DIARIZASYON_ESIK=0.2; örnek 4 kişilik kayıtta 4,
+tek kişilik kesitte 1 buldu): tek kişilik kayıt zorla ikiye bölünüp müşteri sözü temsilciye gitmesin.
 **Sınır:** üst üste konuşma ve aynı cinsiyetten benzer sesler hataya açık; rol bulma Türkçe kalıplara dayanır.
 
 ## K-011 Ses ölçümü metin hizalamasıyla; gerçek ses için rol yapma senaryoları

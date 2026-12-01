@@ -3,7 +3,7 @@
 Stereo santral kaydında kanal = konuşmacı (K-003). Mono kayıtta kim konuştu bilinmez; temsilcinin
 "iptal talebinizi aldım" sözü de flag olurdu. Bu modül:
   1) sherpa-onnx OfflineSpeakerDiarization (pyannote segmentation-3.0 + konuşmacı gömmesi, CPU) ile
-     "kim ne zaman konuştu" bölütlerini çıkarır (2 konuşmacı varsayılır: müşteri + temsilci);
+     "kim ne zaman konuştu" bölütlerini çıkarır (konuşmacı sayısı benzerlik eşiğiyle bulunur; tek kişiyse bölmez);
   2) STT'den sonra hangi konuşmacının TEMSİLCİ olduğunu kalıp ifadelerden bulur
      ("nasıl yardımcı olabilirim", "kaydınızı aldım", "iyi günler dilerim" ...). Kanıt yoksa ilk konuşan temsilci
      sayılır (gelen çağrıda karşılayan temsilcidir).
@@ -39,7 +39,10 @@ class KonusmaBolutu:
 
 
 class KonusmaciAyirici:
-    def __init__(self, segment_model: str, gomme_model: str, is_parcacigi: int = 2, konusmaci_sayisi: int = 2):
+    def __init__(self, segment_model: str, gomme_model: str, is_parcacigi: int = 2, konusmaci_sayisi: int = 0,
+                 esik: float = 0.2):
+        """konusmaci_sayisi 0: sayı benzerlik eşiğiyle kendiliğinden bulunur (tek kişilik kayıt 2'ye bölünmesin);
+        3+ küme çıkarsa temsilci yine kalıplardan seçilir, gerisi müşteri sayılır."""
         import sherpa_onnx
 
         for p in (segment_model, gomme_model):
@@ -50,7 +53,8 @@ class KonusmaciAyirici:
                 pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(model=segment_model),
                 num_threads=is_parcacigi),
             embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=gomme_model, num_threads=is_parcacigi),
-            clustering=sherpa_onnx.FastClusteringConfig(num_clusters=konusmaci_sayisi),
+            clustering=(sherpa_onnx.FastClusteringConfig(num_clusters=konusmaci_sayisi) if konusmaci_sayisi > 0
+                        else sherpa_onnx.FastClusteringConfig(num_clusters=-1, threshold=esik)),
             min_duration_on=0.3, min_duration_off=0.5)
         if not config.validate():
             raise ValueError("konuşmacı ayırma ayarı geçersiz")
