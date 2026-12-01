@@ -14,3 +14,8 @@ backend/.env
 data/ses/
 data/yodas/
 .env
+data/metin/
+data/stt/
+data/gercek_olcum*/
+data/rol_yapma/
+data/deneme/

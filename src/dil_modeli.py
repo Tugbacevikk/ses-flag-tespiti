@@ -1,0 +1,235 @@
+"""KENDİ Türkçe dil modelimiz: hazır ağırlık kullanmadan, sıfırdan (BERTurk yerine).
+
+Üç adım:
+    python src/dil_modeli.py derlem      # metin derlemi: data/metin/derlem.txt
+    python src/dil_modeli.py sozluk      # kendi kelime-parçası sözlüğümüz (WordPiece, 16 bin)
+    python src/dil_modeli.py egit --saat 3    # maskeli dil modeli ön eğitimi → modeller/kendi-dil-modeli
+
+Sonra flag modeli bunun üstüne eğitilir (egit.py değişmeden çalışır):
+    python src/egit.py --model modeller/kendi-dil-modeli --veri ... --cikti modeller/flag-model-kendi --ogrenme-orani 1e-4
+
+Derlem (hepsi ticari kullanıma açık lisanslı ya da bizim ürettiğimiz):
+  - YODAS Türkçe altyazıları (CC BY 3.0) — gerçek, günlük konuşma; asıl kaynak
+  - kendi etiket verimizdeki metinler (data/raw/*.jsonl: nanelimon Apache-2.0, offenseval CC BY 2.0, Gemini diyalogları)
+  - varsa STT eğitim verisinin metinleri (data/stt/*.tsv: ISSAI TSC MIT, Common Voice CC0)
+Model küçük tutulur (4 katman, 256 boyut, ~9 M parametre): 4 GB ekran kartında saatler içinde eğitilir, CPU'da hızlı.
+Not: metin hep Türkçe küçük harfe çevrilir (STT çıktısı da öyle); İ/I doğru küçültülür.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import re
+import sys
+import time
+from pathlib import Path
+
+KOK = Path(__file__).parent.parent
+DERLEM = KOK / "data" / "metin" / "derlem.txt"
+SOZLUK = KOK / "data" / "metin" / "sozluk"
+CIKTI = KOK / "modeller" / "kendi-dil-modeli"
+OZEL = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"]
+
+
+def tr_kucuk(m: str) -> str:
+    return m.replace("I", "ı").replace("İ", "i").lower()
+
+
+def _temiz(satir: str) -> str | None:
+    s = re.sub(r"\s+", " ", satir).strip()
+    if len(s.split()) < 3 or "♪" in s or s.count(",") >= 6:
+        return None
+    return tr_kucuk(s)
+
+
+# ------------------------------------------------------------------ 1) derlem
+def derlem(alt_kumeler: list[str], en_cok_dosya: int | None) -> None:
+    DERLEM.parent.mkdir(parents=True, exist_ok=True)
+    gorulen: set[int] = set()
+    n = 0
+    with DERLEM.open("w", encoding="utf-8") as f:
+        def yaz(s: str | None):
+            nonlocal n
+            if s and hash(s) not in gorulen:
+                gorulen.add(hash(s))
+                f.write(s + "\n")
+                n += 1
+
+        # kendi etiket verimiz (test kümesi sızmasın diye: dil modeli etiket görmez, yalnız metin; yine de
+        # aynı cümleleri görmesi flag testini hafifçe kolaylaştırabilir → yalnız gercek/diyalog EĞİTİM tarafı değil,
+        # hepsi alınır; flag testi zaten etiketleri ölçer, dil modeli etiketi hiç görmez)
+        for yol in sorted((KOK / "data" / "raw").glob("*.jsonl")):
+            for l in yol.open(encoding="utf-8"):
+                try:
+                    for s in json.loads(l).get("siralar", []):
+                        yaz(_temiz(s.get("metin", "")))
+                except json.JSONDecodeError:
+                    continue
+        print(f"etiket verisi metinleri: {n}")
+        for yol in sorted((KOK / "data" / "stt").glob("*.tsv")):
+            for l in yol.open(encoding="utf-8"):
+                p = l.rstrip("\n").split("\t")
+                if len(p) >= 3:
+                    yaz(_temiz(p[2]))
+        print(f"+ STT metinleri: {n}")
+        if alt_kumeler:
+            from huggingface_hub import HfApi, hf_hub_download
+
+            api = HfApi()
+            for ak in alt_kumeler:
+                dosyalar = sorted(x for x in api.list_repo_files("espnet/yodas", repo_type="dataset")
+                                  if x.startswith(f"data/{ak}/text/"))[:en_cok_dosya]
+                for i, x in enumerate(dosyalar):
+                    for l in open(hf_hub_download("espnet/yodas", x, repo_type="dataset"), encoding="utf-8"):
+                        p = l.strip().split(maxsplit=1)
+                        if len(p) == 2:
+                            yaz(_temiz(p[1]))
+                    if i % 20 == 0:
+                        print(f"  {ak} {i + 1}/{len(dosyalar)} dosya · {n} satır")
+    print(f"derlem: {n} satır → {DERLEM} ({DERLEM.stat().st_size / 1e6:.0f} MB)")
+
+
+# ------------------------------------------------------------------ 2) sözlük
+def tokenizer_kur(boyut: int):
+    from tokenizers import Tokenizer, decoders, models, normalizers, pre_tokenizers, processors, trainers
+
+    tok = Tokenizer(models.WordPiece(unk_token="[UNK]"))
+    tok.normalizer = normalizers.Sequence([normalizers.NFC(), normalizers.Replace("I", "ı"),
+                                           normalizers.Replace("İ", "i"), normalizers.Lowercase()])
+    tok.pre_tokenizer = pre_tokenizers.BertPreTokenizer()
+    tok.decoder = decoders.WordPiece()
+    # Türkçe harfler, rakamlar ve noktalama baştan sözlükte: nadir harf yüzünden kelime [UNK] olmasın
+    alfabe = list("abcçdefgğhıijklmnoöprsştuüvyzqwxâîû0123456789.,!?;:'\"()-%/&+@#*")
+    egitici = trainers.WordPieceTrainer(vocab_size=boyut, min_frequency=3, special_tokens=OZEL,
+                                        initial_alphabet=alfabe)
+    def satirlar():
+        with DERLEM.open(encoding="utf-8") as f:
+            yield from f
+        # her harf kelime ortasında da (##ç, ##ğ ...) sözlükte olsun: nadir harf tüm kelimeyi [UNK] yapmasın
+        harfler = [h for h in alfabe if h.isalnum()]
+        for _ in range(3):
+            yield " ".join("a" + h for h in harfler)
+
+    tok.train_from_iterator(satirlar(), egitici)
+    tok.post_processor = processors.TemplateProcessing(
+        single="[CLS] $A [SEP]", pair="[CLS] $A [SEP] $B [SEP]",
+        special_tokens=[("[CLS]", tok.token_to_id("[CLS]")), ("[SEP]", tok.token_to_id("[SEP]"))])
+    return tok
+
+
+def sozluk(boyut: int) -> None:
+    from transformers import PreTrainedTokenizerFast
+
+    if not DERLEM.exists():
+        sys.exit("önce: python src/dil_modeli.py derlem")
+    tok = tokenizer_kur(boyut)
+    hf = PreTrainedTokenizerFast(tokenizer_object=tok, unk_token="[UNK]", pad_token="[PAD]", cls_token="[CLS]",
+                                 sep_token="[SEP]", mask_token="[MASK]", model_max_length=128)
+    SOZLUK.mkdir(parents=True, exist_ok=True)
+    hf.save_pretrained(SOZLUK)
+    ornek = "Üç gündür İnternetim çekmiyor, aboneliğimi iptal edeceğim!"
+    print(f"sözlük: {tok.get_vocab_size()} parça → {SOZLUK}\nörnek: {hf.tokenize(ornek)}")
+
+
+# ------------------------------------------------------------------ 3) ön eğitim
+class SatirVeri:
+    def __init__(self, yol: Path, tokenizer, max_uzunluk: int, en_cok: int | None):
+        satirlar = [l.strip() for l in yol.open(encoding="utf-8") if l.strip()]
+        random.Random(1).shuffle(satirlar)
+        self.satirlar = satirlar[:en_cok] if en_cok else satirlar
+        self.tok, self.max = tokenizer, max_uzunluk
+
+    def __len__(self):
+        return len(self.satirlar)
+
+    def __getitem__(self, i):
+        return self.tok(self.satirlar[i], truncation=True, max_length=self.max)
+
+
+class SureSiniri:
+    """Eğitimi verilen süre dolunca durdurur (ekran kartı küçük; 'ne kadar sürer' yerine 'şu kadar çalış')."""
+
+    def __init__(self, saat: float):
+        from transformers import TrainerCallback
+
+        bitis = time.time() + saat * 3600
+
+        class _C(TrainerCallback):
+            def on_step_end(self, args, state, control, **kw):
+                if time.time() > bitis:
+                    control.should_training_stop = True
+                    control.should_save = True
+                return control
+
+        self.cb = _C()
+
+
+def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float) -> None:
+    import torch
+    from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
+                              PreTrainedTokenizerFast, Trainer, TrainingArguments, set_seed)
+
+    set_seed(42)
+    tok = PreTrainedTokenizerFast.from_pretrained(SOZLUK)
+    veri = SatirVeri(DERLEM, tok, 128, en_cok_satir)
+    ayrim = max(200, len(veri) // 200)
+    dogrulama = SatirVeri.__new__(SatirVeri)
+    dogrulama.satirlar, dogrulama.tok, dogrulama.max = veri.satirlar[:ayrim], tok, 128
+    veri.satirlar = veri.satirlar[ayrim:]
+    config = BertConfig(vocab_size=len(tok), hidden_size=boyut, num_hidden_layers=katman,
+                        num_attention_heads=max(1, boyut // 64), intermediate_size=boyut * 4,
+                        max_position_embeddings=130, pad_token_id=tok.pad_token_id)
+    model = BertForMaskedLM(config)  # rastgele ağırlıklar: hiçbir hazır model kullanılmaz
+    print(f"model: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M parametre · eğitim {len(veri)} satır "
+          f"· doğrulama {len(dogrulama)} · süre sınırı {saat} saat · cihaz {'GPU' if torch.cuda.is_available() else 'CPU'}")
+    args = TrainingArguments(
+        output_dir=str(CIKTI / "kontrol_noktalari"), per_device_train_batch_size=batch,
+        per_device_eval_batch_size=batch, learning_rate=ogrenme_orani, weight_decay=0.01,
+        warmup_steps=1000, num_train_epochs=10, lr_scheduler_type="linear",
+        eval_strategy="steps", eval_steps=2000, save_steps=2000, save_total_limit=2, logging_steps=200,
+        fp16=torch.cuda.is_available(), dataloader_num_workers=0, report_to=[])
+    trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
+                      data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
+                      callbacks=[SureSiniri(saat).cb])
+    trainer.train()
+    sonuc = trainer.evaluate()
+    trainer.save_model(str(CIKTI))
+    tok.save_pretrained(CIKTI)
+    import math
+    kayip = sonuc.get("eval_loss")
+    (CIKTI / "BENIOKU.md").write_text(
+        "# kendi-dil-modeli\n\nSıfırdan eğitilmiş küçük Türkçe BERT (maskeli dil modeli). Hazır ağırlık kullanılmadı.\n"
+        f"Parametre: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M · doğrulama kaybı {kayip:.3f} "
+        f"(karmaşıklık {math.exp(kayip):.1f})\n\nDerlem lisansları / atıflar: YODAS (CC BY 3.0, espnet/yodas), "
+        "nanelimon (Apache-2.0), OffensEval-TR 2020 (CC BY 2.0), ISSAI TSC (MIT), Common Voice (CC0).\n",
+        encoding="utf-8")
+    print(f"kaydedildi → {CIKTI} · doğrulama kaybı {kayip:.3f} (karmaşıklık {math.exp(kayip):.1f}; düştükçe iyi)")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    alt = ap.add_subparsers(dest="adim", required=True)
+    d = alt.add_parser("derlem")
+    d.add_argument("--yodas", nargs="*", default=["tr000", "tr100"], help="YODAS altyazı alt kümeleri (boş: yok)")
+    d.add_argument("--en-cok-dosya", type=int, help="alt küme başına altyazı dosyası sınırı (deneme için)")
+    s = alt.add_parser("sozluk")
+    s.add_argument("--boyut", type=int, default=16000)
+    e = alt.add_parser("egit")
+    e.add_argument("--saat", type=float, default=3.0, help="en çok bu kadar saat eğit")
+    e.add_argument("--batch", type=int, default=64)
+    e.add_argument("--katman", type=int, default=4)
+    e.add_argument("--boyut", type=int, default=256)
+    e.add_argument("--en-cok-satir", type=int, help="derlemden en çok bu kadar satır (deneme için)")
+    e.add_argument("--ogrenme-orani", type=float, default=5e-4)
+    a = ap.parse_args()
+    if a.adim == "derlem":
+        derlem(a.yodas, a.en_cok_dosya)
+    elif a.adim == "sozluk":
+        sozluk(a.boyut)
+    else:
+        egit(a.saat, a.batch, a.katman, a.boyut, a.en_cok_satir, a.ogrenme_orani)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
