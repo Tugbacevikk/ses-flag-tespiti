@@ -22,8 +22,17 @@ log = logging.getLogger(__name__)
 
 
 class Isleyici:
-    def __init__(self, ayarlar: Ayarlar, oturum_fabrikasi, stt: Stt, flag: FlagMotoru):
+    def __init__(self, ayarlar: Ayarlar, oturum_fabrikasi, stt: Stt, flag: FlagMotoru, ayirici=None):
         self.a, self.oturum, self.stt, self.flag = ayarlar, oturum_fabrikasi, stt, flag
+        self.ayirici = ayirici
+        if ayirici is None and ayarlar.diarizasyon_segment and ayarlar.diarizasyon_gomme:
+            from .konusmaci import KonusmaciAyirici
+            try:
+                self.ayirici = KonusmaciAyirici(ayarlar.diarizasyon_segment, ayarlar.diarizasyon_gomme,
+                                                ayarlar.stt_is_parcacigi)
+                log.info("mono kayıtlar için konuşmacı ayırma açık")
+            except Exception:  # noqa: BLE001 — model yoksa sistem eskisi gibi çalışsın
+                log.exception("konuşmacı ayırma yüklenemedi; mono kayıtlar tek rol olarak işlenecek")
 
     # -------------------------------------------------------------- kuyruk geri çağrıları
     def isle(self, is_id: str) -> None:
@@ -120,6 +129,24 @@ class Isleyici:
                 "flag": len(flagler), "eklenen": len(yeni - eski), "kalkan": len(eski - yeni),
                 "sure_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
+    def _mono_ayirarak(self, ornekler) -> list[dict]:
+        """Mono: konuşmacı ayırma → her bölüt STT → rol (temsilci kalıplarından)."""
+        from .konusmaci import rolleri_bul
+
+        ham = []
+        for b in self.ayirici.ayir(ornekler):
+            kelimeler = self.stt.yaz(b.ornekler(ornekler, SR))
+            if kelimeler:
+                ham.append({"konusmaci_no": b.konusmaci, "kanal": None, "bas": b.bas,
+                            "metin": " ".join(k.metin for k in kelimeler),
+                            "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
+                                           "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
+        roller = rolleri_bul(ham)
+        for h in ham:
+            h["konusmaci"] = roller[h.pop("konusmaci_no")]
+            h.pop("metin")
+        return ham
+
     # -------------------------------------------------------------- analiz (ses → metin → flag)
     def analiz(self, yol: str):
         t0 = time.perf_counter()
@@ -135,6 +162,11 @@ class Isleyici:
 
         # her kanalda konuşma bölütleri → STT; bölüt = konuşma sırası
         ham = []
+        kanal_sayisi, ayrildi = len(kanallar), False
+        if not stereo and self.ayirici is not None:
+            ham = self._mono_ayirarak(kanallar[0][2])
+            ayrildi = bool(ham)
+            kanallar = [] if ham else kanallar  # ayırma bir şey bulamazsa eski yol
         for kanal_no, rol, ornekler in kanallar:
             for b in bolutle(ornekler):
                 kelimeler = self.stt.yaz(b.ornekler(ornekler))
@@ -150,5 +182,5 @@ class Isleyici:
         t3 = time.perf_counter()
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3), "flag_sn": round(t3 - t2, 3),
                    "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,
-                   "stereo": stereo, "maskelenen_kelime": maskelenen}
-        return siralar, flagler, sure, len(kanallar), sureler
+                   "stereo": stereo, "konusmaci_ayirma": ayrildi, "maskelenen_kelime": maskelenen}
+        return siralar, flagler, sure, kanal_sayisi, sureler

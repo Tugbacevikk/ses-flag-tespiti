@@ -146,7 +146,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
 
     # CORS en dışta olsun (en son eklenen en dıştadır): 401 cevapları da tarayıcıya okunabilir gelsin
     app.add_middleware(CORSMiddleware, allow_origins=a.cors, allow_methods=["*"], allow_headers=["*"])
-    app.state.ayarlar, app.state.oturum, app.state.kuyruk = a, Oturum, kuyruk
+    app.state.ayarlar, app.state.oturum, app.state.kuyruk, app.state.isleyici = a, Oturum, kuyruk, isleyici
 
     def _cagri(s, cagri_id: str) -> Cagri:
         c = s.get(Cagri, cagri_id)

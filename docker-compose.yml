@@ -44,6 +44,9 @@ services:
       METIN_SAKLAMA_GUN: ${METIN_SAKLAMA_GUN:-365}
       MASKELEME: ${MASKELEME:-1}
       KANAL_ROLLERI: ${KANAL_ROLLERI:-MUSTERI,TEMSILCI}
+      # mono kayıtta konuşmacı ayırma (src/modelleri_indir.py; MODELLER_DIR/diarizasyon altında)
+      DIARIZASYON_SEGMENT: ${DIARIZASYON_SEGMENT:-}
+      DIARIZASYON_GOMME: ${DIARIZASYON_GOMME:-}
     volumes:
       - ${MODELLER_DIR:?MODELLER_DIR .env içinde tanımlanmalı}:/modeller:ro
       - ${MIHU_DIR_HOST:?MIHU_DIR_HOST .env içinde tanımlanmalı}:/mihu:ro

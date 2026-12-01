@@ -86,6 +86,14 @@ Backend flag-model-v2 kullanır.
 **Neden:** LLM bu kurala tutarlı uymadı (488+81 bitişik parça); kural kodda olunca eğitim ve çıkarım aynı
 sınırı görür. v2: yanlış alarm 35→26, kaçırılan 52→27, cümle düzeyi %88. Ayrıntı: `docs/olcumler.md`.
 
+## K-010 Mono kayıtta konuşmacı ayırma
+
+**Karar:** Stereo kayıtta kanal = konuşmacı (K-003) değişmez. Mono kayıtta, modeller verilmişse sherpa-onnx
+OfflineSpeakerDiarization (pyannote segmentation-3.0 + WeSpeaker ResNet34, 2 küme) ile bölütlenir; hangi
+konuşmacının temsilci olduğu kalıp ifadelerden ("nasıl yardımcı olabilirim", "kaydınızı aldım"…) bulunur,
+kanıt yoksa ilk konuşan temsilci sayılır. **Neden:** pyannote/torch gerektirmez, CPU'da ~0,1 RTF (57 sn ses 6 sn).
+**Sınır:** üst üste konuşma ve aynı cinsiyetten benzer sesler hataya açık; rol bulma Türkçe kalıplara dayanır.
+
 ## Kaynak: teknik plan
 
 `telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı

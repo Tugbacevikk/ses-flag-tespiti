@@ -48,6 +48,9 @@ class Ayarlar:
     kanal_rolleri: list[str] = field(default_factory=lambda: _liste("KANAL_ROLLERI", "MUSTERI,TEMSILCI"))
     # Tek kanallı kayıtta konuşmacı bilinmez: tüm metin bu rolle etiketlenir
     mono_rol: str = field(default_factory=lambda: os.getenv("MONO_ROL", "BILINMIYOR").upper())
+    # Mono kayıtta konuşmacı ayırma (flagapi/konusmaci.py): ikisi de verilirse açılır
+    diarizasyon_segment: str | None = field(default_factory=lambda: os.getenv("DIARIZASYON_SEGMENT") or None)
+    diarizasyon_gomme: str | None = field(default_factory=lambda: os.getenv("DIARIZASYON_GOMME") or None)
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
