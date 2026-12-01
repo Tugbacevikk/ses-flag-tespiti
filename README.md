@@ -20,6 +20,25 @@ LLM → etiketli diyalog (data/raw)  →  BILOU (data/bilou)  →  BERTurk eğit
 cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 8001
 ```
 
+## Docker ile kurulum (sunucu)
+
+Tek komut: web (nginx) → API → Redis Streams → işçi × N → PostgreSQL. Modeller imaja girmez, klasörden bağlanır.
+
+```
+copy .env.docker.ornek .env      # şifre, API anahtarı, model klasörlerini yaz
+docker compose up -d --build
+docker compose up -d --scale isci=4   # işçi sayısı (her biri STT_IS_PARCACIGI çekirdek)
+```
+
+Arayüz: http://localhost:8080 (ilk istekte API anahtarını sorar). Kapasite ölçümü:
+`python src/yuk_testi.py data/ses --adet 40 --esz 8 --api http://localhost:8001` (API_ANAHTARI ortam değişkeniyle).
+
+## Güvenlik ve KVKK
+
+- **Kimlik:** `API_ANAHTARI` (tam yetki) ve `OKUR_ANAHTARI` (yalnız okuma). Tanımsızsa API açık çalışır (yalnız geliştirme).
+- **Maskeleme:** söylenen numara dizileri (kart, TC, telefon, IBAN) ve e-postalar metne yazılmadan `[NUMARA]`/`[EPOSTA]` olur.
+- **Saklama:** ses `SES_SAKLAMA_GUN` (30), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
+
 ## Arayüz
 
 `web/` klasöründe (React + Vite + TS). Ayrıntılar: [web/README.md](web/README.md)

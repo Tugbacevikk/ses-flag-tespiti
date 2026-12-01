@@ -1,0 +1,11 @@
+.git
+data
+modeller
+veri
+**/node_modules
+web/dist
+**/__pycache__
+**/.pytest_cache
+.env
+backend/.env
+*.onnx

@@ -1,0 +1,24 @@
+# API ve işçi (worker) aynı imajı kullanır. Modeller imaja GİRMEZ: çalışırken /modeller'e bağlanır.
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt "psycopg[binary]>=3.1"
+
+# backend, flag modelinin ön/son işlemesi için src/ altındaki modülleri kullanır (bilou, tahmin, toparla)
+COPY src/ src/
+COPY backend/ backend/
+
+ENV PYTHONUNBUFFERED=1 \
+    MIHU_DIR=/mihu \
+    FLAG_MODEL_DIR=/modeller/flag-model \
+    DEPO_DIR=/veri/sesler \
+    VERI_DIR=/veri/bilou
+WORKDIR /app/backend
+EXPOSE 8001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/saglik')" || exit 1
+CMD ["uvicorn", "flagapi.api:app", "--host", "0.0.0.0", "--port", "8001"]
