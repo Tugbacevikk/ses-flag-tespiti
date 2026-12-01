@@ -11,6 +11,8 @@ def test_puanla():
     assert y.puanla("bugün hava çok güzel, parka gittik") is None
     assert y.puanla("bonus verdiler ama iptal ettiler") is None  # bahis
     assert "KUFUR" in y.puanla("bu ne salak bir sistem")["turler"]
+    assert y.puanla("türknet,türknet nasıl,türknet sorun,türknet iyi mi,modem,şikayet,iptal") is None
+    assert y.puanla("♪♪♪ ben sana bok demem") is None
 
 
 def test_paket_sec():

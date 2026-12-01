@@ -24,6 +24,8 @@ def main() -> None:
     ap.add_argument("klasor")
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--adet", type=int, default=10)
+    ap.add_argument("--inceleme", help="ör. data/bilou/gercek_ses.jsonl: sistemin metni + model etiketleri Veri İnceleme "
+                    "dosyası olarak yazılır; elle düzeltilince gerçek ses test kümesi olur (degerlendir.py --hepsi)")
     ap.add_argument("--atla", type=int, default=0, help="ilk N dosyayı atla (sonraki grubu analiz etmek için)")
     a = ap.parse_args()
     klasor = Path(a.klasor)
@@ -50,7 +52,7 @@ def main() -> None:
     dosyalar = dosyalar[a.atla: a.atla + a.adet]
     hata = n = 0
     sayac: dict[str, int] = {}
-    sonuc = []
+    sonuc, inceleme = [], []
     for f in dosyalar:
         r = c.post("/api/calls", files={"dosya": (f.name, f.read_bytes(), "application/octet-stream")}).json()
         cagri, is_id = r["cagri_id"], r["is_id"]
@@ -81,10 +83,25 @@ def main() -> None:
         if not flagler:
             print("  (flag yok)")
         print()
+        for x in tr["siralar"]:
+            if x["konusmaci"] == "TEMSILCI" or not x["kelimeler"]:
+                continue
+            inceleme.append({"id": f"{f.stem}_{x['no']:02d}", "konusmaci": "MUSTERI", "kaynak": "ses:" + f.name,
+                             "tokenler": [k["metin"] for k in x["kelimeler"]],
+                             "etiketler": [k.get("etiket", "O") for k in x["kelimeler"]]})
         sonuc.append({"dosya": f.name, "cagri_id": cagri, "metin": metin, "altyazi": altyazi.get(f.name),
                       "flagler": [(x["tur"], x["metin"]) for x in flagler]})
     (klasor / "analiz_sonuc.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(sonuc)} dosya · flag sayıları {sayac}" + (f" · altyazıya göre toplam fark %{100 * hata / n:.1f}" if n else ""))
+    if a.inceleme:
+        yol = Path(a.inceleme)
+        eski = {}
+        if yol.exists():
+            eski = {json.loads(l)["id"]: l for l in yol.open(encoding="utf-8") if l.strip()}
+        for x in inceleme:
+            eski.setdefault(x["id"], json.dumps(x, ensure_ascii=False) + "\n")  # var olanı ezme
+        yol.write_text("".join(eski.values()), encoding="utf-8")
+        print(f"Veri İnceleme dosyası: {yol} ({len(eski)} satır; ön etiketler modelden, elle düzelt)")
     print(f"Ayrıntı: {klasor / 'analiz_sonuc.json'} · arayüzde de 'Çağrılar' listesinde görünür")
 
 

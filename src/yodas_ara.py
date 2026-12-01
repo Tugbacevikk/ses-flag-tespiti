@@ -58,6 +58,9 @@ def puanla(metin: str) -> dict | None:
     k = _kucuk(metin)
     if DISLA.search(k):
         return None
+    # konuşma olmayan altyazılar: etiket/anahtar kelime listesi ("türknet,türknet nasıl,..."), şarkı sözü
+    if k.count(",") >= 6 or "♪" in k or "[müzik]" in k:
+        return None
     turler = {t: [m.group(0) for m in r.finditer(k)] for t, r in KALIPLAR.items()}
     kelimeler = [t[0] for t in tokenize(k)]
     kufur = [" ".join(kelimeler[b: e + 1]) for b, e in kufur_bul(kelimeler)]

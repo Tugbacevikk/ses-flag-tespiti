@@ -78,6 +78,14 @@ milisaniyede uygulanabilir ve iki modelin aynı çağrılardaki farkı (eklenen/
 uçtan uca İPTAL fazlalığını 13→9 (7 doğru) indirdi; yakalama düşmedi. Ayrıntı: `docs/olcumler.md`.
 **Sonra:** Etiket sınır kuralını netleştirip veriyi yeniden etiketlemek; o zaman katı F1 de anlamlı olur.
 
+## K-009 Etiket kuralı v2 ve flag-model-v2
+
+**Karar:** ŞİKAYET/İPTAL öbeği cümleciktir; art arda aynı tür cümlecikler tek öbektir ve bu birleştirme LLM'e
+bırakılmaz, `toparla.bitisikleri_birlestir` ile hem eğitim etiketlerine hem model çıktısına uygulanır.
+Backend flag-model-v2 kullanır.
+**Neden:** LLM bu kurala tutarlı uymadı (488+81 bitişik parça); kural kodda olunca eğitim ve çıkarım aynı
+sınırı görür. v2: yanlış alarm 35→26, kaçırılan 52→27, cümle düzeyi %88. Ayrıntı: `docs/olcumler.md`.
+
 ## Kaynak: teknik plan
 
 `telekom_cagri_analizi_teknik_plani.docx` (sohbetle hazırlanmış taslak, bağlayıcı değil). Alınanlar: API yapısı
