@@ -1,8 +1,8 @@
 """Model çıktısını toparlama (çıkarım sonrası, eğitimi etkilemez).
 
 Ölçümde görülen iki kusur için:
-  1) Bölünme: aynı flag iki parça çıkıyor («iptal etmek istiyorum» + «derhal»). Aynı türden iki öbek arasında
-     en fazla `bosluk` kelime varsa (ve aradaki kelimeler başka bir flag'e ait değilse) tek öbek yapılır.
+  1) Bölünme: aynı flag iki parça çıkıyor. Aynı türden iki öbek bitişikse ya da arada yalnız dolgu kelimesi
+     varsa tek öbek yapılır (bitisikleri_birlestir; eğitim etiketlerine de aynı kural uygulanır).
   2) Kırıntı: tek başına anlamsız tek kelimelik öbekler («bu», «zaten», «olsa»). Tek kelimelik ŞİKAYET/İPTAL
      öbeği bir dolgu kelimesiyse atılır. KÜFÜR'e dokunulmaz (tek kelimelik hakaret gerçektir).
 """
@@ -35,15 +35,30 @@ def _bilou(n: int, spanlar: list[dict]) -> list[str]:
     return et
 
 
-def toparla(kelimeler: list[str], etiketler: list[str], bosluk: int = 2) -> list[str]:
+def _bosluk_uygun(kelimeler: list[str], bas: int, bit: int, bosluk: int) -> bool:
+    """bas..bit (dahil) arası yalnız noktalama ya da dolgu kelimesi mi ve en çok `bosluk` kelime mi?"""
+    ara = [k for k in kelimeler[bas: bit + 1] if any(ch.isalnum() for ch in k)]
+    return len(ara) <= bosluk and all(_sade(k) in DOLGU for k in ara)
+
+
+def bitisikleri_birlestir(kelimeler: list[str], etiketler: list[str], bosluk: int = 2) -> list[str]:
+    """Kural v2 «art arda aynı tür cümlecikler tek öbek»: aynı türden iki öbeğin arasında yalnız noktalama ya da
+    dolgu kelimesi ("ve", "artık", "zaten"; en çok `bosluk` kelime) varsa birleştirir. Talep/soru gibi gerçek
+    kelimeler araya girerse öbekler ayrı kalır. Hem eğitim etiketlerine (donustur.py) hem model çıktısına uygulanır,
+    böylece ikisi aynı kurala uyar."""
     spanlar = sorted(bilou_to_spans(kelimeler, etiketler), key=lambda s: s["bas"])
     birlesik: list[dict] = []
     for s in spanlar:
         o = birlesik[-1] if birlesik else None
-        if o and o["tur"] == s["tur"] and s["bas"] - o["bit"] - 1 <= bosluk:
-            o["bit"] = max(o["bit"], s["bit"])  # sıralı ve başka öbek araya girmemiş (son öbek o)
+        if o and o["tur"] == s["tur"] and _bosluk_uygun(kelimeler, o["bit"] + 1, s["bas"] - 1, bosluk):
+            o["bit"] = max(o["bit"], s["bit"])
         else:
             birlesik.append(dict(s))
+    return _bilou(len(kelimeler), birlesik)
+
+
+def toparla(kelimeler: list[str], etiketler: list[str], bosluk: int = 2) -> list[str]:
+    birlesik = bilou_to_spans(kelimeler, bitisikleri_birlestir(kelimeler, etiketler, bosluk))
     kalan = [s for s in birlesik
              if not (s["bas"] == s["bit"] and s["tur"] != "KUFUR" and _sade(kelimeler[s["bas"]]) in DOLGU)]
     return _bilou(len(kelimeler), kalan)

@@ -9,6 +9,17 @@ def test_bolunen_ayni_tur_birlesir():
     k = "kapatmak istiyorum hemen derhal".split()
     et = ["B-IPTAL", "L-IPTAL", "O", "U-IPTAL"]
     assert toparla(k, et) == ["B-IPTAL", "I-IPTAL", "I-IPTAL", "L-IPTAL"]
+    k2 = "kargolarım gecikiyor artık bıktım".split()
+    assert toparla(k2, ["B-SIKAYET", "L-SIKAYET", "O", "U-SIKAYET"]) == \
+        ["B-SIKAYET", "I-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    assert toparla(k2, ["B-SIKAYET", "L-SIKAYET", "B-SIKAYET", "L-SIKAYET"]) == \
+        ["B-SIKAYET", "I-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+
+
+def test_arada_talep_varsa_birlesmez():
+    k = "fatura yanlış kontrol edin aynısı olmuştu".split()
+    et = ["B-SIKAYET", "L-SIKAYET", "O", "O", "B-SIKAYET", "L-SIKAYET"]
+    assert toparla(k, et) == et
 
 
 def test_uzak_ya_da_farkli_tur_birlesmez():

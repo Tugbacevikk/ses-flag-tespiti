@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_cevir  # noqa: E402
+from toparla import bitisikleri_birlestir  # noqa: E402
 
 
 def eski_bicim(dlg: dict) -> bool:
@@ -72,6 +73,10 @@ def main() -> None:
                                          "uyarilar": uyarilar}, ensure_ascii=False) + "\n")
                     continue  # şüpheli örneği eğitime sokma
 
+                birlesik = bitisikleri_birlestir(tokenler, etiketler)  # kural v2: art arda aynı tür tek öbek
+                sayac["bitisik_birlestirildi"] += (sum(e[:2] in ("B-", "U-") for e in etiketler)
+                                                   - sum(e[:2] in ("B-", "U-") for e in birlesik))
+                etiketler = birlesik
                 for e in etiketler:
                     if e[:2] in ("B-", "U-"):
                         flag_sayac[e[2:]] += 1

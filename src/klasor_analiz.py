@@ -24,6 +24,7 @@ def main() -> None:
     ap.add_argument("klasor")
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--adet", type=int, default=10)
+    ap.add_argument("--atla", type=int, default=0, help="ilk N dosyayı atla (sonraki grubu analiz etmek için)")
     a = ap.parse_args()
     klasor = Path(a.klasor)
     altyazi = {}
@@ -34,7 +35,19 @@ def main() -> None:
     c = httpx.Client(base_url=a.api, timeout=300)
     s = c.get("/api/saglik").json()
     print(f"STT: {s.get('stt_motoru')} · model: {s.get('model_surumu')}\n")
-    dosyalar = sorted(p for p in klasor.iterdir() if p.suffix.lower() in UZANTI)[: a.adet]
+    dosyalar = sorted(p for p in klasor.iterdir() if p.suffix.lower() in UZANTI)
+    if altyazi:  # yodas: en yüksek puanlı adaylar önce; aynı videodan en çok 2 kesit
+        sira = {ad: i for i, ad in enumerate(altyazi)}
+        dosyalar.sort(key=lambda p: sira.get(p.name, 1 << 30))
+        video: dict[str, int] = {}
+        secilen = []
+        for p in dosyalar:
+            v = p.name[:11]
+            if video.get(v, 0) < 2:
+                secilen.append(p)
+                video[v] = video.get(v, 0) + 1
+        dosyalar = secilen
+    dosyalar = dosyalar[a.atla: a.atla + a.adet]
     hata = n = 0
     sayac: dict[str, int] = {}
     sonuc = []
