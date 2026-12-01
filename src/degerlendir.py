@@ -65,6 +65,7 @@ def main() -> None:
     ap.add_argument("--hepsi", action="store_true", help="test kümesiyle sınırlama (eğitimde görülen veri de dahil!)")
     ap.add_argument("--orijinal-bicim", action="store_true", help="STT biçimine çevirme")
     ap.add_argument("--ham", action="store_true", help="toparlamasız ham model çıktısı (src/toparla.py kapalı)")
+    ap.add_argument("--bosluk", type=int, default=2, help="toparlama: aynı tür öbekler arası en çok kaç kelimeyse birleşir")
     ap.add_argument("--ornek", type=int, default=6, help="her hata türünden gösterilecek örnek")
     a = ap.parse_args()
 
@@ -84,7 +85,7 @@ def main() -> None:
     if not satirlar:
         sys.exit("değerlendirilecek satır yok")
 
-    m = FlagModeli(a.klasor, onnx=a.onnx, toparla=not a.ham)
+    m = FlagModeli(a.klasor, onnx=a.onnx, toparla=not a.ham, toparla_bosluk=a.bosluk)
     tahminler = []
     for i in range(0, len(satirlar), 32):
         tahminler += m.etiketle([s["tokenler"] for s in satirlar[i: i + 32]])
