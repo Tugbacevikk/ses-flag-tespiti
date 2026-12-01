@@ -124,23 +124,37 @@ def ara(alt_kume: str, en_cok_dosya: int | None) -> None:
         print(f"  [{a['puan']}] {a['utt_id']} {sorted(a['turler'])}: {a['metin'][:120]}")
 
 
-def _paket_sec(adaylar: list[dict], en_iyi: int, en_cok_paket: int) -> list[dict]:
-    """En iyi adayları, en çok aday içeren birkaç ses paketinden seçer (her paket ~1 GB)."""
-    paket_puan: dict[tuple, float] = defaultdict(float)
-    for a in adaylar[: en_iyi * 5]:
-        paket_puan[(a["alt_kume"], a["paket"])] += a["puan"]
-    secili = set(sorted(paket_puan, key=lambda p: -paket_puan[p])[:en_cok_paket])
-    return [a for a in adaylar if (a["alt_kume"], a["paket"]) in secili][:en_iyi]
+def iyi_aday(a: dict, min_puan: int) -> bool:
+    """Ses indirmeye değer mi: yeterli puan ve (küfür ya da müşteri/çağrı bağlamı). Bağlamsız «şikayet» çoğu zaman
+    hukuk/tıp anlatımıdır («şikayette bulunarak dava açmak», «dışkılama şikayetleri»)."""
+    return a["puan"] >= min_puan and ("KUFUR" in a["turler"] or bool(BAGLAM.search(_kucuk(a["baglam_metni"]))))
 
 
-def indir(alt_kume: str, en_iyi: int, en_cok_paket: int) -> None:
+def _paket_sec(adaylar: list[dict], en_iyi: int, en_cok_paket: int, min_puan: int = 3) -> list[dict]:
+    """İyi adayları en çok içeren birkaç ses paketini (her biri ~1 GB) seçer; video başına en çok 2 kesit."""
+    iyi = [a for a in adaylar if iyi_aday(a, min_puan)]
+    sayi: dict[tuple, int] = defaultdict(int)
+    for a in iyi:
+        sayi[(a["alt_kume"], a["paket"])] += 1
+    secili = set(sorted(sayi, key=lambda p: -sayi[p])[:en_cok_paket])
+    sonuc, video = [], defaultdict(int)
+    for a in iyi:
+        if (a["alt_kume"], a["paket"]) in secili and video[a["video"]] < 2:
+            sonuc.append(a)
+            video[a["video"]] += 1
+    print(f"{len(iyi)}/{len(adaylar)} aday iyi (puan>={min_puan}, küfür ya da çağrı bağlamı); "
+          f"seçilen paketlerde {len(sonuc)}")
+    return sonuc[:en_iyi]
+
+
+def indir(alt_kume: str, en_iyi: int, en_cok_paket: int, min_puan: int = 3) -> None:
     import numpy as np
     import requests
     import soundfile as sf
 
     _, _, url_ = _hf()
     adaylar = [json.loads(l) for l in (CIKTI / f"adaylar_{alt_kume}.jsonl").open(encoding="utf-8")]
-    secilen = _paket_sec(adaylar, en_iyi, en_cok_paket)
+    secilen = _paket_sec(adaylar, en_iyi, en_cok_paket, min_puan)
     gerekli = defaultdict(set)
     for a in secilen:
         gerekli[a["paket"]] |= set(a["komsular"])
@@ -188,12 +202,13 @@ def main() -> None:
     ap.add_argument("--alt-kume", default="tr000", help="tr000 (elle altyazı) | tr100 (otomatik altyazı, çok daha büyük)")
     ap.add_argument("--en-cok-dosya", type=int, help="ara: taranacak altyazı dosyası sınırı (deneme için)")
     ap.add_argument("--en-iyi", type=int, default=30)
+    ap.add_argument("--min-puan", type=int, default=3)
     ap.add_argument("--en-cok-paket", type=int, default=2, help="indir: okunacak ses paketi (her biri ~1 GB)")
     a = ap.parse_args()
     if a.adim == "ara":
         ara(a.alt_kume, a.en_cok_dosya)
     else:
-        indir(a.alt_kume, a.en_iyi, a.en_cok_paket)
+        indir(a.alt_kume, a.en_iyi, a.en_cok_paket, a.min_puan)
 
 
 if __name__ == "__main__":

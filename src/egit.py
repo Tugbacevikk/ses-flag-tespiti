@@ -39,6 +39,8 @@ VARSAYILAN_MODEL = "dbmdz/bert-base-turkish-cased"
 
 
 def diyalog_id(satir_id: str) -> str:
+    if satir_id.startswith("yodas_"):  # aynı videonun kesitleri metin paylaşır: video (11 karakter) birlikte bölünür
+        return satir_id[:17]
     return satir_id.rsplit("_", 1)[0] if "_" in satir_id else satir_id
 
 
