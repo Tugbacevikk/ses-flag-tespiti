@@ -1,4 +1,4 @@
-# Etiket Kuralları (v1)
+# Etiket Kuralları (v2)
 
 Bu kurallar hem diyalog üreten LLM'e hem de elle kontrol yapan kişiye rehberdir.
 Model neyi öğreneceğini buradan öğrenir; belirsiz bir durum çıkarsa önce bu dosya güncellenir.
@@ -8,7 +8,26 @@ Model neyi öğreneceğini buradan öğrenir; belirsiz bir durum çıkarsa önce
 - Sadece **müşterinin** sözleri etiketlenir. Temsilcinin söyledikleri her zaman `O`.
 - Etiketler: `SIKAYET`, `IPTAL`, `KUFUR`
 - Şema: BILOU (B = başlangıç, I = ara, L = son, U = tek kelimelik flag, O = flag değil)
-- Flag sınırı: anlamı taşıyan en kısa öbek. Baştaki/sondaki "yani", "ya", "abi", noktalama dahil edilmez.
+- Flag sınırı (v2): ŞİKAYET ve İPTAL'de birim **cümleciktir** (aşağıda "Öbek sınırı"); KÜFÜR'de yalnız hakaret sözü.
+  Baştaki/sondaki bağlaç, dolgu, hitap ("ama", "yani", "zaten", "ya", "abi", "lütfen", "efendim") ve noktalama dahil edilmez.
+
+## Öbek sınırı (v2)
+
+v1'de "anlamı taşıyan en kısa öbek" deniyordu; bu, aynı türden cümlelerde farklı uzunluklara yol açtı
+("1 ay geçti" mi "1 ay geçti ücret hala yatmadı" mı?) ve modelin katı puanını düşürdü (bkz. docs/olcumler.md).
+
+| Kural | Örnek | Öbek |
+|---|---|---|
+| Cümleciğin tamamı (özne, zarflar, yüklem dahil) | "1 ay geçti ücret hala yatmadı" | tamamı (✗ "1 ay geçti") |
+| Zarflar dahil | "kesinlikle aboneliğimi derhal iptal etmek istiyorum" | tamamı |
+| Art arda aynı tür cümlecikler tek öbek | "sabahtan beri internetim yok işim gücüm yarıda kaldı" | tek ŞİKAYET |
+| Araya talep/soru girerse ayrı | "faturam yanlış gelmiş, lütfen kontrol edin, geçen ay da aynısı olmuştu" | iki ŞİKAYET; talep hariç |
+| Tehditte koşul dahil | "böyle devam ederse üyeliği iptal edeceğim" | tamamı İPTAL |
+| KÜFÜR yalnız hakaret sözü | "siz gerçekten beceriksizsiniz" | "beceriksizsiniz" |
+
+Flag olmayanlar: sabırsızlık ("uzatmayın"), denenenleri anlatma ("modemi kapattım, fişini çektim"),
+olağan işlem ("paketim bitmek üzere, ek paket alacağım"), geçmişte yapılmış iptal ("geçen ay iptal ettim"),
+iptal niyeti olmayan ücret sorusu.
 
 ## SIKAYET
 Müşterinin ürün, hizmet veya personelden memnuniyetsizliğini ya da yaşadığı bir sorunu dile getirmesi.
@@ -53,7 +72,7 @@ bu     salak   internet   yine     çekmiyor
 B-SIK  U-KUF   B-SIK      I-SIK    L-SIK
 ```
 
-(Not: `U-KUF`'tan önceki "bu" tek başına kaldığı için aslında `U-SIKAYET` olur; dönüştürücü bunu otomatik yapar.)
+(Not: `U-KUF`'tan önceki "bu" tek başına kalan kırıntıdır; dönüştürücü onu `O` yapar.)
 
 SIKAYET ile IPTAL çakışırsa (aynı öbek ikisi birden gibi görünürse) → `IPTAL`.
 

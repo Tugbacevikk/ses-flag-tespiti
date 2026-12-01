@@ -104,39 +104,96 @@ TÜRLER
   Kaba küfürleri sansürleme, yumuşatma ya da atlama: bu veri küfür tespit eden bir modeli eğitmek için.
   HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?").
 
-KURALLAR
-- Öbek, anlamı taşıyan EN KISA kelime aralığıdır. Baştaki/sondaki "ya", "yani", "abi", "işte" ve noktalama dahil edilmez.
-- SIKAYET öbeği sorunu anlatan YÜKLEMİ de içerir; fiil dışarıda kalmaz:
-  "kargoyu tam 8 gün bekledim" (✗ "kargoyu tam 8 gün"), "kartımdan aidat ücreti kesilmiş" (✗ "aidat ücreti").
-- SIKAYET öbeği SORUNU anlatan kısımdır; arkasından gelen talep/rica dahil değildir:
-  "internetim çok yavaş, çabuk bakın" → sadece "internetim çok yavaş".
-- Sabırsızlık ve acele ifadeleri tek başına şikâyet değildir: "uzatmayın", "bekliyorum zaten", "çabuk olun".
-- KUFUR öbeği sadece hakaret sözüdür; "gerçekten", "resmen", "çok" gibi pekiştiriciler dahil değildir:
+KURALLAR — ÖBEK SINIRI (v2; tutarlılık en önemli şey)
+- SIKAYET ve IPTAL öbeğinin birimi CÜMLECİKTİR: sorunu ya da iptal isteğini anlatan kelime grubunun TAMAMI —
+  öznesi, nesnesi, zarfları ("kesinlikle", "derhal", "hâlâ", "üç gündür", "artık") ve YÜKLEMİ dahil.
+  Cümleciğin yalnız bir parçasını seçme:
+  "1 ay geçti ücret hala yatmadı" (✗ "1 ay geçti"), "kesinlikle aboneliğimi derhal iptal etmek istiyorum"
+  (✗ "iptal etmek istiyorum"), "dağıtım merkezinde ne arıyor üç gündür" (✗ "üç gündür").
+- Öbeğin başındaki/sonundaki bağlaç, dolgu ve hitaplar dahil edilmez: "ama", "ve", "yani", "zaten", "ya", "abi",
+  "işte", "bakın", "lütfen", "hanımefendi", "efendim"; noktalama da dahil edilmez.
+- Aynı türden ART ARDA gelen cümlecikler (aralarında flag dışı söz yoksa) TEK öbektir:
+  "sabahtan beri internetim yok işim gücüm yarıda kaldı" → tek SIKAYET;
+  "kaç gündür arıyoruz kimsenin umurunda değil" → tek SIKAYET.
+- Araya flag dışı bir söz (talep, rica, soru, selam, açıklama) girerse ayrı öbeklerdir; talep/rica öbeğe girmez:
+  "faturam yanlış gelmiş, lütfen kontrol edin, geçen ay da aynısı olmuştu" → "faturam yanlış gelmiş" ve
+  "geçen ay da aynısı olmuştu" (iki SIKAYET); "internetim çok yavaş, çabuk bakın" → sadece "internetim çok yavaş".
+- İptal TEHDİDİNDE koşul da öbeğe dahildir: "böyle devam ederse üyeliği anında iptal edeceğim" (tamamı).
+- KUFUR öbeği cümlecik DEĞİL, yalnız hakaret sözüdür; "gerçekten", "resmen", "çok" gibi pekiştiriciler dahil değildir:
   "siz gerçekten beceriksizsiniz" → sadece "beceriksizsiniz".
-- Aynı sorunu anlatan art arda cümleler ayrı öbekler olabilir; ama bir cümle içinde tek sorun tek öbektir.
-- Aynı kelime iki türe birden konmaz. Tek istisna: şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR,
-  şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir (ör. "bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET).
+- Şikâyetin İÇİNDE geçen hakaret kelimesi KUFUR, şikâyetin geri kalanı SIKAYET olarak AYRI öbeklerdir
+  ("bu salak modem yine kapandı" → "salak" KUFUR, "modem yine kapandı" SIKAYET). Başka çakışma yoktur.
 - Bir ifade hem şikâyet hem iptal gibi görünürse IPTAL ver.
+
+KURALLAR — FLAG OLMAYANLAR
+- Sabırsızlık ve acele tek başına şikâyet değildir: "uzatmayın", "bekliyorum zaten", "çabuk olun", "hızlı olalım".
+- Müşterinin DENEDİKLERİNİ anlatması şikâyet değildir ("modemi kapattım", "fişini çektim", "uygulamayı sildim");
+  sorunun kendisi şikâyettir ("ama gene açılmadı").
+- Olağan işlem ve durum bildirimi şikâyet değildir: "paketim bitmek üzere, ek paket almak istiyorum".
+- GEÇMİŞTE yapılmış iptali anlatmak IPTAL değildir ("geçen ay aboneliği iptal ettim"); iptal sözü ya da açık iptal
+  niyeti olmayan ücret/tutar sorusu IPTAL değildir ("ne kadar çıkacağını öğrenebilir miyim").
 - SIKAYET ve IPTAL için emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.
 - Önceki temsilci cümlesi sadece bağlam içindir, onu etiketleme.
 
 ÇIKTI: sadece JSON: {"flagler": [{"tur": "SIKAYET", "bas": 3, "bit": 6}]}"""
 
-ETIKET_ORNEKLERI = [
+_ORNEKLER = [
     ("Nasıl yardımcı olabilirim?",
-     "Merhaba, üç gündür internetim çekmiyor, ne zaman düzelecek?",
-     {"flagler": [{"tur": "SIKAYET", "bas": 2, "bit": 5}]}),
+     "Merhaba, sabahtan beri internetim yok, işim gücüm yarıda kaldı. Ne zaman düzelecek?",
+     [("SIKAYET", "sabahtan beri internetim yok işim gücüm yarıda kaldı")]),
     ("Başka bir isteğiniz var mı?",
-     "Siparişim iptal mi oldu acaba, bir de faturam ne zaman gelir?",
-     {"flagler": []}),
+     "Siparişim iptal mi oldu acaba? Bir de iptal edersem ne kadar ceza çıkar?",
+     [("IPTAL", "iptal edersem ne kadar ceza çıkar")]),
     ("Modeminizi yeniden başlattınız mı?",
-     "Yaptım, değişen bir şey yok. Uzatmayın, siz gerçekten beceriksizsiniz.",
-     {"flagler": [{"tur": "SIKAYET", "bas": 2, "bit": 5}, {"tur": "KUFUR", "bas": 11, "bit": 11}]}),
+     "Yaptım, fişini de çektim, değişen bir şey yok. Uzatmayın, siz gerçekten beceriksizsiniz.",
+     [("SIKAYET", "değişen bir şey yok"), ("KUFUR", "beceriksizsiniz")]),
     ("Kaydınızı aldım efendim.",
-     "Bu salak sistem yine çöktü, aboneliğimi iptal edin artık!",
-     {"flagler": [{"tur": "KUFUR", "bas": 1, "bit": 1}, {"tur": "SIKAYET", "bas": 2, "bit": 4},
-                  {"tur": "IPTAL", "bas": 6, "bit": 8}]}),
+     "Bu salak sistem yine çöktü, böyle devam ederse aboneliğimi kesinlikle iptal edeceğim!",
+     [("KUFUR", "salak"), ("SIKAYET", "sistem yine çöktü"),
+      ("IPTAL", "böyle devam ederse aboneliğimi kesinlikle iptal edeceğim")]),
+    ("Talebinizi iletiyorum.",
+     "Ama faturam yanlış gelmiş, lütfen kontrol edin, geçen ay da aynısı olmuştu.",
+     [("SIKAYET", "faturam yanlış gelmiş"), ("SIKAYET", "geçen ay da aynısı olmuştu")]),
 ]
+
+
+def _aralik(kelimeler: list[str], ifade: str) -> tuple[int, int]:
+    """İfadenin cümledeki kelime aralığı (noktalama tokenleri atlanır)."""
+    import re as _re
+
+    def a(k: str) -> str:
+        return "".join(ch for ch in k.replace("I", "ı").replace("İ", "i").lower() if ch.isalnum())
+
+    hedef, anahtar = [a(k) for k in ifade.split()], [a(k) for k in kelimeler]
+    for i in range(len(anahtar)):
+        j, n = i, 0
+        while j < len(anahtar) and n < len(hedef):
+            if not anahtar[j]:
+                j += 1
+                continue
+            if anahtar[j] != hedef[n]:
+                break
+            j, n = j + 1, n + 1
+        if n == len(hedef) and anahtar[i]:
+            return i, j - 1
+    raise ValueError(f"örnek öbeği cümlede yok: {ifade!r}")
+
+
+def _ornekleri_kur() -> list[tuple[str, str, dict]]:
+    from bilou import tokenize
+
+    sonuc = []
+    for onceki, metin, obekler in _ORNEKLER:
+        kel = [t[0] for t in tokenize(metin)]
+        flagler = []
+        for tur, ifade in obekler:
+            b, e = _aralik(kel, ifade)
+            flagler.append({"tur": tur, "bas": b, "bit": e})
+        sonuc.append((onceki, metin, {"flagler": flagler}))
+    return sonuc
+
+
+ETIKET_ORNEKLERI = _ornekleri_kur()
 
 
 def numarala(kelimeler: list[str]) -> str:

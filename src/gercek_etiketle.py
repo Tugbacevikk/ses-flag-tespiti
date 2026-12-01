@@ -44,8 +44,9 @@ SECIMLER = [
     ("offenseval", "NOT", "offenseval_not", 100, 1),
 ]
 # çağrı merkezi diline hiç uymayan konular (bahis siteleri vb.)
-DISLA = re.compile(r"\b(bet|bahis|casino|kumar|slot|rulet|iddaa|oslobet|\w+bet|çevrim şartı|freespin)\b|"
-                   r"\boyun(a|u|da|dan|lar)?\b|\bbakiye", re.I)
+DISLA = re.compile(r"\b(bet|bahis|casino|kumar|slot|rulet|iddaa|oslobet|\w+bet|çevrim şartı|freespin|"
+                   r"bonus\w*|kombine|freebet|çekim talebi\w*)\b|"
+                   r"\b\d+(\.\d+)?\s*oran\w*|\boyun(a|u|da|dan|lar)?\b|\bbakiye", re.I)
 # kart/hesap numarasının son haneleri ("sonu 0469 ile biten", "5009 ile biten") — kişisel veri sayılır
 KART_SONU = re.compile(r"\b(sonu\s+)?\d{4}\s+ile\s+biten|\bsonu\s+\d{4}\b", re.I)
 # çağrı merkezi konularına yakın metinler öne alınır (nanelimon'un çoğu ürün yorumu: "çanta küçük geldi")
