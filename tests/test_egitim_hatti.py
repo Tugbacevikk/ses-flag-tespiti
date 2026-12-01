@@ -67,7 +67,10 @@ def test_uctan_uca(tmp_path: Path) -> None:
     _minik_bert(temel, veri)
     model = tmp_path / "model"
 
-    _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(model),
+    # iki dosya birlikte (ör. gerçek cümleler + diyaloglar)
+    ikinci = tmp_path / "ek.jsonl"
+    ikinci.write_text("\n".join(l.replace('"dlg_', '"ek_') for l in veri.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
+    _calistir(str(SRC / "egit.py"), "--veri", str(veri), str(ikinci), "--model", str(temel), "--cikti", str(model),
               "--epok", "3", "--batch", "8", "--ogrenme-orani", "1e-3")
     metrik = json.loads((model / "metrikler.json").read_text(encoding="utf-8"))
     assert "test" in metrik and "micro avg" in metrik["test"]

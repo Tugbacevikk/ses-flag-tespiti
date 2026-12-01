@@ -33,6 +33,7 @@ from transformers import (
 
 sys.path.insert(0, str(Path(__file__).parent))
 from etiketler import ETIKET2ID, ETIKET_LISTESI, ID2ETIKET  # noqa: E402
+from stt_bicimi import satiri_cevir  # noqa: E402
 
 VARSAYILAN_MODEL = "dbmdz/bert-base-turkish-cased"
 
@@ -111,7 +112,8 @@ def metrik_hesapla(cikti) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--veri", default="data/bilou/veri.jsonl")
+    ap.add_argument("--veri", nargs="+", default=["data/bilou/veri.jsonl"],
+                    help="bir ya da birden çok BILOU dosyası (ör. gercek_kontrollu.jsonl diyaloglar.jsonl)")
     ap.add_argument("--test-veri", help="ayrı test seti (ör. elle etiketlenmiş gerçek kayıtlar); verilirse bölmede test kümesi kullanılmaz")
     ap.add_argument("--model", default=VARSAYILAN_MODEL)
     ap.add_argument("--cikti", default="modeller/flag-model")
@@ -122,6 +124,9 @@ def main() -> None:
     ap.add_argument("--test-orani", type=float, default=0.1)
     ap.add_argument("--dogrulama-orani", type=float, default=0.1)
     ap.add_argument("--sabir", type=int, default=3, help="F1 bu kadar epok artmazsa eğitim durur (erken durdurma)")
+    ap.add_argument("--stt-bicimi", choices=["ikisi", "stt", "orijinal"], default="ikisi",
+                    help="ikisi: eğitimde hem orijinal hem STT biçimi (küçük harf, noktalamasız); doğrulama/test "
+                         "STT biçiminde (sistem mihu çıktısı görür). stt: hep STT biçimi. orijinal: dönüştürme yok")
     ap.add_argument("--tohum", type=int, default=42)
     ap.add_argument("--sadece-musteri", action="store_true",
                     help="temsilci sıralarını eğitime alma (varsayılan: alınır, hepsi O; mono kayıtlar için faydalı)")
@@ -131,7 +136,14 @@ def main() -> None:
     cikti = Path(args.cikti)
     cikti.mkdir(parents=True, exist_ok=True)
 
-    satirlar = oku(args.veri)
+    satirlar = []
+    for yol in args.veri:
+        parca = oku(yol)
+        print(f"{yol}: {len(parca)} sıra")
+        satirlar += parca
+    kimlikler = [s["id"] for s in satirlar]
+    if len(kimlikler) != len(set(kimlikler)):
+        sys.exit("Aynı kimlik birden çok dosyada var (ör. bir dosya ve onun _kontrollu kopyası birlikte verilmiş).")
     if args.sadece_musteri:
         satirlar = [s for s in satirlar if s.get("konusmaci", "MUSTERI") == "MUSTERI"]
 
@@ -145,8 +157,15 @@ def main() -> None:
         bolum[did] = k
     if args.test_veri:
         kumeler["test"] = oku(args.test_veri)
+    # bölme diyaloğa göre YAPILDIKTAN sonra biçim çevrilir: aynı cümlenin iki biçimi farklı kümelere düşmez
+    if args.stt_bicimi != "orijinal":
+        for k in ("dogrulama", "test"):
+            kumeler[k] = [satiri_cevir(s) for s in kumeler[k]]
+        stt = [satiri_cevir(s) for s in kumeler["egitim"]]
+        kumeler["egitim"] = (kumeler["egitim"] + stt) if args.stt_bicimi == "ikisi" else stt
+        kumeler = {k: [s for s in v if s["tokenler"]] for k, v in kumeler.items()}  # sadece noktalamalı satır kalmasın
     for k, v in kumeler.items():
-        print(f"{k:10s} {len(v):6d} sıra")
+        print(f"{k:10s} {len(v):6d} sıra  ({'STT biçimi' if args.stt_bicimi != 'orijinal' and k != 'egitim' else args.stt_bicimi})")
     if not kumeler["egitim"] or not kumeler["dogrulama"]:
         sys.exit("Eğitim ya da doğrulama kümesi boş: daha fazla veri gerekli.")
     (cikti / "bolum.json").write_text(json.dumps(bolum, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -191,7 +210,8 @@ def main() -> None:
     trainer.save_model(str(cikti))
     tokenizer.save_pretrained(str(cikti))
 
-    sonuc: dict = {"temel_model": args.model, "veri": args.veri}
+    sonuc: dict = {"temel_model": args.model, "veri": args.veri,
+                   "sira_sayisi": {k: len(v) for k, v in kumeler.items()}}
     hedef = "test" if "test" in veri else "dogrulama"
     cikti_tahmin = trainer.predict(veri[hedef])
     gercek, tahmin = tahminleri_coz(cikti_tahmin.predictions, cikti_tahmin.label_ids)
