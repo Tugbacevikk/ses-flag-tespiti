@@ -9,6 +9,7 @@ export const API_URL: string = import.meta.env.VITE_API_URL ?? ''
 
 export interface Saglik {
   durum: string
+  kimlik?: 'anahtar' | 'kapali'
   kuyruk: { tur: string; bekleyen: number; islenmekte: number }
   stt_motoru?: string
   model_surumu?: string
@@ -24,10 +25,31 @@ export interface IsDurumu {
 
 export class BackendYokHatasi extends Error {}
 
-async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000): Promise<T> {
+/** API anahtarı (backend'de API_ANAHTARI/OKUR_ANAHTARI tanımlıysa gerekir). Sekme kapanınca unutulur. */
+const ANAHTAR_YERI = 'flag-api-anahtari'
+function anahtar(): string | null {
+  try {
+    return sessionStorage.getItem(ANAHTAR_YERI)
+  } catch {
+    return null
+  }
+}
+function anahtarKaydet(a: string | null) {
+  try {
+    if (a) sessionStorage.setItem(ANAHTAR_YERI, a)
+    else sessionStorage.removeItem(ANAHTAR_YERI)
+  } catch {
+    /* depolama yoksa yalnız bu istek için kullanılır */
+  }
+}
+
+async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000, ikinciDeneme = false): Promise<T> {
   let cevap: Response
   try {
-    cevap = await fetch(`${API_URL}${yol}`, { ...init, signal: AbortSignal.timeout(zamanAsimiMs) })
+    const basliklar = new Headers(init?.headers)
+    const a = anahtar()
+    if (a) basliklar.set('Authorization', `Bearer ${a}`)
+    cevap = await fetch(`${API_URL}${yol}`, { ...init, headers: basliklar, signal: AbortSignal.timeout(zamanAsimiMs) })
   } catch {
     throw new BackendYokHatasi(
       "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8001",
@@ -39,6 +61,14 @@ async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000): 
     throw new BackendYokHatasi(
       "Backend'e ulaşılamadı. Sunucuyu başlat: cd backend && uvicorn flagapi.api:app --port 8001",
     )
+  }
+  if (cevap.status === 401 && !ikinciDeneme) {
+    anahtarKaydet(null)
+    const girilen = window.prompt('Bu sunucu API anahtarı istiyor. Anahtarı gir:')
+    if (girilen) {
+      anahtarKaydet(girilen.trim())
+      return istek<T>(yol, init, zamanAsimiMs, true)
+    }
   }
   if (!cevap.ok) {
     const govde = tip.includes('json') ? ((await cevap.json()) as { detail?: unknown }).detail : await cevap.text()

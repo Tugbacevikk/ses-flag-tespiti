@@ -34,7 +34,9 @@ def main() -> None:
         for l in (klasor / "bulunan.jsonl").open(encoding="utf-8"):
             x = json.loads(l)
             altyazi[x["dosya"]] = x["baglam_metni"]
-    c = httpx.Client(base_url=a.api, timeout=300)
+    import os
+    basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
+    c = httpx.Client(base_url=a.api, timeout=300, headers=basliklar)
     s = c.get("/api/saglik").json()
     print(f"STT: {s.get('stt_motoru')} · model: {s.get('model_surumu')}\n")
     dosyalar = sorted(p for p in klasor.iterdir() if p.suffix.lower() in UZANTI)

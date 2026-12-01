@@ -73,9 +73,10 @@ def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal
 
 @pytest.fixture
 def istemci(tmp_path):
-    def kur(stt=None, flag=None):
+    def kur(stt=None, flag=None, anahtar=None, okur=None):
         a = Ayarlar()
         a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
+        a.api_anahtari, a.okur_anahtari = anahtar, okur
         app = uygulama_kur(a, stt=stt or SahteStt(), flag=flag or SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=2))
         return TestClient(app)
     return kur
@@ -258,3 +259,19 @@ def test_yeniden_flagleme_stt_calistirmaz(tmp_path):
         # toplu: sürümü güncel olan atlanır
         assert c.post("/api/flagle").json()["cagri"] == 0
         assert c.post("/api/flagle", params={"hepsi": True}).json()["cagri"] == 1
+
+
+def test_kimlik(istemci):
+    c = istemci(anahtar="gizli-yonetici", okur="gizli-okur")
+    assert c.get("/api/saglik").json()["kimlik"] == "anahtar"          # sağlık açık
+    assert c.get("/api/calls").status_code == 401
+    assert c.get("/api/calls", headers={"Authorization": "Bearer yanlis"}).status_code == 401
+    assert c.get("/api/calls", headers={"Authorization": "Bearer gizli-okur"}).status_code == 200
+    assert c.post("/api/flagle", headers={"X-API-Key": "gizli-okur"}).status_code == 403
+    assert c.post("/api/flagle", headers={"X-API-Key": "gizli-yonetici"}).status_code == 200
+
+
+def test_kimliksiz_gelistirme(istemci):
+    c = istemci()
+    assert c.get("/api/saglik").json()["kimlik"] == "kapali"
+    assert c.get("/api/calls").status_code == 200

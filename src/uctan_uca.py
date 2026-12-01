@@ -62,7 +62,9 @@ def main() -> None:
     ap.add_argument("--sonuc", help="ayrıntılı sonuç json'u (varsayılan: <klasör>/uctan_uca_sonuc.json)")
     a = ap.parse_args()
 
-    c = httpx.Client(base_url=a.api, timeout=120)
+    import os
+    basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
+    c = httpx.Client(base_url=a.api, timeout=120, headers=basliklar)
     try:
         saglik = c.get("/api/saglik").json()
     except Exception as e:  # noqa: BLE001

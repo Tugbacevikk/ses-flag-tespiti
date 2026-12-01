@@ -51,4 +51,8 @@ class Ayarlar:
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
+    # Kimlik: API_ANAHTARI tam yetki (yükleme, düzeltme, yeniden flagleme); OKUR_ANAHTARI yalnız okuma (GET).
+    # İkisi de boşsa API AÇIK çalışır (yalnız geliştirme için; sağlık ucunda "kimlik": "kapali" görünür).
+    api_anahtari: str | None = field(default_factory=lambda: os.getenv("API_ANAHTARI") or None)
+    okur_anahtari: str | None = field(default_factory=lambda: os.getenv("OKUR_ANAHTARI") or None)
     cors: list[str] = field(default_factory=lambda: os.getenv("CORS", "http://localhost:5173").split(","))

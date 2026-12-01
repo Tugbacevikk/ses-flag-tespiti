@@ -22,6 +22,7 @@ Uçlar:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -34,7 +35,7 @@ from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
@@ -116,6 +117,28 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         kuyruk.kapat(bekle=False)
 
     app = FastAPI(title="Ses Flag Tespiti API", version="0.1.0", lifespan=yasam)
+    if not (a.api_anahtari or a.okur_anahtari):
+        log.warning("API_ANAHTARI tanımlı değil: API kimliksiz (açık) çalışıyor. Yalnız geliştirme için!")
+
+    @app.middleware("http")
+    async def kimlik(request, call_next):
+        """Authorization: Bearer <anahtar> ya da X-API-Key: <anahtar>. /api/saglik herkese açık."""
+        yol = request.url.path
+        if (not (a.api_anahtari or a.okur_anahtari) or request.method == "OPTIONS"
+                or not yol.startswith("/api/") or yol == "/api/saglik"):
+            return await call_next(request)
+        verilen = request.headers.get("x-api-key") or request.headers.get("authorization", "").removeprefix("Bearer ")
+        verilen = verilen.strip().encode()
+        if a.api_anahtari and hmac.compare_digest(verilen, a.api_anahtari.encode()):
+            return await call_next(request)
+        if a.okur_anahtari and hmac.compare_digest(verilen, a.okur_anahtari.encode()):
+            if request.method in ("GET", "HEAD"):
+                return await call_next(request)
+            return JSONResponse({"detail": "bu anahtar yalnız okuma yetkili"}, status_code=403)
+        return JSONResponse({"detail": "geçerli API anahtarı gerekli (Authorization: Bearer ...)"}, status_code=401,
+                            headers={"WWW-Authenticate": "Bearer"})
+
+    # CORS en dışta olsun (en son eklenen en dıştadır): 401 cevapları da tarayıcıya okunabilir gelsin
     app.add_middleware(CORSMiddleware, allow_origins=a.cors, allow_methods=["*"], allow_headers=["*"])
     app.state.ayarlar, app.state.oturum, app.state.kuyruk = a, Oturum, kuyruk
 
@@ -370,7 +393,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     def saglik():
         with Oturum() as s:
             s.execute(text("SELECT 1"))
-        d = {"durum": "ok", "kuyruk": kuyruk.durum()}
+        d = {"durum": "ok", "kuyruk": kuyruk.durum(),
+             "kimlik": "anahtar" if (a.api_anahtari or a.okur_anahtari) else "kapali"}
         if isleyici is not None:
             d |= {"stt_motoru": isleyici.stt.ad, "model_surumu": isleyici.flag.surum}
         return d
