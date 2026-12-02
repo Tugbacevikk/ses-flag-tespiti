@@ -20,14 +20,35 @@ from bilou import bilou_to_spans  # noqa: E402  (src/bilou.py)
 
 log = logging.getLogger(__name__)
 
-FLAGSIZ_ROLLER = ("TEMSILCI", "SISTEM")  # bu rollerin sözleri flag sayılmaz (SISTEM: IVR anonsu)
+# Hangi sözde hangi flag aranır:
+#  - SISTEM (IVR anonsu): hiçbiri (STT anonsu bozunca sahte küfür çıkıyordu).
+#  - TEMSİLCİ, kanal BİLİNİYORSA (stereo santral kaydı): yalnız KÜFÜR. "İptal talebinizi aldım" flag değildir,
+#    ama temsilcinin küfrü önemlidir.
+#  - TEMSİLCİ, konuşmacı ayırmayla TAHMİN EDİLMİŞSE (mono, kanal yok): hepsi. Ayırma müşteriyi temsilci
+#    sanabiliyor; o zaman müşterinin küfrü/şikâyeti kayboluyordu.
+#  - MÜŞTERİ / bilinmiyor: hepsi.
+# Flag'in kimden geldiği "konusmaci" alanında; arayüz temsilci flag'ini ayrıca gösterir.
+FLAGSIZ_ROLLER = ("SISTEM",)
+
+
+def aranan_turler(konusmaci: str, kanal: int | None) -> set[str] | None:
+    """Bu sözde görünür olacak flag türleri; None = hepsi."""
+    if konusmaci in FLAGSIZ_ROLLER:
+        return set()
+    if konusmaci == "TEMSILCI" and kanal is not None:
+        return {"KUFUR"}
+    return None
+
+
+def _gorunur(etiket: str, turler: set[str] | None) -> bool:
+    return etiket != "O" and (turler is None or etiket.split("-", 1)[-1] in turler)
 DUZELTME_KARARI = {"flag_sil": "yanlis", "flag_tur": "tur_degisti", "flag_ekle": "eksik", "flag_dogru": "dogru",
                    "konusmaci": "konusmaci"}
 
 
-def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict]) -> list[dict]:
-    """Bir sıranın kelime etiketlerinden (BILOU) flag kayıtları."""
-    if konusmaci in FLAGSIZ_ROLLER or not kelimeler:
+def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | None = None) -> list[dict]:
+    """Bir sıranın (görünür) kelime etiketlerinden (BILOU) flag kayıtları."""
+    if aranan_turler(konusmaci, kanal) == set() or not kelimeler:
         return []
     return [{"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
              "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
@@ -38,21 +59,20 @@ def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | N
                     tur: str | None = None, rol: str | None = None) -> None:
     """İnsan düzeltmesini bir sıraya uygular (sira: {"konusmaci", "kelimeler"}; yerinde değişir).
 
-    konusmaci : sıranın rolü değişir. Flag'siz role (temsilci/anons) geçen sıranın etiketleri "model_etiket"te
-                saklanır; müşteriye geri dönünce modelin bulduğu flag'ler geri gelir (model yeniden çalışmaz).
+    konusmaci : sıranın rolü değişir. Yeni rolde aranmayan türlerin etiketleri "model_etiket"te saklanır;
+                rol geri değişince modelin bulduğu flag'ler geri gelir (model yeniden çalışmaz).
     flag_sil  : aralığa değen öbek(ler) kalkar.  flag_tur / flag_ekle: aralık verilen türle etiketlenir
                 (değdiği eski öbekler önce kalkar, BILOU bozulmasın).  flag_dogru: değişiklik yok (yalnız kayıt)."""
     kel = [dict(k) for k in sira["kelimeler"]]
     if islem == "konusmaci":
         if not rol:
             raise ValueError("yeni konuşmacı gerekli")
+        turler = aranan_turler(rol, sira.get("kanal"))
         for k in kel:
-            if rol in FLAGSIZ_ROLLER:
-                if k.get("etiket", "O") != "O":
-                    k["model_etiket"] = k["etiket"]
-                k["etiket"] = "O"
-            elif "model_etiket" in k:
-                k["etiket"] = k.pop("model_etiket")
+            ham = k.pop("model_etiket", None) or k.get("etiket", "O")
+            k["etiket"] = ham if _gorunur(ham, turler) else "O"
+            if ham != "O" and k["etiket"] == "O":
+                k["model_etiket"] = ham
         sira["konusmaci"], sira["kelimeler"] = rol, kel
         return
     if bas is None or bit is None or not 0 <= bas <= bit < len(kel):
@@ -149,17 +169,16 @@ class Isleyici:
         etiketler = self.flag.etiketle([[k["metin"] for k in h["kelimeler"]] for h in ham])
         siralar, flagler = [], []
         for no, (h, et) in enumerate(zip(ham, etiketler)):
-            temsilci = h["konusmaci"] in FLAGSIZ_ROLLER
+            turler = aranan_turler(h["konusmaci"], h["kanal"])
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
             for k, e in zip(kel, et):
-                # kural: temsilci sözleri flag sayılmaz (etiket_kurallari.md). Modelin ham çıktısı
-                # hata analizi için "model_etiket"te kalır; görünen etiket O olur.
-                k["etiket"] = "O" if temsilci else e
-                if temsilci and e != "O":
+                # anons sözleri flag sayılmaz. Modelin ham çıktısı hata analizi için "model_etiket"te kalır.
+                k["etiket"] = e if _gorunur(e, turler) else "O"
+                if k["etiket"] != e:
                     k["model_etiket"] = e
             siralar.append({"no": no, "konusmaci": h["konusmaci"], "kanal": h["kanal"],
                             "bas": kel[0]["bas"], "bit": kel[-1]["bit"], "kelimeler": kel})
-            flagler.extend(sira_flaglari(no, h["konusmaci"], kel))
+            flagler.extend(sira_flaglari(no, h["konusmaci"], kel, h["kanal"]))
         return siralar, flagler
 
     def yeniden_flagle(self, cagri_id: str) -> dict:
@@ -183,7 +202,7 @@ class Isleyici:
                             duzeltme_uygula(siralar[d.pop("sira_no")], **d)
                         except ValueError:
                             log.warning("düzeltme uygulanamadı: %s", d)
-                flagler = [f for x in siralar for f in sira_flaglari(x["no"], x["konusmaci"], x["kelimeler"])]
+                flagler = [f for x in siralar for f in sira_flaglari(x["no"], x["konusmaci"], x["kelimeler"], x["kanal"])]
             s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))
             for x, yeni in zip(cagri.siralar, siralar):
                 x.kelimeler = yeni["kelimeler"]

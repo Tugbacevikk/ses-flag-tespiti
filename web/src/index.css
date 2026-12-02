@@ -247,6 +247,7 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 .flag-ust { display: flex; justify-content: space-between; align-items: center; }
 .rozet { font-size: 0.72rem; font-weight: 700; color: var(--renk); text-transform: uppercase; letter-spacing: 0.04em; }
 .flag-metin { font-size: 0.88rem; }
+.rozet .kim { color: var(--soluk); font-weight: 600; text-transform: none; letter-spacing: 0; }
 
 /* ---------- veri inceleme ---------- */
 .inceleme:focus { outline: none; }

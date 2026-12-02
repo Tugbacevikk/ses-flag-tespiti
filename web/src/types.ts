@@ -46,7 +46,7 @@ export interface Duzeltme {
 export type DuzeltmeIslemi = 'flag_sil' | 'flag_tur' | 'flag_ekle' | 'flag_dogru' | 'konusmaci'
 
 /** Bu rollerin sözleri flag sayılmaz */
-export const FLAGSIZ_ROLLER = ['TEMSILCI', 'SISTEM']
+export const FLAGSIZ_ROLLER = ['SISTEM'] // temsilci sözlerinde de flag aranır (konuşmacı ayırma yanılabiliyor)
 
 /** Arayüzün BILOU etiketlerinden türettiği flag */
 export interface Flag {

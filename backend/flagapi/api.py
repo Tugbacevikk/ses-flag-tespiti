@@ -44,7 +44,7 @@ from sqlalchemy import delete, func, select, text
 from .ayarlar import Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, baglan
 from .flag import FlagMotoru, flag_motoru_kur
-from .isleme import DUZELTME_KARARI, FLAGSIZ_ROLLER, Isleyici, duzeltme_uygula, sira_flaglari
+from .isleme import DUZELTME_KARARI, Isleyici, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
@@ -268,20 +268,22 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             sira = next((x for x in c.siralar if x.no == istek.sira_no), None)
             if sira is None:
                 raise HTTPException(404, "konuşma sırası bulunamadı")
-            d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler}
+            d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler, "kanal": sira.kanal}
             # modelin o aralıktaki asıl türü (rapordaki kesinlik hesabı için; flag kaydı yeniden kurulunca kaybolur)
-            model_tur = next((f["tur"] for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler)
+            model_tur = next((f["tur"] for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal)
                               if istek.kelime_bas is not None and istek.kelime_bit is not None
                               and f["kelime_bas"] <= istek.kelime_bit and f["kelime_bit"] >= istek.kelime_bas), None)
-            if istek.islem == "flag_ekle" and d["konusmaci"] in FLAGSIZ_ROLLER:
-                raise HTTPException(422, "temsilci/anons sözüne flag eklenmez; önce konuşmacıyı Müşteri yap")
+            izinli = aranan_turler(d["konusmaci"], d["kanal"])
+            if istek.islem in ("flag_ekle", "flag_tur") and izinli is not None and istek.tur not in izinli:
+                raise HTTPException(422, "anons sözüne flag eklenmez; önce konuşmacıyı düzelt" if not izinli else
+                                    "stereo kayıtta temsilci sözünde yalnız küfür flag'lenir")
             try:
                 duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci)
             except ValueError as e:
                 raise HTTPException(422, str(e)) from e
             sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
             s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
-            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler):
+            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
                 s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
             s.add(Inceleme(cagri_id=c.id, karar=DUZELTME_KARARI[istek.islem],
                            dogru_tur=istek.konusmaci if istek.islem == "konusmaci" else istek.tur,

@@ -7,7 +7,7 @@ import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTu
 const KABUL = '.wav,.mp3,.m4a,.ogg,.flac,.webm,.opus,.amr,audio/*'
 const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Temsilci', SISTEM: 'Anons', BILINMIYOR: 'Konuşmacı' }
 const ROLLER = ['MUSTERI', 'TEMSILCI', 'SISTEM'] as const
-const rolSinifi = (k: string) => (k === 'SISTEM' ? 'temsilci sistem' : FLAGSIZ_ROLLER.includes(k) ? 'temsilci' : 'musteri')
+const rolSinifi = (k: string) => (k === 'SISTEM' ? 'temsilci sistem' : k === 'TEMSILCI' ? 'temsilci' : 'musteri')
 
 export default function Analiz() {
   const [dosya, setDosya] = useState<File | null>(null)
@@ -313,7 +313,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
               {!secim ? (
                 <span>Eklenecek flag'in <b>ilk</b> kelimesine, sonra <b>son</b> kelimesine tıkla (tek kelimeyse bir kez).</span>
               ) : FLAGSIZ_ROLLER.includes(sonuc.siralar[secim.sira].konusmaci) ? (
-                <span>Bu sıra {KONUSMACI[sonuc.siralar[secim.sira].konusmaci]}; flag eklemek için önce konuşmacıyı Müşteri yap.</span>
+                <span>Bu sıra anons; flag eklemek için önce konuşmacıyı Müşteri ya da Temsilci yap.</span>
               ) : (
                 <>
                   <span className="secim-metin">“{sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')}”</span>
@@ -399,7 +399,10 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   >
                     <button className="flag-ana" onClick={() => git(f)}>
                       <span className="flag-ust">
-                        <span className="rozet">{FLAG_BILGI[f.tur].ad}</span>
+                        <span className="rozet">
+                          {FLAG_BILGI[f.tur].ad}
+                          {sonuc.siralar[f.siraIndex].konusmaci === 'TEMSILCI' && <span className="kim"> · temsilci</span>}
+                        </span>
                         <span className="zaman">{sureYaz(f.bas)}</span>
                       </span>
                       <span className="flag-metin">“{f.metin}”</span>

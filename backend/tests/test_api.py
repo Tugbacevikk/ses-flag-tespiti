@@ -354,8 +354,11 @@ def test_arayuz_duzeltmeleri(istemci):
         f2 = c.get(f"/api/calls/{cid}/flags").json()
         assert any(f["tur"] == "IADE" for f in f2) and not any(f["kelime_bas"] == bas and f["sira_no"] == no
                                                                and f["tur"] != "IADE" for f in f2)
-        # konuşmacı: temsilci yap → flag'ler gizlenir; müşteri yap → modelin flag'leri geri gelir
+        # temsilci sözünde de flag aranır (konuşmacı ayırma yanılabilir; temsilci küfrü de önemli)
         duzelt(islem="konusmaci", konusmaci="TEMSILCI")
+        assert {f["konusmaci"] for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == no} == {"TEMSILCI"}
+        # anons yap → flag'ler gizlenir, anonsa flag eklenmez; müşteri yap → modelin flag'leri geri gelir
+        duzelt(islem="konusmaci", konusmaci="SISTEM")
         assert not [f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == no]
         assert duzelt(islem="flag_ekle", kelime_bas=0, kelime_bit=0, tur="IADE").status_code == 422
         t3 = duzelt(islem="konusmaci", konusmaci="MUSTERI").json()

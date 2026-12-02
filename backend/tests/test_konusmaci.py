@@ -76,3 +76,18 @@ def test_mono_kayit_ayrilir(tmp_path):
         tr = c.get(f"/api/calls/{r['cagri_id']}/transcript").json()
     assert d["sureler"]["konusmaci_ayirma"] is True, d
     assert [s["konusmaci"] for s in tr["siralar"]] == ["TEMSILCI", "MUSTERI"]
+
+
+def test_hangi_sozde_hangi_flag():
+    from flagapi.isleme import aranan_turler, duzeltme_uygula
+
+    assert aranan_turler("SISTEM", None) == set()
+    assert aranan_turler("TEMSILCI", 1) == {"KUFUR"}      # stereo: kanal kesin, temsilcide yalnız küfür
+    assert aranan_turler("TEMSILCI", None) is None         # mono: rol tahmin, hepsi aranır
+    assert aranan_turler("MUSTERI", 0) is None
+    s = {"konusmaci": "MUSTERI", "kanal": 1, "kelimeler": [{"metin": "iptal", "etiket": "U-IPTAL"},
+                                                          {"metin": "lan", "etiket": "U-KUFUR"}]}
+    duzeltme_uygula(s, "konusmaci", rol="TEMSILCI")
+    assert [k["etiket"] for k in s["kelimeler"]] == ["O", "U-KUFUR"] and s["kelimeler"][0]["model_etiket"] == "U-IPTAL"
+    duzeltme_uygula(s, "konusmaci", rol="MUSTERI")
+    assert [k["etiket"] for k in s["kelimeler"]] == ["U-IPTAL", "U-KUFUR"]
