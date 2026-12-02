@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, cagriSil, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
+import { analizEt, cagriSil, duzelt, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
-import { FLAG_TURLERI, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
+import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
 
 const KABUL = '.wav,.mp3,.m4a,.ogg,.flac,.webm,.opus,.amr,audio/*'
-const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Temsilci', BILINMIYOR: 'Konuşmacı' }
+const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Temsilci', SISTEM: 'Anons', BILINMIYOR: 'Konuşmacı' }
+const ROLLER = ['MUSTERI', 'TEMSILCI', 'SISTEM'] as const
+const rolSinifi = (k: string) => (k === 'SISTEM' ? 'temsilci sistem' : FLAGSIZ_ROLLER.includes(k) ? 'temsilci' : 'musteri')
 
 export default function Analiz() {
   const [dosya, setDosya] = useState<File | null>(null)
@@ -135,6 +137,55 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
       setSilOnay(false)
     }
   }
+  // ---------------------------------------------------------- insan düzeltmeleri
+  const duzenlenebilir = !!sonuc.cagriId && !sonuc.ornek
+  const [calisiyor, setCalisiyor] = useState(false)
+  const [ekleMod, setEkleMod] = useState(false)
+  const [secim, setSecim] = useState<{ sira: number; bas: number; bit: number } | null>(null)
+  const siraNo = (i: number) => sonuc.siralar[i].no ?? i
+  async function uygula(govde: Parameters<typeof duzelt>[1], mesaj: string) {
+    if (!sonuc.cagriId) return
+    setCalisiyor(true)
+    try {
+      onGuncelle(await duzelt(sonuc.cagriId, govde))
+      setFlagMesaji(mesaj)
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCalisiyor(false)
+    }
+  }
+  function flagIslemi(f: Flag, islem: 'flag_dogru' | 'flag_sil' | 'flag_tur', tur?: FlagTuru) {
+    const mesaj = islem === 'flag_dogru' ? `Onaylandı: “${f.metin}”`
+      : islem === 'flag_sil' ? `Yanlış flag kaldırıldı: “${f.metin}”`
+      : `Tür değişti: “${f.metin}” → ${FLAG_BILGI[tur!].ad}`
+    setSeciliFlag(null)
+    uygula({ islem, sira_no: siraNo(f.siraIndex), kelime_bas: f.kelimeBas, kelime_bit: f.kelimeBit, tur }, mesaj)
+  }
+  function kelimeTikla(i: number, j: number, bas: number) {
+    if (!ekleMod) return saniyeyeGit(bas)
+    // ilk tıklama başlangıç; aynı sırada ikinci tıklama aralığı tamamlar; sonrakiler yeni seçim
+    setSecim((s) => s && s.sira === i && s.bas === s.bit && j !== s.bas
+      ? { sira: i, bas: Math.min(s.bas, j), bit: Math.max(s.bas, j) }
+      : { sira: i, bas: j, bit: j })
+  }
+  function flagEkle(tur: FlagTuru) {
+    if (!secim) return
+    const kel = sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')
+    uygula({ islem: 'flag_ekle', sira_no: siraNo(secim.sira), kelime_bas: secim.bas, kelime_bit: secim.bit, tur },
+      `Eklendi: ${FLAG_BILGI[tur].ad} “${kel}”`)
+    setSecim(null)
+  }
+  function rolDegistir(i: number, rol: (typeof ROLLER)[number]) {
+    uygula({ islem: 'konusmaci', sira_no: siraNo(i), konusmaci: rol }, `${sureYaz(sonuc.siralar[i].bas)} sırası artık: ${KONUSMACI[rol]}`)
+  }
+  const duzeltmeler = sonuc.duzeltmeler ?? []
+  const durumu = (f: Flag): 'onayli' | 'elle' | null => {
+    const ayni = duzeltmeler.filter((d) => d.sira_no === siraNo(f.siraIndex) && d.kelime_bas === f.kelimeBas && d.kelime_bit === f.kelimeBit)
+    if (ayni.some((d) => d.karar === 'eksik' || d.karar === 'tur_degisti')) return 'elle'
+    return ayni.some((d) => d.karar === 'dogru') ? 'onayli' : null
+  }
+
   const flagler = useMemo(() => flagleriCikar(sonuc), [sonuc])
   const [filtre, setFiltre] = useState<Set<FlagTuru>>(new Set(FLAG_TURLERI))
   const [zaman, setZaman] = useState(0)
@@ -190,6 +241,13 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             {sonuc.stt_motoru && ` · STT: ${sonuc.stt_motoru}`}
             {sonuc.model_surumu && sonuc.model_surumu !== 'yok' && ` · model: ${sonuc.model_surumu}`}
           </p>
+          {duzenlenebilir && (
+            <p className="kucuk soluk">
+              Düzeltmek için: flag kartındaki <b>✓ Doğru</b> / <b>✗ Yanlış</b> / <b>Tür</b>, konuşmacı adındaki
+              açılır liste, kaçan flag için <b>Eksik flag ekle</b>.
+              {duzeltmeler.length > 0 && ` · ${duzeltmeler.length} düzeltme kayıtlı`}
+            </p>
+          )}
           {flagMesaji && <p className="kucuk soluk" role="status">{flagMesaji}</p>}
           {sonuc.ornek && <p className="uyari">Bu bir ÖRNEK sonuçtur (uydurma çağrı), gerçek analiz değildir.</p>}
           {sonuc.model_surumu === 'yok' && (
@@ -204,6 +262,13 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             <button className="dugme ikincil" onClick={flagle} disabled={flagleniyor}
               title="Saklanmış metni şimdiki flag modeliyle yeniden etiketle; ses tekrar metne çevrilmez">
               {flagleniyor ? 'Flag\'leniyor…' : 'Yeniden flag\'le'}
+            </button>
+          )}
+          {duzenlenebilir && (
+            <button className={`dugme ikincil${ekleMod ? ' etkin' : ''}`} aria-pressed={ekleMod}
+              onClick={() => { setEkleMod(!ekleMod); setSecim(null) }}
+              title="Modelin kaçırdığı flag'i ekle: metinde ilk ve son kelimeye tıkla, sonra türü seç">
+              {ekleMod ? 'Eklemeyi bitir' : 'Eksik flag ekle'}
             </button>
           )}
           <button className="dugme ikincil" onClick={jsonIndir}>JSON indir</button>
@@ -242,34 +307,64 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
       </div>
 
       <div className="iki-sutun">
-        <section className="transkript" aria-label="Transkript">
+        <section className={`transkript${ekleMod ? ' ekle-mod' : ''}`} aria-label="Transkript">
+          {ekleMod && (
+            <div className="secim-cubugu" role="status">
+              {!secim ? (
+                <span>Eklenecek flag'in <b>ilk</b> kelimesine, sonra <b>son</b> kelimesine tıkla (tek kelimeyse bir kez).</span>
+              ) : FLAGSIZ_ROLLER.includes(sonuc.siralar[secim.sira].konusmaci) ? (
+                <span>Bu sıra {KONUSMACI[sonuc.siralar[secim.sira].konusmaci]}; flag eklemek için önce konuşmacıyı Müşteri yap.</span>
+              ) : (
+                <>
+                  <span className="secim-metin">“{sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')}”</span>
+                  {FLAG_TURLERI.map((t) => (
+                    <button key={t} className="mini" style={{ '--renk': FLAG_BILGI[t].renk } as React.CSSProperties}
+                      disabled={calisiyor} onClick={() => flagEkle(t)}>{FLAG_BILGI[t].ad}</button>
+                  ))}
+                  <button className="mini" onClick={() => setSecim(null)}>Vazgeç</button>
+                </>
+              )}
+            </div>
+          )}
           {sonuc.siralar.map((s, i) => (
             <div
               key={i}
               ref={(el) => { siraRef.current[i] = el }}
-              className={`sira ${s.konusmaci === 'TEMSILCI' ? 'temsilci' : 'musteri'} ${zaman >= s.bas && zaman <= s.bit ? 'calan' : ''}`}
+              className={`sira ${rolSinifi(s.konusmaci)} ${zaman >= s.bas && zaman <= s.bit ? 'calan' : ''}`}
             >
-              <button className="sira-bas" onClick={() => saniyeyeGit(s.bas)}>
-                <span className="konusmaci">{KONUSMACI[s.konusmaci] ?? s.konusmaci}</span>
-                <span className="zaman">{sureYaz(s.bas)}</span>
-              </button>
+              <div className="sira-bas">
+                {duzenlenebilir ? (
+                  <select className="konusmaci rol-sec" value={s.konusmaci} disabled={calisiyor}
+                    aria-label="Konuşmacıyı düzelt" title="Konuşmacı yanlışsa buradan düzelt"
+                    onChange={(e) => rolDegistir(i, e.target.value as (typeof ROLLER)[number])}>
+                    {!(ROLLER as readonly string[]).includes(s.konusmaci) && (
+                      <option value={s.konusmaci}>{KONUSMACI[s.konusmaci] ?? s.konusmaci}</option>
+                    )}
+                    {ROLLER.map((r) => <option key={r} value={r}>{KONUSMACI[r]}</option>)}
+                  </select>
+                ) : (
+                  <span className="konusmaci">{KONUSMACI[s.konusmaci] ?? s.konusmaci}</span>
+                )}
+                <button className="zaman zaman-dugme" onClick={() => saniyeyeGit(s.bas)}>{sureYaz(s.bas)}</button>
+              </div>
               <p className="sira-metin">
                 {gruplar(s.kelimeler.map((k) => k.etiket)).map((g) => {
                   const kelimeler = s.kelimeler.slice(g.bas, g.bit + 1).map((k, n) => {
                     const j = g.bas + n
+                    const secili = secim?.sira === i && j >= secim.bas && j <= secim.bit
                     return (
                       <span key={j}>
                         {n > 0 && ' '}
                         <span
-                          className={`kelime ${zaman >= k.bas && zaman < k.bit ? 'su-an' : ''}`}
-                          onClick={() => saniyeyeGit(k.bas)}
+                          className={`kelime ${zaman >= k.bas && zaman < k.bit ? 'su-an' : ''} ${secili ? 'secim' : ''}`}
+                          onClick={() => kelimeTikla(i, j, k.bas)}
                         >
                           {k.metin}
                         </span>
                       </span>
                     )
                   })
-                  const goster = g.tur && filtre.has(g.tur) && s.konusmaci !== 'TEMSILCI'
+                  const goster = g.tur && filtre.has(g.tur) && !FLAGSIZ_ROLLER.includes(s.konusmaci)
                   if (!g.tur || !goster) return <span key={g.bas}>{kelimeler} </span>
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
                   return (
@@ -294,21 +389,44 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
           <h3>Flag'ler <span className="soluk">({gorunen.length})</span></h3>
           {gorunen.length === 0 && <p className="soluk kucuk">Bu filtrede flag yok.</p>}
           <ol>
-            {gorunen.map((f, i) => (
-              <li key={i}>
-                <button
-                  className={`flag-satir ${seciliFlag === f ? 'secili' : ''}`}
-                  style={{ '--renk': FLAG_BILGI[f.tur].renk } as React.CSSProperties}
-                  onClick={() => git(f)}
-                >
-                  <span className="flag-ust">
-                    <span className="rozet">{FLAG_BILGI[f.tur].ad}</span>
-                    <span className="zaman">{sureYaz(f.bas)}</span>
-                  </span>
-                  <span className="flag-metin">“{f.metin}”</span>
-                </button>
-              </li>
-            ))}
+            {gorunen.map((f, i) => {
+              const d = duzenlenebilir ? durumu(f) : null
+              return (
+                <li key={i}>
+                  <div
+                    className={`flag-satir ${seciliFlag === f ? 'secili' : ''}`}
+                    style={{ '--renk': FLAG_BILGI[f.tur].renk } as React.CSSProperties}
+                  >
+                    <button className="flag-ana" onClick={() => git(f)}>
+                      <span className="flag-ust">
+                        <span className="rozet">{FLAG_BILGI[f.tur].ad}</span>
+                        <span className="zaman">{sureYaz(f.bas)}</span>
+                      </span>
+                      <span className="flag-metin">“{f.metin}”</span>
+                    </button>
+                    {duzenlenebilir && (
+                      <div className="flag-eylemler">
+                        {d ? (
+                          <span className="durum-rozet">{d === 'onayli' ? '✓ onaylandı' : 'elle düzeltildi'}</span>
+                        ) : (
+                          <button className="mini" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_dogru')}
+                            title="Bu flag doğru">✓ Doğru</button>
+                        )}
+                        <button className="mini" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_sil')}
+                          title="Bu flag yanlış: kaldır">✗ Yanlış</button>
+                        <select className="mini" value="" disabled={calisiyor} aria-label="Türü değiştir"
+                          onChange={(e) => e.target.value && flagIslemi(f, 'flag_tur', e.target.value as FlagTuru)}>
+                          <option value="">Tür…</option>
+                          {FLAG_TURLERI.filter((t) => t !== f.tur).map((t) => (
+                            <option key={t} value={t}>{FLAG_BILGI[t].ad}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </aside>
       </div>
@@ -346,7 +464,7 @@ function ZamanCizelgesi({ sonuc, flagler, zaman, onGit, onFlag }: {
         {sonuc.siralar.map((s, i) => (
           <div
             key={i}
-            className={`cizelge-sira ${s.konusmaci === 'TEMSILCI' ? 'temsilci' : 'musteri'}`}
+            className={`cizelge-sira ${rolSinifi(s.konusmaci)}`}
             style={{ left: yuzde(s.bas), width: yuzde(s.bit - s.bas) }}
           />
         ))}

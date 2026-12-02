@@ -26,11 +26,18 @@ TEMSILCI_KALIPLARI = re.compile(
     r"anlayışınız için|beklettiğim için|başka bir (isteğiniz|sorunuz) var mı|iyi günler dilerim|"
     r"teşekkür ederiz|kontrol ediyorum|yardımcı olayım|rica ederim efendim|hattan ayrılmayın|"
     r"(ekrandan|sistemden) (bilgilerinizi|kontrol)|bilgilerinize ulaş|probleminiz nedir|dinliyorum (beyefendi|hanımefendi)|"
-    r"(beyefendi|hanımefendi) (ben|size)|hatta kalın|aktarıyorum|"
-    # sesli yanıt sistemi (IVR) anonsları: müşteri değil
-    r"tuşuna bas|tuşlayın|kayıt altına alın|değerli müşterimiz|müşteri temsilcisiyle görüşmek için|"
-    r"hizmet kalitesi|bilgi almak için"
+    r"(beyefendi|hanımefendi) (ben|size)|hatta kalın|aktarıyorum"
 )
+# sesli yanıt sistemi (IVR) anonsları: ne müşteri ne temsilci. Konuşmacı ayırma anonsu çoğu zaman müşteriyle aynı
+# kümeye koyar (ikisi de "karşı taraf" sesi); bu yüzden rol küme düzeyinde değil SIRA düzeyinde bulunur.
+SISTEM_KALIPLARI = re.compile(
+    r"tuşuna bas|tuşlayın|tuşlay[ıi]n|kayıt altına alın|değerli müşteri(miz|lerimiz)|"
+    r"(müşteri )?temsilcisiyle görüşmek için|hizmet kalitesi|bilgi almak için|görüşmek için lütfen|"
+    r"yapacağınız görüşme|temsilcimize (aktar|bağla)|hattımız(ı|a) aradığınız|şu anda tüm temsilci"
+)
+# temsilcinin ilk karşılaması: bundan önceki konuşmalar çoğunlukla anons
+KARSILAMA = re.compile(r"nasıl yardımcı olabilirim|size nasıl yardımcı|hoş geldiniz|ben \w+ size|"
+                       r"dinliyorum (beyefendi|hanımefendi)")
 AJAN_YOGUNLUK = 2.0  # 100 kelimede en az bu kadar temsilci/IVR kalıbı → temsilci
 
 
@@ -112,3 +119,21 @@ def rolleri_bul(siralar: list[dict]) -> dict[int, str]:
     if ajan == set(nolar):  # herkes kalıp kullanmış: en az kullanan (yoğunluk) müşteri
         ajan.discard(min(nolar, key=lambda n: (isabet[n] / max(kelime[n], 1), -kelime[n])))
     return {n: "TEMSILCI" if n in ajan else "MUSTERI" for n in nolar}
+
+
+def rolleri_ata(siralar: list[dict]) -> list[str]:
+    """Her sıra için rol: "SISTEM" (IVR anonsu, flag aranmaz), "TEMSILCI", "MUSTERI" ya da "BILINMIYOR".
+
+    1) Anons kalıbı geçen sıra SISTEM. Temsilci karşılamadan ("nasıl yardımcı olabilirim") önce, bir anonsla aynı
+       kümede olan sıralar da SISTEM: STT anonsu parçalara böler, parçaların hepsinde kalıp geçmez
+       («artık yapacağınız görüşmelerde güven…», «bağlanıyorsunuz»).
+    2) Geri kalan sıralar rolleri_bul ile küme düzeyinde TEMSİLCİ / MÜŞTERİ olur."""
+    sistem = [bool(SISTEM_KALIPLARI.search(s["metin"].lower())) for s in siralar]
+    karsilama = next((s["bas"] for s in sorted(siralar, key=lambda x: x["bas"])
+                      if KARSILAMA.search(s["metin"].lower())), None)
+    if karsilama is not None:
+        anons_kumesi = {s["konusmaci_no"] for s, m in zip(siralar, sistem) if m and s["bas"] < karsilama}
+        sistem = [m or (s["bas"] < karsilama and s["konusmaci_no"] in anons_kumesi) for s, m in zip(siralar, sistem)]
+    kalan = [s for s, m in zip(siralar, sistem) if not m]
+    roller = rolleri_bul(kalan) if kalan else {}
+    return ["SISTEM" if m else roller.get(s["konusmaci_no"], "BILINMIYOR") for s, m in zip(siralar, sistem)]

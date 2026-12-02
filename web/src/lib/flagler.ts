@@ -1,10 +1,10 @@
-import type { AnalizSonucu, Flag, FlagTuru } from '../types'
+import { FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
 import { etiketlerdenSpanlar } from './bilou'
 
 export function flagleriCikar(sonuc: AnalizSonucu): Flag[] {
   const flagler: Flag[] = []
   sonuc.siralar.forEach((sira, siraIndex) => {
-    if (sira.konusmaci === 'TEMSILCI') return // kural: temsilci sözleri flag sayılmaz
+    if (FLAGSIZ_ROLLER.includes(sira.konusmaci)) return // kural: temsilci ve anons sözleri flag sayılmaz
     for (const s of etiketlerdenSpanlar(sira.kelimeler.map((k) => k.etiket))) {
       const kel = sira.kelimeler.slice(s.bas, s.bit + 1)
       flagler.push({

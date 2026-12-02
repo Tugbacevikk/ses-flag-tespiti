@@ -315,3 +315,52 @@ def test_maskeleme_analizde(istemci):
         assert d["sureler"]["maskelenen_kelime"] == 8
         kel = [k["metin"] for k in c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["siralar"][0]["kelimeler"]]
         assert kel == ["kart", "numaram"] + ["[NUMARA]"] * 8
+
+
+def test_arayuz_duzeltmeleri(istemci):
+    """Arayüzden düzeltme: flag sil / tür değiştir / ekle / onayla / konuşmacı değiştir; yeniden flag'lemede korunur."""
+    wav = ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], sure=8, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("d.wav", wav)}).json()
+        bekle(c, r["is_id"])
+        cid = r["cagri_id"]
+        tr = c.get(f"/api/calls/{cid}/transcript").json()
+        flagler = c.get(f"/api/calls/{cid}/flags").json()
+        ilk = flagler[0]
+        no, bas, bit = ilk["sira_no"], ilk["kelime_bas"], ilk["kelime_bit"]
+        sayi = len(flagler)
+
+        def duzelt(**k):
+            return c.post(f"/api/calls/{cid}/duzelt", json={"sira_no": no, **k})
+
+        # onay: değişiklik yok, rapora "doğru" olarak girer
+        assert duzelt(islem="flag_dogru", kelime_bas=bas, kelime_bit=bit).status_code == 200
+        # tür değiştir
+        yeni = duzelt(islem="flag_tur", kelime_bas=bas, kelime_bit=bit, tur="KUFUR").json()
+        assert yeni["siralar"][no]["kelimeler"][bas]["etiket"].endswith("-KUFUR")
+        assert any(f["tur"] == "KUFUR" and f["kelime_bas"] == bas for f in c.get(f"/api/calls/{cid}/flags").json())
+        # sil
+        duzelt(islem="flag_sil", kelime_bas=bas, kelime_bit=bit)
+        assert len(c.get(f"/api/calls/{cid}/flags").json()) == sayi - 1
+        # eksik flag ekle (sıranın son kelimesi)
+        son = len(tr["siralar"][no]["kelimeler"]) - 1
+        assert duzelt(islem="flag_ekle", kelime_bas=son, kelime_bit=son, tur="IADE").status_code == 200
+        assert any(f["tur"] == "IADE" for f in c.get(f"/api/calls/{cid}/flags").json())
+        # geçersiz aralık / tür eksik
+        assert duzelt(islem="flag_ekle", kelime_bas=0, kelime_bit=999, tur="IADE").status_code == 422
+        assert duzelt(islem="flag_tur", kelime_bas=0, kelime_bit=0).status_code == 422
+        # yeniden flag'leme düzeltmeleri geri almaz
+        c.post(f"/api/calls/{cid}/flagle")
+        f2 = c.get(f"/api/calls/{cid}/flags").json()
+        assert any(f["tur"] == "IADE" for f in f2) and not any(f["kelime_bas"] == bas and f["sira_no"] == no
+                                                               and f["tur"] != "IADE" for f in f2)
+        # konuşmacı: temsilci yap → flag'ler gizlenir; müşteri yap → modelin flag'leri geri gelir
+        duzelt(islem="konusmaci", konusmaci="TEMSILCI")
+        assert not [f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == no]
+        assert duzelt(islem="flag_ekle", kelime_bas=0, kelime_bit=0, tur="IADE").status_code == 422
+        t3 = duzelt(islem="konusmaci", konusmaci="MUSTERI").json()
+        assert t3["siralar"][no]["konusmaci"] == "MUSTERI"
+        assert [f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == no]
+        assert {d["karar"] for d in t3["duzeltmeler"]} == {"dogru", "tur_degisti", "yanlis", "eksik", "konusmaci"}
+        o = c.get("/api/reports/summary").json()
+        assert o["turler"][ilk["tur"]]["incelenen"] >= 2

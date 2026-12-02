@@ -183,8 +183,16 @@ kbd {
 }
 .sira { display: grid; grid-template-columns: 92px 1fr; gap: 0.75rem; padding: 0.7rem 0.6rem; border-radius: 8px; transition: background 0.2s; }
 .sira.calan { background: var(--yuzey-2); }
-.sira-bas { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 0.1rem; }
-.sira-bas:focus-visible { outline: 2px solid var(--iptal); }
+.sira-bas { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+.zaman-dugme { all: unset; cursor: pointer; }
+.zaman-dugme:focus-visible { outline: 2px solid var(--iptal); }
+.rol-sec {
+  font: inherit; font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em;
+  color: inherit; background: transparent; border: 1px solid transparent; border-radius: 6px;
+  padding: 0.05rem 0.15rem; margin-left: -0.2rem; cursor: pointer; max-width: 100%;
+}
+.rol-sec:hover, .rol-sec:focus-visible { border-color: var(--cizgi); background: var(--yuzey); }
+.sira.sistem .sira-metin { font-style: italic; }
 .konusmaci { font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
 .sira.temsilci .konusmaci, .veri-satir.temsilci .konusmaci { color: var(--soluk); }
 .zaman { font-family: var(--mono); font-size: 0.75rem; color: var(--soluk); font-variant-numeric: tabular-nums; }
@@ -217,6 +225,25 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
   background: var(--yuzey); border-left: 3px solid var(--renk);
 }
 .flag-satir:hover, .flag-satir.secili { background: var(--yuzey-2); }
+.flag-ana { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 0.25rem; }
+.flag-ana:focus-visible { outline: 2px solid var(--renk); outline-offset: 2px; border-radius: 4px; }
+.flag-eylemler { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.15rem; }
+.mini {
+  font: inherit; font-size: 0.74rem; padding: 0.15rem 0.45rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--cizgi); background: var(--yuzey); color: var(--metin);
+}
+.mini:hover:not(:disabled) { border-color: var(--renk, var(--soluk)); }
+.mini:disabled { opacity: 0.5; cursor: default; }
+.durum-rozet { font-size: 0.72rem; color: #2f9e5b; font-weight: 600; }
+.dugme.etkin { border-color: var(--metin); background: var(--yuzey-2); }
+.ekle-mod .kelime { cursor: crosshair; }
+.kelime.secim { background: color-mix(in srgb, var(--iptal) 22%, transparent); box-shadow: 0 2px 0 var(--iptal); }
+.secim-cubugu {
+  position: sticky; top: 64px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
+  padding: 0.55rem 0.7rem; margin-bottom: 0.5rem; border-radius: 8px; font-size: 0.86rem;
+  background: var(--yuzey-2); border: 1px solid var(--cizgi);
+}
+.secim-metin { font-weight: 600; margin-right: 0.3rem; }
 .flag-ust { display: flex; justify-content: space-between; align-items: center; }
 .rozet { font-size: 0.72rem; font-weight: 700; color: var(--renk); text-transform: uppercase; letter-spacing: 0.04em; }
 .flag-metin { font-size: 0.88rem; }

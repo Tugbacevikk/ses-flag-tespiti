@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from flagapi.konusmaci import KonusmaBolutu, birlestir, rolleri_bul  # noqa: E402
+from flagapi.konusmaci import KonusmaBolutu, birlestir, rolleri_ata, rolleri_bul  # noqa: E402
 
 
 def test_birlestir():
@@ -28,7 +28,21 @@ def test_ivr_ve_aktarilan_ikinci_temsilci():
          {"konusmaci_no": 1, "metin": "altmış dört liraya anlaştım yetmiş bir lira yapmışlar kendi kafalarına göre", "bas": 90},
          {"konusmaci_no": 2, "metin": "dinliyorum beyefendi probleminiz nedir", "bas": 100},
          {"konusmaci_no": 4, "metin": "çözülmesini istiyorum arkadaş", "bas": 120}]  # bölünmüş müşteri
-    assert rolleri_bul(s) == {0: "TEMSILCI", 1: "MUSTERI", 2: "TEMSILCI", 3: "TEMSILCI", 4: "MUSTERI"}
+    assert rolleri_ata(s) == ["SISTEM", "TEMSILCI", "MUSTERI", "TEMSILCI", "MUSTERI", "TEMSILCI", "MUSTERI"]
+
+
+def test_anons_musteriyle_ayni_kumede():
+    """Gerçek çağrı: konuşmacı ayırma IVR anonsunu müşteriyle aynı kümeye koydu; eskiden iki küme de kalıplı
+    olduğundan anons + müşteri kümesi MÜŞTERİ çıkıyordu (anons cümlelerinde yanlış küfür/şikâyet flag'i)."""
+    s = [{"konusmaci_no": 0, "metin": "bilgi almak için çalıntı bildirimi için temsilcisiyle görüşmek için lütfen", "bas": 0},
+         {"konusmaci_no": 0, "metin": "artık yapacağınız görüşmelerde güven", "bas": 17},
+         {"konusmaci_no": 0, "metin": "bağlayın bağımına kodumu", "bas": 22},
+         {"konusmaci_no": 0, "metin": "müşteri temsilcisiyle görüşmek için dilediğiniz zaman sıfır tuşuna basabilirs", "bas": 29},
+         {"konusmaci_no": 1, "metin": "iyi akşamlar nasıl yardımcı olabilirim", "bas": 49},
+         {"konusmaci_no": 0, "metin": "iyi akşamlar", "bas": 52},
+         {"konusmaci_no": 1, "metin": "kaydınızı aldım iyi günler dilerim", "bas": 60},
+         {"konusmaci_no": 0, "metin": "faturam yine yanlış gelmiş", "bas": 70}]
+    assert rolleri_ata(s) == ["SISTEM"] * 4 + ["TEMSILCI", "MUSTERI", "TEMSILCI", "MUSTERI"]
 
 
 def test_mono_kayit_ayrilir(tmp_path):

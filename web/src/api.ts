@@ -1,5 +1,5 @@
 import { demoAnaliz } from './demo'
-import type { AnalizSonucu, VeriSatiri } from './types'
+import type { AnalizSonucu, DuzeltmeIslemi, FlagTuru, VeriSatiri } from './types'
 
 /**
  * Backend adresi. Boşsa aynı adres kullanılır (geliştirmede Vite /api isteklerini localhost:8001'e aktarır,
@@ -153,4 +153,24 @@ export async function yenidenFlagle(cagriId: string): Promise<{ ozet: { eski_mod
   )
   const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
   return { ozet, sonuc: { ...sonuc, cagriId } }
+}
+
+/**
+ * İnsan düzeltmesi: flag'i sil / türünü değiştir / eksik flag ekle / doğru diye onayla / konuşmacıyı değiştir.
+ * Backend transkripti ve flag'leri hemen günceller, düzeltmeyi kaydeder (yeniden flag'lemede korunur).
+ */
+export async function duzelt(cagriId: string, govde: {
+  islem: DuzeltmeIslemi
+  sira_no: number
+  kelime_bas?: number
+  kelime_bit?: number
+  tur?: FlagTuru
+  konusmaci?: 'MUSTERI' | 'TEMSILCI' | 'SISTEM'
+}): Promise<AnalizSonucu> {
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/duzelt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(govde),
+  })
+  return { ...sonuc, cagriId }
 }

@@ -39,12 +39,12 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 
 from .ayarlar import Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, baglan
 from .flag import FlagMotoru, flag_motoru_kur
-from .isleme import Isleyici
+from .isleme import DUZELTME_KARARI, FLAGSIZ_ROLLER, Isleyici, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
@@ -69,6 +69,17 @@ class IncelemeIstegi(BaseModel):
     kelime_bas: int | None = Field(None, ge=0)
     kelime_bit: int | None = Field(None, ge=0)
     not_: str | None = Field(None, alias="not", max_length=2000)
+    inceleyen: str | None = Field(None, max_length=64)
+
+
+class DuzeltmeIstegi(BaseModel):
+    """Arayüzden insan düzeltmesi. Kelime aralığı sıranın kelime sırasıdır (0'dan, iki uç dahil)."""
+    islem: Literal["flag_sil", "flag_tur", "flag_ekle", "flag_dogru", "konusmaci"]
+    sira_no: int = Field(ge=0)
+    kelime_bas: int | None = Field(None, ge=0)
+    kelime_bit: int | None = Field(None, ge=0)
+    tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
+    konusmaci: Literal["MUSTERI", "TEMSILCI", "SISTEM"] | None = None
     inceleyen: str | None = Field(None, max_length=64)
 
 
@@ -239,7 +250,46 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             return {"dosya": c.dosya_adi, "sure": c.sure or 0, "stt_motoru": c.stt_motoru,
                     "model_surumu": c.model_surumu,
                     "siralar": [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "bas": x.bas,
-                                 "bit": x.bit, "kelimeler": x.kelimeler} for x in c.siralar]}
+                                 "bit": x.bit, "kelimeler": x.kelimeler} for x in c.siralar],
+                    "duzeltmeler": [{"karar": i.karar, "sira_no": i.sira_no, "kelime_bas": i.kelime_bas,
+                                     "kelime_bit": i.kelime_bit, "dogru_tur": i.dogru_tur}
+                                    for i in s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)
+                                                       .order_by(Inceleme.id))]}
+
+    @app.post("/api/calls/{cagri_id}/duzelt")
+    def duzelt(cagri_id: str, istek: DuzeltmeIstegi):
+        """İnsan düzeltmesi: flag sil / türünü değiştir / eksik flag ekle / doğru diye onayla / konuşmacıyı değiştir.
+        Transkript ve flag'ler hemen güncellenir; düzeltme incelemeler tablosuna da yazılır (ölçüm ve eğitim verisi
+        için) ve "Yeniden flag'le" sonrası tekrar uygulanır. Güncel transkripti döner."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            sira = next((x for x in c.siralar if x.no == istek.sira_no), None)
+            if sira is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler}
+            # modelin o aralıktaki asıl türü (rapordaki kesinlik hesabı için; flag kaydı yeniden kurulunca kaybolur)
+            model_tur = next((f["tur"] for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler)
+                              if istek.kelime_bas is not None and istek.kelime_bit is not None
+                              and f["kelime_bas"] <= istek.kelime_bit and f["kelime_bit"] >= istek.kelime_bas), None)
+            if istek.islem == "flag_ekle" and d["konusmaci"] in FLAGSIZ_ROLLER:
+                raise HTTPException(422, "temsilci/anons sözüne flag eklenmez; önce konuşmacıyı Müşteri yap")
+            try:
+                duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+            sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler):
+                s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+            s.add(Inceleme(cagri_id=c.id, karar=DUZELTME_KARARI[istek.islem],
+                           dogru_tur=istek.konusmaci if istek.islem == "konusmaci" else istek.tur,
+                           sira_no=sira.no, kelime_bas=istek.kelime_bas, kelime_bit=istek.kelime_bit,
+                           not_=f"model_tur:{model_tur}" if model_tur and istek.islem != "flag_ekle" else None,
+                           inceleyen=istek.inceleyen))
+            s.commit()
+        return transkript(cagri_id)
 
     @app.get("/api/calls/{cagri_id}/flags")
     def flagler(cagri_id: str):
@@ -313,6 +363,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 raise HTTPException(422, "bu karar için dogru_tur gerekli")
             if istek.karar == "eksik" and None in (istek.sira_no, istek.kelime_bas, istek.kelime_bit):
                 raise HTTPException(422, "eksik flag için sira_no, kelime_bas, kelime_bit gerekli")
+            if istek.flag_id is not None and istek.sira_no is None:  # yeniden flag'lemede tekrar uygulanabilsin
+                istek.sira_no, istek.kelime_bas, istek.kelime_bit = f.sira_no, f.kelime_bas, f.kelime_bit
             kayit = Inceleme(cagri_id=istek.cagri_id, flag_id=istek.flag_id, karar=istek.karar,
                              dogru_tur=istek.dogru_tur, sira_no=istek.sira_no, kelime_bas=istek.kelime_bas,
                              kelime_bit=istek.kelime_bit, not_=istek.not_, inceleyen=istek.inceleyen)
@@ -325,13 +377,19 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         with Oturum() as s:
             durumlar = dict(s.execute(select(Cagri.durum, func.count()).group_by(Cagri.durum)).all())
             flag_say = dict(s.execute(select(Flag.tur, func.count()).group_by(Flag.tur)).all())
-            karar = s.execute(select(Flag.tur, Inceleme.karar, func.count()).join(Flag, Inceleme.flag_id == Flag.id)
-                              .group_by(Flag.tur, Inceleme.karar)).all()
+            # incelenen flag'in türü: flag kaydından ya da (arayüz düzeltmesinde) incelemedeki "model_tur:" notundan
+            karar: dict[tuple[str, str], int] = {}
+            for i, ftur in s.execute(select(Inceleme, Flag.tur).outerjoin(Flag, Inceleme.flag_id == Flag.id)
+                                     .where(Inceleme.karar.in_(["dogru", "yanlis", "tur_degisti"]))).all():
+                tur = ftur or ((i.not_ or "").split("model_tur:", 1)[1].split()[0]
+                               if "model_tur:" in (i.not_ or "") else None)
+                if tur:
+                    karar[(tur, i.karar)] = karar.get((tur, i.karar), 0) + 1
             eksik = dict(s.execute(select(Inceleme.dogru_tur, func.count()).where(Inceleme.karar == "eksik")
                                    .group_by(Inceleme.dogru_tur)).all())
             tur_ozet = {}
             for t in TURLER:
-                k = {kr: n for tur, kr, n in karar if tur == t}
+                k = {kr: n for (tur, kr), n in karar.items() if tur == t}
                 dogru, incelenen = k.get("dogru", 0), sum(k.values())
                 tur_ozet[t] = {"flag": flag_say.get(t, 0), "incelenen": incelenen,
                                "kesinlik": round(dogru / incelenen, 3) if incelenen else None,

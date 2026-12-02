@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete
 
 from .ayarlar import KOK, Ayarlar
-from .db import Cagri, Flag, Is, Sira
+from .db import Cagri, Flag, Inceleme, Is, Sira
 from .flag import FlagMotoru
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
@@ -19,6 +19,67 @@ sys.path.insert(0, str(KOK / "src"))
 from bilou import bilou_to_spans  # noqa: E402  (src/bilou.py)
 
 log = logging.getLogger(__name__)
+
+FLAGSIZ_ROLLER = ("TEMSILCI", "SISTEM")  # bu rollerin sözleri flag sayılmaz (SISTEM: IVR anonsu)
+DUZELTME_KARARI = {"flag_sil": "yanlis", "flag_tur": "tur_degisti", "flag_ekle": "eksik", "flag_dogru": "dogru",
+                   "konusmaci": "konusmaci"}
+
+
+def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict]) -> list[dict]:
+    """Bir sıranın kelime etiketlerinden (BILOU) flag kayıtları."""
+    if konusmaci in FLAGSIZ_ROLLER or not kelimeler:
+        return []
+    return [{"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
+             "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
+            for sp in bilou_to_spans([k["metin"] for k in kelimeler], [k.get("etiket", "O") for k in kelimeler])]
+
+
+def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | None = None,
+                    tur: str | None = None, rol: str | None = None) -> None:
+    """İnsan düzeltmesini bir sıraya uygular (sira: {"konusmaci", "kelimeler"}; yerinde değişir).
+
+    konusmaci : sıranın rolü değişir. Flag'siz role (temsilci/anons) geçen sıranın etiketleri "model_etiket"te
+                saklanır; müşteriye geri dönünce modelin bulduğu flag'ler geri gelir (model yeniden çalışmaz).
+    flag_sil  : aralığa değen öbek(ler) kalkar.  flag_tur / flag_ekle: aralık verilen türle etiketlenir
+                (değdiği eski öbekler önce kalkar, BILOU bozulmasın).  flag_dogru: değişiklik yok (yalnız kayıt)."""
+    kel = [dict(k) for k in sira["kelimeler"]]
+    if islem == "konusmaci":
+        if not rol:
+            raise ValueError("yeni konuşmacı gerekli")
+        for k in kel:
+            if rol in FLAGSIZ_ROLLER:
+                if k.get("etiket", "O") != "O":
+                    k["model_etiket"] = k["etiket"]
+                k["etiket"] = "O"
+            elif "model_etiket" in k:
+                k["etiket"] = k.pop("model_etiket")
+        sira["konusmaci"], sira["kelimeler"] = rol, kel
+        return
+    if bas is None or bit is None or not 0 <= bas <= bit < len(kel):
+        raise ValueError(f"kelime aralığı geçersiz ({bas}-{bit}, sırada {len(kel)} kelime var)")
+    if islem == "flag_dogru":
+        return
+    if islem in ("flag_tur", "flag_ekle") and not tur:
+        raise ValueError("flag türü gerekli")
+    for sp in bilou_to_spans([k["metin"] for k in kel], [k.get("etiket", "O") for k in kel]):
+        if sp["bas"] <= bit and sp["bit"] >= bas:
+            for j in range(sp["bas"], sp["bit"] + 1):
+                kel[j]["etiket"] = "O"
+    if islem in ("flag_tur", "flag_ekle"):
+        for j in range(bas, bit + 1):
+            on = "U" if bas == bit else "B" if j == bas else "L" if j == bit else "I"
+            kel[j]["etiket"] = f"{on}-{tur}"
+    sira["kelimeler"] = kel
+
+
+def _inceleme_islemi(i: Inceleme) -> dict | None:
+    """Kayıtlı bir incelemeyi (yeniden flag'lemeden sonra tekrar uygulanacak) düzeltme işlemine çevirir."""
+    if i.sira_no is None or i.kelime_bas is None or i.kelime_bit is None:
+        return None
+    islem = {"yanlis": "flag_sil", "tur_degisti": "flag_tur", "eksik": "flag_ekle"}.get(i.karar)
+    if islem is None:
+        return None
+    return {"islem": islem, "sira_no": i.sira_no, "bas": i.kelime_bas, "bit": i.kelime_bit, "tur": i.dogru_tur}
 
 
 class Isleyici:
@@ -88,7 +149,7 @@ class Isleyici:
         etiketler = self.flag.etiketle([[k["metin"] for k in h["kelimeler"]] for h in ham])
         siralar, flagler = [], []
         for no, (h, et) in enumerate(zip(ham, etiketler)):
-            temsilci = h["konusmaci"] == "TEMSILCI"
+            temsilci = h["konusmaci"] in FLAGSIZ_ROLLER
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
             for k, e in zip(kel, et):
                 # kural: temsilci sözleri flag sayılmaz (etiket_kurallari.md). Modelin ham çıktısı
@@ -98,13 +159,7 @@ class Isleyici:
                     k["model_etiket"] = e
             siralar.append({"no": no, "konusmaci": h["konusmaci"], "kanal": h["kanal"],
                             "bas": kel[0]["bas"], "bit": kel[-1]["bit"], "kelimeler": kel})
-            if temsilci:
-                continue
-            for sp in bilou_to_spans([k["metin"] for k in kel], et):
-                flagler.append({"sira_no": no, "tur": sp["tur"], "metin": sp["metin"],
-                                "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
-                                "bas": kel[sp["bas"]]["bas"], "bit": kel[sp["bit"]]["bit"],
-                                "konusmaci": h["konusmaci"]})
+            flagler.extend(sira_flaglari(no, h["konusmaci"], kel))
         return siralar, flagler
 
     def yeniden_flagle(self, cagri_id: str) -> dict:
@@ -118,6 +173,17 @@ class Isleyici:
             eski = {(f.sira_no, f.kelime_bas, f.kelime_bit, f.tur) for f in cagri.flagler}
             ham = [{"konusmaci": x.konusmaci, "kanal": x.kanal, "kelimeler": x.kelimeler} for x in cagri.siralar]
             siralar, flagler = self.flag_asamasi(ham)
+            # insan düzeltmeleri yeni modelin çıktısının üstüne yeniden uygulanır (elle silinen flag geri gelmez)
+            incelemeler = s.query(Inceleme).filter(Inceleme.cagri_id == cagri_id).order_by(Inceleme.id).all()
+            islemler = [x for x in map(_inceleme_islemi, incelemeler) if x]
+            if islemler:
+                for d in islemler:
+                    if d["sira_no"] < len(siralar):
+                        try:
+                            duzeltme_uygula(siralar[d.pop("sira_no")], **d)
+                        except ValueError:
+                            log.warning("düzeltme uygulanamadı: %s", d)
+                flagler = [f for x in siralar for f in sira_flaglari(x["no"], x["konusmaci"], x["kelimeler"])]
             s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))
             for x, yeni in zip(cagri.siralar, siralar):
                 x.kelimeler = yeni["kelimeler"]
@@ -132,7 +198,7 @@ class Isleyici:
 
     def _mono_ayirarak(self, ornekler) -> list[dict]:
         """Mono: konuşmacı ayırma → her bölüt STT → rol (temsilci kalıplarından)."""
-        from .konusmaci import rolleri_bul
+        from .konusmaci import rolleri_ata
 
         ham = []
         for b in self.ayirici.ayir(ornekler):
@@ -142,9 +208,9 @@ class Isleyici:
                             "metin": " ".join(k.metin for k in kelimeler),
                             "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
                                            "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
-        roller = rolleri_bul(ham)
-        for h in ham:
-            h["konusmaci"] = roller[h.pop("konusmaci_no")]
+        for h, rol in zip(ham, rolleri_ata(ham)):
+            h["konusmaci"] = rol
+            h.pop("konusmaci_no")
             h.pop("metin")
         return ham
 

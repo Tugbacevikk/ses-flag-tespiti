@@ -15,7 +15,8 @@ export interface Kelime {
 }
 
 export interface Sira {
-  konusmaci: string // "MUSTERI" | "TEMSILCI" | "SPEAKER_00" ...
+  no?: number // backend'deki sıra numarası (düzeltme isteklerinde kullanılır)
+  konusmaci: string // "MUSTERI" | "TEMSILCI" | "SISTEM" (IVR anonsu) | "BILINMIYOR" ...
   bas: number
   bit: number
   kelimeler: Kelime[]
@@ -30,7 +31,22 @@ export interface AnalizSonucu {
   model_surumu?: string // "yok" → flag modeli yüklü değil, flag üretilmedi
   cagriId?: string
   ornek?: boolean // demo verisi (gerçek analiz değil)
+  duzeltmeler?: Duzeltme[] // insan düzeltmeleri / onayları (backend incelemeler tablosu)
 }
+
+/** Arayüzden yapılan düzeltmenin kaydı */
+export interface Duzeltme {
+  karar: 'dogru' | 'yanlis' | 'tur_degisti' | 'eksik' | 'konusmaci'
+  sira_no: number | null
+  kelime_bas: number | null
+  kelime_bit: number | null
+  dogru_tur: string | null
+}
+
+export type DuzeltmeIslemi = 'flag_sil' | 'flag_tur' | 'flag_ekle' | 'flag_dogru' | 'konusmaci'
+
+/** Bu rollerin sözleri flag sayılmaz */
+export const FLAGSIZ_ROLLER = ['TEMSILCI', 'SISTEM']
 
 /** Arayüzün BILOU etiketlerinden türettiği flag */
 export interface Flag {
