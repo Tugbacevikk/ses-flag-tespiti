@@ -208,6 +208,7 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
                         num_attention_heads=max(1, boyut // 64), intermediate_size=boyut * 4,
                         max_position_embeddings=130, pad_token_id=tok.pad_token_id)
     model = BertForMaskedLM(config)  # rastgele ağırlıklar: hiçbir hazır model kullanılmaz
+    bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     print(f"model: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M parametre · eğitim {len(veri)} satır "
           f"· doğrulama {len(dogrulama)} · süre sınırı {saat} saat · cihaz {'GPU' if torch.cuda.is_available() else 'CPU'}")
     args = TrainingArguments(
@@ -221,7 +222,8 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
         warmup_steps=max(1, (adim or 100000) // 16), num_train_epochs=10, max_steps=adim or -1,
         lr_scheduler_type="linear",
         eval_strategy="steps", eval_steps=olcum_adimi, save_steps=olcum_adimi, save_total_limit=2, logging_steps=500,
-        fp16=torch.cuda.is_available(), dataloader_num_workers=0, report_to=[])
+        # bf16 (RTX 30xx ve sonrası destekler) fp16'dan kararlı: ilk eğitimde gradyan 1.3e4'e sıçradı
+        bf16=bf16, fp16=torch.cuda.is_available() and not bf16, dataloader_num_workers=0, report_to=[])
     trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
                       data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
                       callbacks=[SureSiniri(saat).cb, KotuGidisKontrolu(kontrol_adimi, kontrol_kayip).cb])
