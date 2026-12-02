@@ -79,7 +79,7 @@ def main() -> None:
         sonuc[m] = {**skorla(satirlar, tahmin), "ms": ms}
 
     adlar = [Path(m).name for m in a.modeller]
-    gen = max(14, *(len(x) for x in adlar))
+    gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
           + ", ".join(f"{t} {sonuc[a.modeller[0]]['gercek'][t]}" for t in TURLER))
     print(f"{'':24s}" + "".join(f"{x:>{gen}s}" for x in adlar))

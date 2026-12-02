@@ -245,9 +245,21 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             <p className="kucuk soluk">
               Düzeltmek için: flag kartındaki <b>✓ Doğru</b> / <b>✗ Yanlış</b> / <b>Tür</b>, konuşmacı adındaki
               açılır liste, kaçan flag için <b>Eksik flag ekle</b>.
-              {duzeltmeler.length > 0 && ` · ${duzeltmeler.length} düzeltme kayıtlı`}
             </p>
           )}
+          {duzenlenebilir && (() => {
+            const say = (k: string) => duzeltmeler.filter((d) => d.karar === k).length
+            const dogru = say('dogru'), yanlis = say('yanlis'), tur = say('tur_degisti'), eksik = say('eksik')
+            if (dogru + yanlis + tur + eksik === 0) return null
+            const bulunan = dogru + yanlis + tur
+            return (
+              <p className="kucuk" role="status">
+                Bu çağrıdaki incelemen: {dogru} doğru · {yanlis} yanlış · {tur} türü yanlış · {eksik} kaçırılmış
+                {bulunan > 0 && <> → modelin incelenen flag'lerinde isabeti <b>%{Math.round((100 * dogru) / bulunan)}</b></>}
+                {say('konusmaci') > 0 && ` · ${say('konusmaci')} konuşmacı düzeltmesi`}
+              </p>
+            )
+          })()}
           {flagMesaji && <p className="kucuk soluk" role="status">{flagMesaji}</p>}
           {sonuc.ornek && <p className="uyari">Bu bir ÖRNEK sonuçtur (uydurma çağrı), gerçek analiz değildir.</p>}
           {sonuc.model_surumu === 'yok' && (
