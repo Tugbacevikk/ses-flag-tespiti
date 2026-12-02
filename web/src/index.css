@@ -333,3 +333,6 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 .kayit-durumu.kaydedildi { color: #2f9e5b; }
 .kayit-durumu.hata { color: var(--kufur); }
 .dugme:disabled { opacity: 0.6; cursor: default; }
+
+.dugme.ikincil.tehlike { border-color: var(--kufur); color: var(--kufur); }
+.alt-bilgi { padding: 1rem 1.5rem 1.5rem; font-size: 0.75rem; color: var(--soluk); text-align: center; }

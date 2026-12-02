@@ -1,0 +1,26 @@
+# Atıflar ve lisanslar
+
+Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kaynak belirtmeyi şart koşanlar burada listelenir;
+ürün arayüzünde de kısa atıf gösterilir.
+
+## Çalışma anında kullanılan modeller
+
+| Bileşen | Kaynak | Lisans | Not |
+|---|---|---|---|
+| Ses tanıma: mihu turkish-stt-66m-v2 | https://huggingface.co/mihuai/turkish-stt-66m-v2 | mihu Community License | **Powered by mihu.** Yıllık geliri 500.000 USD üzerindeki kuruluşlarda ticari kullanım için ayrı anlaşma gerekir; çıktıları rakip ses modeli eğitmek için kullanılamaz. |
+| Konuşmacı bölütleme: pyannote segmentation-3.0 | https://huggingface.co/pyannote/segmentation-3.0 | MIT | sherpa-onnx dönüşümü |
+| Konuşmacı gömmesi: WeSpeaker ResNet34 (VoxCeleb) | https://github.com/wenet-e2e/wespeaker | CC BY 4.0 (VoxCeleb verisinden) | |
+| Flag modeli (v1–v3) temeli: BERTurk | https://huggingface.co/dbmdz/bert-base-turkish-cased | MIT | kendi dil modelimiz bunun yerine geçecek |
+| sherpa-onnx, ONNX Runtime, Transformers, FastAPI | ilgili depolar | Apache-2.0 / MIT | |
+
+## Eğitim verileri
+
+| Veri | Kaynak | Lisans |
+|---|---|---|
+| YODAS (Türkçe altyazı + ses) | https://huggingface.co/datasets/espnet/yodas | CC BY 3.0 |
+| nanelimon şikâyet metinleri | https://huggingface.co/datasets/nanelimon/complaint-classification-dataset | Apache-2.0 |
+| OffensEval-TR 2020 | https://huggingface.co/datasets/stefan-it/offenseval2020_tr | CC BY 2.0 |
+| Yapay diyaloglar ve etiketler | Gemini API ile üretildi | Google Gemini API kullanım şartları |
+
+Kendi dil modelimiz (`modeller/kendi-dil-modeli`) yukarıdaki verilerin metinleriyle sıfırdan eğitilmiştir; hazır model
+ağırlığı içermez.

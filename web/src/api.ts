@@ -141,6 +141,11 @@ export async function veriKaydet(ad: string, satirlar: VeriSatiri[]): Promise<{ 
   })
 }
 
+/** KVKK silme talebi: çağrının sesi, metni, flag'leri ve incelemeleri kalıcı olarak silinir. */
+export async function cagriSil(cagriId: string): Promise<void> {
+  await istek(`/api/calls/${cagriId}`, { method: 'DELETE' })
+}
+
 /** Saklanmış metni şimdiki flag modeliyle yeniden etiketler (ses yeniden metne çevrilmez), güncel transkripti döner. */
 export async function yenidenFlagle(cagriId: string): Promise<{ ozet: { eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }; sonuc: AnalizSonucu }> {
   const ozet = await istek<{ eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }>(

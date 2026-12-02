@@ -192,7 +192,7 @@ class KotuGidisKontrolu:
 
 def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float,
          adim: int | None = None, olcum_adimi: int = 10000, birikim: int = 1,
-         kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5) -> None:
+         kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5, devam: bool = False) -> None:
     import torch
     from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
                               PreTrainedTokenizerFast, Trainer, TrainingArguments, set_seed)
@@ -227,7 +227,14 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
     trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
                       data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
                       callbacks=[SureSiniri(saat).cb, KotuGidisKontrolu(kontrol_adimi, kontrol_kayip).cb])
-    trainer.train()
+    nokta = None
+    if devam:
+        noktalar = sorted((CIKTI / "kontrol_noktalari").glob("checkpoint-*"), key=lambda x: int(x.name.split("-")[1]))
+        if not noktalar:
+            sys.exit("devam edilecek kayıt yok (modeller/kendi-dil-modeli/kontrol_noktalari boş)")
+        nokta = str(noktalar[-1])
+        print(f"kaldığı yerden devam: {nokta} (adım {noktalar[-1].name.split('-')[1]}); --adim ve --birikim AYNI olmalı")
+    trainer.train(resume_from_checkpoint=nokta)
     sonuc = trainer.evaluate()
     trainer.save_model(str(CIKTI))
     tok.save_pretrained(CIKTI)
@@ -266,6 +273,9 @@ def main() -> None:
     e.add_argument("--adim", type=int, help="toplam güncelleme adımı (öğrenme oranı bunda sıfıra iner). Öneri: "
                    "saniyedeki adım ÷ birikim × saat × 3600 × 0,9 (ör. 17 ÷ 4 × 10 × 3600 × 0,9 ≈ 137000)")
     e.add_argument("--olcum-adimi", type=int, default=10000, help="kaç adımda bir doğrulama + kayıt")
+    e.add_argument("--devam", action="store_true",
+                   help="son kayıt noktasından sürdür (kesinti ya da erken durma sonrası); diğer ayarlar aynı kalmalı. "
+                        "--saat yeniden sayılır; erken durmadan sonra --kontrol-kayip'ı gevşet")
     a = ap.parse_args()
     if a.adim == "derlem":
         derlem(a.yodas, a.en_cok_dosya)
@@ -274,7 +284,7 @@ def main() -> None:
     else:
         katman, boyut = BOYLAR[a.boy]
         egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani,
-             a.adim, a.olcum_adimi, a.birikim, a.kontrol_adimi, a.kontrol_kayip)
+             a.adim, a.olcum_adimi, a.birikim, a.kontrol_adimi, a.kontrol_kayip, a.devam)
 
 
 if __name__ == "__main__":

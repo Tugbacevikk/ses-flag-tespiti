@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
+import { analizEt, cagriSil, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -120,6 +120,21 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
       setFlagleniyor(false)
     }
   }
+  const [silOnay, setSilOnay] = useState(false)
+  async function sil() {
+    if (!sonuc.cagriId) return
+    if (!silOnay) {
+      setSilOnay(true) // ilk tıklama: onay iste (yanlışlıkla silinmesin)
+      return
+    }
+    try {
+      await cagriSil(sonuc.cagriId)
+      onYeni()
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+      setSilOnay(false)
+    }
+  }
   const flagler = useMemo(() => flagleriCikar(sonuc), [sonuc])
   const [filtre, setFiltre] = useState<Set<FlagTuru>>(new Set(FLAG_TURLERI))
   const [zaman, setZaman] = useState(0)
@@ -192,6 +207,12 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             </button>
           )}
           <button className="dugme ikincil" onClick={jsonIndir}>JSON indir</button>
+          {sonuc.cagriId && (
+            <button className={`dugme ikincil${silOnay ? ' tehlike' : ''}`} onClick={sil} onBlur={() => setSilOnay(false)}
+              title="KVKK silme talebi: ses, metin ve flag'ler sunucudan kalıcı olarak silinir">
+              {silOnay ? 'Emin misin? Tekrar tıkla' : 'Çağrıyı sil'}
+            </button>
+          )}
           <button className="dugme" onClick={onYeni}>Yeni analiz</button>
         </div>
       </div>
