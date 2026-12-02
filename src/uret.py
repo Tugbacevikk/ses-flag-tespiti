@@ -304,6 +304,8 @@ def main() -> None:
     ap.add_argument("--sicaklik", type=float, default=0.8)
     ap.add_argument("--kaliplar", default=str(KOK / "data/sozluk/hakaret_kaliplari.txt"))
     ap.add_argument("--kufur-ekleme-yok", action="store_true", help="hakaret kalıbı eklemeyi kapat")
+    ap.add_argument("--tur", help="yalnız bu flag türünü içeren senaryolar (ör. IADE: yeni türe veri eklemek için)")
+    ap.add_argument("--onek", default="dlg", help="kayıt kimliği öneki; ayrı dosyaya üretirken çakışmasın (ör. iade)")
     args = ap.parse_args()
 
     diyalog_modeli = os.getenv("LLM_MODEL", "qwen2.5:7b")
@@ -315,13 +317,19 @@ def main() -> None:
     cikti = Path(args.cikti)
     cikti.parent.mkdir(parents=True, exist_ok=True)
     mevcut = sum(1 for _ in cikti.open(encoding="utf-8")) if cikti.exists() else 0
+    def sec() -> dict:
+        while True:
+            s = senaryo_uret(rng)
+            if not args.tur or args.tur in s["flagler"]:
+                return s
+
     for _ in range(mevcut):  # kaldığı yerden devam: aynı senaryoları atla
-        senaryo_uret(rng)
+        sec()
 
     basarili = hatali = 0
     with cikti.open("a", encoding="utf-8") as f:
         for i in range(mevcut, mevcut + args.adet):
-            s = senaryo_uret(rng)
+            s = sec()
             t = time.time()
             try:
                 sonuc = tekrarla(lambda: diyalog_uret(llm, diyalog_modeli, etiket_modeli, s, kaliplar, rng))
@@ -333,7 +341,7 @@ def main() -> None:
                 hatali += 1
                 print(f"[{i}] BAŞARISIZ {s['sektor']} / {s['flagler']}")
                 continue
-            kayit = {"id": f"dlg_{i:05d}", "senaryo": s, "diyalog_modeli": diyalog_modeli,
+            kayit = {"id": f"{args.onek}_{i:05d}", "senaryo": s, "diyalog_modeli": diyalog_modeli,
                      "etiket_modeli": etiket_modeli, **sonuc}
             f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
             f.flush()
