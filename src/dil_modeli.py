@@ -197,7 +197,7 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
     set_seed(42)
     tok = PreTrainedTokenizerFast.from_pretrained(SOZLUK)
     veri = SatirVeri(DERLEM, tok, 128, en_cok_satir)
-    ayrim = max(200, len(veri) // 200)
+    ayrim = min(max(200, len(veri) // 200), max(1, len(veri) // 10))  # küçük derlemde eğitim boş kalmasın
     dogrulama = SatirVeri.__new__(SatirVeri)
     dogrulama.satirlar, dogrulama.tok, dogrulama.max = veri.satirlar[:ayrim], tok, 128
     veri.satirlar = veri.satirlar[ayrim:]
