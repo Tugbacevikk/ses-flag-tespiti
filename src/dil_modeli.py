@@ -176,9 +176,12 @@ class KotuGidisKontrolu:
         from transformers import TrainerCallback
 
         class _C(TrainerCallback):
+            durdu = False
+
             def on_evaluate(self, args, state, control, metrics=None, **kw):
                 kayip = (metrics or {}).get("eval_loss")
-                if kayip is not None and state.global_step >= kontrol_adimi and kayip > esik:
+                if kayip is not None and state.global_step >= kontrol_adimi and kayip > esik and not self.durdu:
+                    self.durdu = True
                     print(f"\n!!! {state.global_step}. adımda doğrulama kaybı {kayip:.2f} > {esik}: model öğrenmiyor "
                           "(sık kelimeleri tahmin etmeye takıldı). Eğitim durduruldu; öğrenme oranını düşürüp tekrar dene.")
                     control.should_training_stop = True
