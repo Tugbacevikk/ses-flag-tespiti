@@ -168,8 +168,28 @@ class SureSiniri:
         self.cb = _C()
 
 
+class KotuGidisKontrolu:
+    """Ön eğitim 'takılırsa' (kayıp sık kelimeleri ezberleme düzeyinde kalırsa) saatlerce boşuna çalışmasın:
+    kontrol adımından sonraki ilk doğrulamada kayıp eşiğin üstündeyse eğitimi durdurur ve nedenini yazar."""
+
+    def __init__(self, kontrol_adimi: int, esik: float):
+        from transformers import TrainerCallback
+
+        class _C(TrainerCallback):
+            def on_evaluate(self, args, state, control, metrics=None, **kw):
+                kayip = (metrics or {}).get("eval_loss")
+                if kayip is not None and state.global_step >= kontrol_adimi and kayip > esik:
+                    print(f"\n!!! {state.global_step}. adımda doğrulama kaybı {kayip:.2f} > {esik}: model öğrenmiyor "
+                          "(sık kelimeleri tahmin etmeye takıldı). Eğitim durduruldu; öğrenme oranını düşürüp tekrar dene.")
+                    control.should_training_stop = True
+                return control
+
+        self.cb = _C()
+
+
 def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float,
-         adim: int | None = None, olcum_adimi: int = 10000) -> None:
+         adim: int | None = None, olcum_adimi: int = 10000, birikim: int = 1,
+         kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5) -> None:
     import torch
     from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
                               PreTrainedTokenizerFast, Trainer, TrainingArguments, set_seed)
@@ -190,15 +210,18 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
     args = TrainingArguments(
         output_dir=str(CIKTI / "kontrol_noktalari"), per_device_train_batch_size=batch,
         per_device_eval_batch_size=batch, learning_rate=ogrenme_orani, weight_decay=0.01,
+        # büyük toplu (birikim) + RoBERTa ön eğitim ayarları (beta2 0,98, eps 1e-6): sıfırdan BERT eğitiminde
+        # yüksek öğrenme oranıyla "takılma" (kaybın ~8'de kalması) riskini azaltır; gradyan 1'de kırpılır
+        gradient_accumulation_steps=birikim, adam_beta2=0.98, adam_epsilon=1e-6, max_grad_norm=1.0,
         # adim verilirse öğrenme oranı tam o adımda sıfıra iner: süre sınırına göre ayarla (hız × saniye),
         # yoksa eğitim süre dolunca öğrenme oranı hâlâ yüksekken kesilir
-        warmup_steps=min(10000, (adim or 100000) // 20), num_train_epochs=10, max_steps=adim or -1,
+        warmup_steps=max(1, (adim or 100000) // 16), num_train_epochs=10, max_steps=adim or -1,
         lr_scheduler_type="linear",
         eval_strategy="steps", eval_steps=olcum_adimi, save_steps=olcum_adimi, save_total_limit=2, logging_steps=500,
         fp16=torch.cuda.is_available(), dataloader_num_workers=0, report_to=[])
     trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
                       data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
-                      callbacks=[SureSiniri(saat).cb])
+                      callbacks=[SureSiniri(saat).cb, KotuGidisKontrolu(kontrol_adimi, kontrol_kayip).cb])
     trainer.train()
     sonuc = trainer.evaluate()
     trainer.save_model(str(CIKTI))
@@ -230,9 +253,13 @@ def main() -> None:
     e.add_argument("--katman", type=int)
     e.add_argument("--boyut", type=int)
     e.add_argument("--en-cok-satir", type=int, help="derlemden en çok bu kadar satır (deneme için)")
-    e.add_argument("--ogrenme-orani", type=float, default=5e-4)
-    e.add_argument("--adim", type=int, help="toplam eğitim adımı (öğrenme oranı bunda sıfıra iner). Öneri: "
-                   "saniyedeki adım × saat × 3600 × 0,9 (ör. 17 × 10 × 3600 × 0,9 ≈ 550000)")
+    e.add_argument("--ogrenme-orani", type=float, default=1e-4)
+    e.add_argument("--birikim", type=int, default=1, help="gradyan biriktirme: etkin toplu = batch × birikim")
+    e.add_argument("--kontrol-adimi", type=int, default=15000,
+                   help="bu adımdan sonraki doğrulamada kayıp --kontrol-kayip'tan büyükse eğitim durur")
+    e.add_argument("--kontrol-kayip", type=float, default=6.5)
+    e.add_argument("--adim", type=int, help="toplam güncelleme adımı (öğrenme oranı bunda sıfıra iner). Öneri: "
+                   "saniyedeki adım ÷ birikim × saat × 3600 × 0,9 (ör. 17 ÷ 4 × 10 × 3600 × 0,9 ≈ 137000)")
     e.add_argument("--olcum-adimi", type=int, default=10000, help="kaç adımda bir doğrulama + kayıt")
     a = ap.parse_args()
     if a.adim == "derlem":
@@ -242,7 +269,7 @@ def main() -> None:
     else:
         katman, boyut = BOYLAR[a.boy]
         egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani,
-             a.adim, a.olcum_adimi)
+             a.adim, a.olcum_adimi, a.birikim, a.kontrol_adimi, a.kontrol_kayip)
 
 
 if __name__ == "__main__":
