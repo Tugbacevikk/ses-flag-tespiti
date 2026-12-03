@@ -136,6 +136,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--veri", nargs="+", default=["data/bilou/veri.jsonl"],
                     help="bir ya da birden çok BILOU dosyası (ör. gercek_kontrollu.jsonl diyaloglar.jsonl)")
+    ap.add_argument("--ek-egitim", nargs="*", default=[],
+                    help="YALNIZ eğitime eklenen satırlar (ör. damıtma: data/bilou/damitma.jsonl). Bölmeye girmez, "
+                         "doğrulama/test hep --veri'den gelir; zaten STT biçiminde olmalı")
     ap.add_argument("--test-veri", help="ayrı test seti (ör. elle etiketlenmiş gerçek kayıtlar); verilirse bölmede test kümesi kullanılmaz")
     ap.add_argument("--model", default=VARSAYILAN_MODEL)
     ap.add_argument("--cikti", default="modeller/flag-model")
@@ -186,6 +189,10 @@ def main() -> None:
         stt = [satiri_cevir(s) for s in kumeler["egitim"]]
         kumeler["egitim"] = (kumeler["egitim"] + stt) if args.stt_bicimi == "ikisi" else stt
         kumeler = {k: [s for s in v if s["tokenler"]] for k, v in kumeler.items()}  # sadece noktalamalı satır kalmasın
+    for yol in args.ek_egitim:
+        ek = oku(yol)
+        print(f"+ {yol}: {len(ek)} sıra yalnız eğitime eklendi")
+        kumeler["egitim"] += [s for s in ek if s["tokenler"]]
     for k, v in kumeler.items():
         print(f"{k:10s} {len(v):6d} sıra  ({'STT biçimi' if args.stt_bicimi != 'orijinal' and k != 'egitim' else args.stt_bicimi})")
     if not kumeler["egitim"] or not kumeler["dogrulama"]:

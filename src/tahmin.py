@@ -23,7 +23,7 @@ from toparla import toparla  # noqa: E402
 
 class FlagModeli:
     def __init__(self, klasor: str, onnx: str | None = None, max_uzunluk: int = 128, cpu_is_parcacigi: int = 0,
-                 toparla: bool = True, toparla_bosluk: int = 2):
+                 toparla: bool = True, toparla_bosluk: int = 2, cihaz: str = "cpu"):
         from transformers import AutoConfig, AutoTokenizer
 
         self.klasor = Path(klasor)
@@ -48,31 +48,43 @@ class FlagModeli:
             from transformers import AutoModelForTokenClassification
 
             self.torch = torch
-            self.model = AutoModelForTokenClassification.from_pretrained(klasor).eval()
+            self.cihaz = cihaz  # "cuda": ekran kartında (toplu etiketleme / damıtma için hızlı)
+            self.model = AutoModelForTokenClassification.from_pretrained(klasor).eval().to(cihaz)
 
     def _logits(self, kod) -> np.ndarray:
         if self.oturum is not None:
             girdi = {k: np.asarray(v, dtype=np.int64) for k, v in kod.items() if k in self.girdiler}
             return self.oturum.run(None, girdi)[0]
         with self.torch.inference_mode():
-            return self.model(**{k: self.torch.tensor(v) for k, v in kod.items()}).logits.numpy()
+            return self.model(**{k: self.torch.tensor(v, device=self.cihaz) for k, v in kod.items()}
+                              ).logits.float().cpu().numpy()
 
-    def etiketle(self, cumleler: list[list[str]]) -> list[list[str]]:
-        """Kelime listeleri → kelime başına BILOU etiketi (toplu işler)."""
+    def etiketle(self, cumleler: list[list[str]], guven: bool = False):
+        """Kelime listeleri → kelime başına BILOU etiketi (toplu işler).
+        guven=True: (etiketler, güven) çiftleri döner; güven = cümlede modelin EN EMİN OLMADIĞI kelimedeki olasılık
+        (0–1). Damıtmada öğretmenin kararsız kaldığı cümleleri elemek için."""
         if not cumleler:
             return []
         kod = self.tokenizer(cumleler, is_split_into_words=True, truncation=True,
                              max_length=self.max_uzunluk, padding=True)
-        tahmin = self._logits(dict(kod)).argmax(-1)
+        logits = self._logits(dict(kod))
+        tahmin = logits.argmax(-1)
+        if guven:
+            e = np.exp(logits - logits.max(-1, keepdims=True))
+            olasilik = (e / e.sum(-1, keepdims=True)).max(-1)
         sonuc = []
         for i, kelimeler in enumerate(cumleler):
             et = ["O"] * len(kelimeler)  # kırpılan uzun cümlenin sonu O kalır
+            en_az = 1.0
             onceki = None
             for j, w in enumerate(kod.word_ids(i)):
                 if w is not None and w != onceki:
                     et[w] = self.id2etiket[int(tahmin[i][j])]
+                    if guven:
+                        en_az = min(en_az, float(olasilik[i][j]))
                 onceki = w
-            sonuc.append(toparla(kelimeler, et, self.toparla_bosluk) if self.toparla else et)
+            et = toparla(kelimeler, et, self.toparla_bosluk) if self.toparla else et
+            sonuc.append((et, en_az) if guven else et)
         return sonuc
 
     def flagler(self, metin: str) -> list[dict]:

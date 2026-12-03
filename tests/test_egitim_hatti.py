@@ -92,3 +92,29 @@ def test_uctan_uca(tmp_path: Path) -> None:
     _calistir(str(SRC / "hiz_testi.py"), str(model), "--veri", str(veri), "--tekrar", "20")
     hiz = json.loads((model / "hiz.json").read_text(encoding="utf-8"))
     assert set(hiz) == {"pytorch", "onnx-fp32", "onnx-int8"} and all("f1" in v for v in hiz.values())
+
+
+def test_damitma(tmp_path: Path) -> None:
+    """Öğretmen model etiketsiz metni etiketler → yalnız eğitime eklenir; etiket verisindeki cümleler alınmaz."""
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    ogretmen = tmp_path / "ogretmen"
+    _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(ogretmen),
+              "--epok", "3", "--batch", "8", "--ogrenme-orani", "1e-3")
+    derlem = tmp_path / "derlem.txt"
+    altin = "aboneliğimi iptal edin lütfen"  # etiket verisinde var → damıtmaya girmemeli
+    derlem.write_text("\n".join([altin, "faturam yine yanlış geldi rezalet", "kargom gelmedi kimse dönmedi",
+                                 "bugün hava çok güzel", "yarın toplantı saat üçte"] * 4), encoding="utf-8")
+    dmt = tmp_path / "damitma.jsonl"
+    cikti = _calistir(str(SRC / "damit.py"), "--ogretmen", str(ogretmen), "--onnx", "", "--veri", str(veri),
+                      "--derlem", str(derlem), "--kalipli", "10", "--rastgele", "10", "--guven", "0", "--cikti", str(dmt))
+    assert "bitti" in cikti
+    satirlar = [json.loads(l) for l in dmt.read_text(encoding="utf-8").splitlines()]
+    assert satirlar and all(len(s["tokenler"]) == len(s["etiketler"]) for s in satirlar)
+    assert not any(" ".join(s["tokenler"]) == altin for s in satirlar)
+    ogrenci = tmp_path / "ogrenci"
+    c = _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--ek-egitim", str(dmt), "--model", str(temel),
+                  "--cikti", str(ogrenci), "--epok", "1", "--batch", "8")
+    assert "yalnız eğitime eklendi" in c and (ogrenci / "metrikler.json").exists()
