@@ -70,3 +70,16 @@ Damıtma: öğretmen BERTurk v3, derlemden 131 bin cümle (8686 flag'li), flag's
 Kendi modelimiz BERTurk'ün ~7 puan gerisinde (cümle düzeyi), yarı boyutta ve ~2 kat hızlı. Açığın çoğu ŞİKAYET'te
 (günlük dille anlatılan, kalıpsız şikâyet). Damıtma katı sınırları iyileştirdi (0,48 → 0,54; İPTAL/İADE BERTurk'ü geçti)
 ama yanlış alarmı artırdı. Yüksek öğrenme oranı (3e-4, 25 tur) ezberletti: katı 0,44.
+
+### 2026-12-03 öğleden sonra — çeşitli şikâyet diyaloglarıyla (flag-model-kendi-sik)
+
+`uret --tur SIKAYET --sikayet-cesitle` ile 150 diyalog (1630 sıra; ŞİKAYET 509, İPTAL 127, KÜFÜR 81, İADE 52).
+Aynı 498 test cümlesinde (yeni dosya teste girmedi):
+
+| | kendi-alan | BERTurk v3 | kendi-sik |
+|---|---|---|---|
+| Esnek F1 ŞİKAYET / İPTAL / KÜFÜR / İADE | 0,64 / 0,81 / 0,92 / 0,91 | 0,75 / 0,86 / 0,94 / 0,91 | 0,67 / 0,82 / 0,92 / 0,95 |
+| Cümle düzeyi doğru | %78 | %85 | %79 |
+| Yanlış alarm / kaçırılan | 79 / 70 | 58 / 48 | 74 / 64 |
+
+Backend kendi-sik'e geçirilir. ŞİKAYET açığı 11 → 8 puan.

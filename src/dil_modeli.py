@@ -93,6 +93,45 @@ def derlem(alt_kumeler: list[str], en_cok_dosya: int | None) -> None:
     print(f"derlem: {n} satır → {DERLEM} ({DERLEM.stat().st_size / 1e6:.0f} MB)")
 
 
+# ------------------------------------------------------------------ 1a) Vikipedi (daha zengin metin)
+def vikipedi(en_cok_satir: int, surum: str = "20231101.tr") -> None:
+    """Türkçe Vikipedi cümlelerini derleme EKLER (CC BY-SA 4.0; wikimedia/wikipedia). Altyazılar kısa ve günlük;
+    Vikipedi uzun, düzgün cümleler katar: dil bilgisi (bağlam, ekler) için. Aynı cümle iki kez yazılmaz."""
+    import pyarrow.parquet as pq
+    from huggingface_hub import HfApi, hf_hub_download
+
+    gorulen = {hash(l.strip()) for l in DERLEM.open(encoding="utf-8")} if DERLEM.exists() else set()
+    once = len(gorulen)
+    dosyalar = sorted(x for x in HfApi().list_repo_files("wikimedia/wikipedia", repo_type="dataset")
+                      if x.startswith(surum + "/") and x.endswith(".parquet"))
+    if not dosyalar:
+        sys.exit(f"wikimedia/wikipedia içinde {surum} bulunamadı")
+    n = 0
+    with DERLEM.open("a", encoding="utf-8") as f:
+        for x in dosyalar:
+            tablo = pq.read_table(hf_hub_download("wikimedia/wikipedia", x, repo_type="dataset"), columns=["text"])
+            for metin in tablo.column("text").to_pylist():
+                for paragraf in metin.split("\n"):
+                    if len(paragraf) < 40 or paragraf.lstrip().startswith(("*", "|", "{", "=", "#")):
+                        continue
+                    for cumle in re.split(r"(?<=[.!?])\s+", paragraf):
+                        s = _temiz(cumle)
+                        if s and len(s.split()) <= 60 and hash(s) not in gorulen:
+                            gorulen.add(hash(s))
+                            f.write(s + "\n")
+                            n += 1
+                            if n >= en_cok_satir:
+                                break
+                    if n >= en_cok_satir:
+                        break
+                if n >= en_cok_satir:
+                    break
+            print(f"  {x}: toplam {n} Vikipedi cümlesi", flush=True)
+            if n >= en_cok_satir:
+                break
+    print(f"derlem: {once} satır + {n} Vikipedi cümlesi → {DERLEM}")
+
+
 # ------------------------------------------------------------------ 1b) alan derlemi (uyarlama için)
 ALAN_DERLEM = KOK / "data" / "metin" / "alan.txt"
 ALAN_CIKTI = KOK / "modeller" / "kendi-dil-modeli-alan"
@@ -190,6 +229,54 @@ class SatirVeri:
         return self.tok(self.satirlar[i], truncation=True, max_length=self.max)
 
 
+class TamKelimeMaskeleyici:
+    """Bütün kelime maskeleme: bir kelimenin TÜM parçaları birlikte gizlenir. Türkçede "iptal ed ##eceğ ##im" gibi
+    bölünen kelimelerde tek parça gizlenince model onu komşu parçalardan kolayca tahmin eder ve anlamı öğrenmez;
+    kelimenin tamamı gizlenince bağlamdan çıkarmak zorunda kalır. Seçilen parçaların %80'i [MASK], %10'u rastgele
+    parça, %10'u aynen kalır (BERT)."""
+
+    def __init__(self, tok, oran: float = 0.15, tohum: int = 0):
+        self.tok, self.oran = tok, oran
+        self.r = random.Random(tohum)
+        self.ozel = set(tok.all_special_ids)
+        self.parca = {i for t, i in tok.get_vocab().items() if t.startswith("##")}
+
+    def __call__(self, ornekler: list[dict]) -> dict:
+        import torch
+
+        toplu = self.tok.pad([{"input_ids": o["input_ids"]} for o in ornekler], return_tensors="pt")
+        girdi = toplu["input_ids"]
+        etiket = torch.full_like(girdi, -100)
+        boyut = len(self.tok)
+        for b in range(girdi.size(0)):
+            kelimeler: list[list[int]] = []
+            for j, i in enumerate(girdi[b].tolist()):
+                if i in self.ozel:
+                    continue
+                if i in self.parca and kelimeler:
+                    kelimeler[-1].append(j)
+                else:
+                    kelimeler.append([j])
+            if not kelimeler:
+                continue
+            hedef = max(1, round(sum(map(len, kelimeler)) * self.oran))
+            self.r.shuffle(kelimeler)
+            secilen = 0
+            for k in kelimeler:
+                if secilen >= hedef:
+                    break
+                for j in k:
+                    etiket[b, j] = girdi[b, j]
+                    z = self.r.random()
+                    if z < 0.8:
+                        girdi[b, j] = self.tok.mask_token_id
+                    elif z < 0.9:
+                        girdi[b, j] = self.r.randrange(boyut)
+                secilen += len(k)
+        toplu["input_ids"], toplu["labels"] = girdi, etiket
+        return toplu
+
+
 class SureSiniri:
     """Eğitimi verilen süre dolunca durdurur (ekran kartı küçük; 'ne kadar sürer' yerine 'şu kadar çalış')."""
 
@@ -233,7 +320,8 @@ class KotuGidisKontrolu:
 def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float,
          adim: int | None = None, olcum_adimi: int = 10000, birikim: int = 1,
          kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5, devam: bool = False,
-         baslangic: Path | None = None, derlem_yolu: Path = DERLEM, cikti: Path = CIKTI) -> None:
+         baslangic: Path | None = None, derlem_yolu: Path = DERLEM, cikti: Path = CIKTI,
+         tam_kelime: bool = False) -> None:
     """baslangic verilirse (uyarlama) o modelin ağırlıkları ve sözlüğüyle başlar; yoksa rastgele ağırlıklarla."""
     import torch
     from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
@@ -268,7 +356,8 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
         # bf16 (RTX 30xx ve sonrası destekler) fp16'dan kararlı: ilk eğitimde gradyan 1.3e4'e sıçradı
         bf16=bf16, fp16=torch.cuda.is_available() and not bf16, dataloader_num_workers=0, report_to=[])
     trainer = Trainer(model=model, args=args, train_dataset=veri, eval_dataset=dogrulama,
-                      data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
+                      data_collator=TamKelimeMaskeleyici(tok) if tam_kelime
+                      else DataCollatorForLanguageModeling(tok, mlm_probability=0.15),
                       callbacks=[SureSiniri(saat).cb, KotuGidisKontrolu(kontrol_adimi, kontrol_kayip).cb])
     nokta = None
     if devam:
@@ -321,6 +410,12 @@ def main() -> None:
     e.add_argument("--devam", action="store_true",
                    help="son kayıt noktasından sürdür (kesinti ya da erken durma sonrası); diğer ayarlar aynı kalmalı. "
                         "--saat yeniden sayılır; erken durmadan sonra --kontrol-kayip'ı gevşet")
+    e.add_argument("--baslangic", help="rastgele yerine bu (bizim) modelden başla, ör. modeller/kendi-dil-modeli; "
+                                       "yeni öğrenme oranı programıyla eğitimi sürdürmek için")
+    e.add_argument("--cikti", default=str(CIKTI))
+    e.add_argument("--tam-kelime", action="store_true", help="bütün kelime maskeleme (Türkçe için önerilir)")
+    v = alt.add_parser("vikipedi", help="Türkçe Vikipedi cümlelerini derleme ekle")
+    v.add_argument("--en-cok-satir", type=int, default=3_000_000)
     u = alt.add_parser("uyarla", help="alan uyarlaması: kendi-dil-modeli'ni çağrı merkezi konuşmalarıyla bir süre "
                                       "daha eğit → modeller/kendi-dil-modeli-alan")
     u.add_argument("--baslangic", default=str(CIKTI))
@@ -333,6 +428,7 @@ def main() -> None:
     u.add_argument("--ogrenme-orani", type=float, default=5e-5)
     u.add_argument("--olcum-adimi", type=int, default=1000)
     u.add_argument("--saat", type=float, default=2.0)
+    u.add_argument("--tam-kelime", action="store_true")
     a = ap.parse_args()
     if a.komut == "derlem":
         derlem(a.yodas, a.en_cok_dosya)
@@ -341,11 +437,15 @@ def main() -> None:
     elif a.komut == "uyarla":
         alan_derlemi(a.tekrar, a.genel_kat)
         egit(a.saat, a.batch, 0, 0, None, a.ogrenme_orani, a.adim, a.olcum_adimi, a.birikim,
-             kontrol_adimi=10**9, baslangic=Path(a.baslangic), derlem_yolu=ALAN_DERLEM, cikti=Path(a.cikti))
+             kontrol_adimi=10**9, baslangic=Path(a.baslangic), derlem_yolu=ALAN_DERLEM, cikti=Path(a.cikti),
+             tam_kelime=a.tam_kelime)
+    elif a.komut == "vikipedi":
+        vikipedi(a.en_cok_satir)
     else:
         katman, boyut = BOYLAR[a.boy]
         egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani,
-             a.adim, a.olcum_adimi, a.birikim, a.kontrol_adimi, a.kontrol_kayip, a.devam)
+             a.adim, a.olcum_adimi, a.birikim, a.kontrol_adimi, a.kontrol_kayip, a.devam,
+             baslangic=Path(a.baslangic) if a.baslangic else None, cikti=Path(a.cikti), tam_kelime=a.tam_kelime)
 
 
 if __name__ == "__main__":
