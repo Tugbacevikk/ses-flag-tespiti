@@ -5,8 +5,8 @@ import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
 
 const KABUL = '.wav,.mp3,.m4a,.ogg,.flac,.webm,.opus,.amr,audio/*'
-const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Temsilci', SISTEM: 'Anons', BILINMIYOR: 'Konuşmacı' }
-const ROLLER = ['MUSTERI', 'TEMSILCI', 'SISTEM'] as const
+const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Temsilci', SISTEM: 'Anons', BILINMIYOR: 'Emin değilim' }
+const ROLLER = ['MUSTERI', 'TEMSILCI', 'SISTEM', 'BILINMIYOR'] as const
 const rolSinifi = (k: string) => (k === 'SISTEM' ? 'temsilci sistem' : k === 'TEMSILCI' ? 'temsilci' : 'musteri')
 
 export default function Analiz() {

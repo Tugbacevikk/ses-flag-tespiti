@@ -415,3 +415,16 @@ def test_satir_bol_ve_birlestir(istemci):
         t2 = c.post(f"/api/calls/{cid}/satir", json={"islem": "birlestir", "sira_no": k + 1}).json()
         assert len(t2["siralar"]) == n and [w["metin"] for w in t2["siralar"][k]["kelimeler"]] == [w["metin"] for w in kel]
         assert c.post(f"/api/calls/{cid}/satir", json={"islem": "birlestir", "sira_no": 0}).status_code == 422
+
+
+def test_emin_degilim(istemci):
+    """'Emin değilim' (BILINMIYOR): flag'ler kalır, ölçümde sayılmaz."""
+    wav = ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], sure=8, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("e.wav", wav)}).json()
+        bekle(c, r["is_id"])
+        cid = r["cagri_id"]
+        once = len([f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == 0])
+        t = c.post(f"/api/calls/{cid}/duzelt", json={"islem": "konusmaci", "sira_no": 0, "konusmaci": "BILINMIYOR"}).json()
+        assert t["siralar"][0]["konusmaci"] == "BILINMIYOR"
+        assert len([f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == 0]) == once

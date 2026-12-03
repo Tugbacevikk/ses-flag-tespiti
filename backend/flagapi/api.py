@@ -79,7 +79,7 @@ class DuzeltmeIstegi(BaseModel):
     kelime_bas: int | None = Field(None, ge=0)
     kelime_bit: int | None = Field(None, ge=0)
     tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
-    konusmaci: Literal["MUSTERI", "TEMSILCI", "SISTEM"] | None = None
+    konusmaci: Literal["MUSTERI", "TEMSILCI", "SISTEM", "BILINMIYOR"] | None = None  # BILINMIYOR: emin değilim
     inceleyen: str | None = Field(None, max_length=64)
 
 

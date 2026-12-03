@@ -171,7 +171,7 @@ export async function duzelt(cagriId: string, govde: {
   kelime_bas?: number
   kelime_bit?: number
   tur?: FlagTuru
-  konusmaci?: 'MUSTERI' | 'TEMSILCI' | 'SISTEM'
+  konusmaci?: 'MUSTERI' | 'TEMSILCI' | 'SISTEM' | 'BILINMIYOR'
 }): Promise<AnalizSonucu> {
   const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/duzelt`, {
     method: 'POST',
