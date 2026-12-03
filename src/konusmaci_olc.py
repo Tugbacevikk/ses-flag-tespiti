@@ -102,7 +102,7 @@ def main() -> None:
             ses = oku(f.name).mean(axis=0)
         finally:
             os.unlink(f.name)
-        print(f"\n{tr.get("dosya") or cid} · {ses.shape[0] / SR:.0f} sn · {len(olculen)} kelime "
+        print(f"\n{tr.get('dosya') or cid} · {ses.shape[0] / SR:.0f} sn · {len(olculen)} kelime "
               f"(müşteri/temsilci) · {duzeltme} elle düzeltilmiş sıra")
         for ad, ayirici in ayiricilar.items():
             t0 = time.perf_counter()
