@@ -18,6 +18,7 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 | Veri | Kaynak | Lisans |
 |---|---|---|
 | YODAS (Türkçe altyazı + ses) | https://huggingface.co/datasets/espnet/yodas | CC BY 3.0 |
+| Türkçe Vikipedi (dil modeli ön eğitim metni) | https://huggingface.co/datasets/wikimedia/wikipedia | CC BY-SA 4.0 |
 | nanelimon şikâyet metinleri | https://huggingface.co/datasets/nanelimon/complaint-classification-dataset | Apache-2.0 |
 | OffensEval-TR 2020 | https://huggingface.co/datasets/stefan-it/offenseval2020_tr | CC BY 2.0 |
 | Yapay diyaloglar ve etiketler | Gemini API ile üretildi | Google Gemini API kullanım şartları |
