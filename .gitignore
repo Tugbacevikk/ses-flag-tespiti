@@ -13,6 +13,7 @@ veri/
 backend/.env
 data/ses/
 data/yodas/
+data/youtube/
 .env
 data/metin/
 data/stt/
