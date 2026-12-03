@@ -11,6 +11,9 @@ Metin: data/metin/derlem.txt (dil modeli derlemi: altyazılar, konuşmalar). Sat
   - rastgele: geri kalanlardan rastgele. Model "her şey flag" demeyi öğrenmesin diye (çoğu O çıkar).
 Etiket verisindeki (--veri) cümleler çıkarılır: test cümleleri öğretmen etiketiyle eğitime sızmasın.
 Öğretmenin kararsız kaldığı cümleler (--guven altı) atılır.
+
+Derlemde kalıplı cümle az çıkarsa flag'siz satırlar baskın olur; dengelemek için (yeniden etiketlemeden):
+    python src/damit.py --dengele data/bilou/damitma.jsonl --flagsiz-kat 1.5   → data/bilou/damitma_dengeli.jsonl
 """
 from __future__ import annotations
 
@@ -75,7 +78,30 @@ def sec(derlem: Path, kalipli: int, rastgele: int, disla: set[str], tohum: int) 
     return k_secim, r_secim
 
 
+def dengele(girdi: str, cikti: str, flagsiz_kat: float, tohum: int) -> None:
+    """Var olan damıtma dosyasında flag'siz cümleleri flag'li sayısının en çok flagsiz_kat katına indirir.
+    Derlemde kalıplı cümle azsa rastgele satırlar (çoğu O) baskın çıkar ve model "flag yok" demeye kayar."""
+    flagli, flagsiz = [], []
+    for l in open(girdi, encoding="utf-8"):
+        if l.strip():
+            (flagli if any(e != "O" for e in json.loads(l)["etiketler"]) else flagsiz).append(l)
+    r = random.Random(tohum)
+    secilen = r.sample(flagsiz, min(len(flagsiz), int(len(flagli) * flagsiz_kat)))
+    satirlar = flagli + secilen
+    r.shuffle(satirlar)
+    Path(cikti).write_text("".join(satirlar), encoding="utf-8")
+    print(f"dengelendi → {cikti}: {len(flagli)} flag'li + {len(secilen)} flag'siz (önce {len(flagsiz)}) = {len(satirlar)}")
+
+
 def main() -> None:
+    if "--dengele" in sys.argv:
+        b = argparse.ArgumentParser(description="damıtma dosyasını dengele")
+        b.add_argument("--dengele", required=True, help="girdi, ör. data/bilou/damitma.jsonl")
+        b.add_argument("--cikti", default="data/bilou/damitma_dengeli.jsonl")
+        b.add_argument("--flagsiz-kat", type=float, default=1.5)
+        b.add_argument("--tohum", type=int, default=13)
+        x = b.parse_args()
+        return dengele(x.dengele, x.cikti, x.flagsiz_kat, x.tohum)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ogretmen", required=True)
     ap.add_argument("--onnx", default="", help="öğretmenin ONNX dosyası (işlemcide); boş: PyTorch, ekran kartı "
