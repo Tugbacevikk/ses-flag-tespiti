@@ -83,3 +83,17 @@ Aynı 498 test cümlesinde (yeni dosya teste girmedi):
 | Yanlış alarm / kaçırılan | 79 / 70 | 58 / 48 | 74 / 64 |
 
 Backend kendi-sik'e geçirilir. ŞİKAYET açığı 11 → 8 puan.
+
+## 2026-12-03 — konuşmacı: söz sırası bölme + rol modeli
+
+Rol modeli (kendi-dil-modeli-alan üstünde, MUSTERI/TEMSILCI/SISTEM; veri: üretilen diyalogların konuşmacıları +
+parçalar + kalıptan anonslar). Görülmemiş diyaloglarda doğruluk %98,1 (≤3 kelimelik parça %95,4; MÜŞTERİ %97,0,
+TEMSİLCİ %98,4, ANONS %99,5). Sentetik veride; gerçek çağrıda ölçüm konusmaci_olc ile (elle düzeltilmiş çağrılar).
+
+İlyas bey çağrısı (YouTube, mono, 8,6 dk), aynı STT ve flag modeli (kendi-sik):
+
+| | önce (küme düzeyi rol) | sonra (söz sırası bölme + rol modeli + anons kuralı) |
+|---|---|---|
+| İki kişinin karıştığı satırlar (ilk 3 dk) | 01:22, 01:49 … | ayrıldı |
+| Anons parçası «bağlayın bağımına kodumu» | Temsilci/Müşteri, sahte KÜFÜR | SISTEM, flag yok |
+| Flag'lerin konuşmacısı | 11 müşteri / 17 temsilci | 46'sı müşteri |
