@@ -42,9 +42,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
 from .ayarlar import Ayarlar
-from .db import Cagri, Flag, Inceleme, Is, baglan
+from .db import Cagri, Flag, Inceleme, Is, Sira, baglan
 from .flag import FlagMotoru, flag_motoru_kur
-from .isleme import DUZELTME_KARARI, Isleyici, aranan_turler, duzeltme_uygula, sira_flaglari
+from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
@@ -80,6 +80,14 @@ class DuzeltmeIstegi(BaseModel):
     kelime_bit: int | None = Field(None, ge=0)
     tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
     konusmaci: Literal["MUSTERI", "TEMSILCI", "SISTEM"] | None = None
+    inceleyen: str | None = Field(None, max_length=64)
+
+
+class SatirIstegi(BaseModel):
+    """Satırı böl (kelime_bas: yeni satırın ilk kelimesi) ya da öncekiyle birleştir."""
+    islem: Literal["bol", "birlestir"]
+    sira_no: int = Field(ge=0)
+    kelime_bas: int | None = Field(None, ge=1)
     inceleyen: str | None = Field(None, max_length=64)
 
 
@@ -277,6 +285,70 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
                 s.add(Inceleme(cagri_id=c.id, karar="konusmaci", dogru_tur=sira.konusmaci, sira_no=sira.no,
                                not_="rolleri_degistir", inceleyen=inceleyen))
+            s.commit()
+        return transkript(cagri_id)
+
+    @app.post("/api/calls/{cagri_id}/satir")
+    def satir(cagri_id: str, istek: SatirIstegi):
+        """Satır düzeni: "bol" — sıra no'yu kelime_bas'tan ikiye böler (iki kişinin karıştığı satır; ikinci parça
+        aynı konuşmacıyla başlar, sonra açılır listeden değiştirilir); "birlestir" — sırayı bir öncekine ekler
+        (konuşmacı öncekinin). Sonraki sıraların numaraları, flag'leri ve incelemeleri kaydırılır."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            siralar = list(c.siralar)
+            k = next((i for i, x in enumerate(siralar) if x.no == istek.sira_no), None)
+            if k is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            sira = siralar[k]
+            incelemeler = list(s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)))
+            if istek.islem == "bol":
+                j = istek.kelime_bas
+                if j is None or not 1 <= j < len(sira.kelimeler):
+                    raise HTTPException(422, f"bölme yeri 1..{len(sira.kelimeler) - 1} arasında olmalı")
+                for x in siralar[k + 1:]:
+                    x.no += 1
+                for i in incelemeler:
+                    if i.sira_no is not None and i.sira_no > sira.no:
+                        i.sira_no += 1
+                    elif i.sira_no == sira.no and i.kelime_bas is not None and i.kelime_bas >= j:
+                        i.sira_no = sira.no + 1
+                        i.kelime_bas -= j
+                        i.kelime_bit = None if i.kelime_bit is None else i.kelime_bit - j
+                kel = sira.kelimeler
+                yeni = Sira(cagri_id=c.id, no=sira.no + 1, konusmaci=sira.konusmaci, kanal=sira.kanal,
+                            bas=kel[j]["bas"], bit=sira.bit, kelimeler=_kelimeleri_onar(kel[j:]))
+                sira.kelimeler, sira.bit = _kelimeleri_onar(kel[:j]), kel[j - 1]["bit"]
+                c.siralar.append(yeni)
+                degisen = [sira, yeni]
+            else:
+                if k == 0:
+                    raise HTTPException(422, "ilk satır bir öncekiyle birleştirilemez")
+                once = siralar[k - 1]
+                n = len(once.kelimeler)
+                for i in incelemeler:
+                    if i.sira_no == sira.no:
+                        i.sira_no = once.no
+                        i.kelime_bas = None if i.kelime_bas is None else i.kelime_bas + n
+                        i.kelime_bit = None if i.kelime_bit is None else i.kelime_bit + n
+                    elif i.sira_no is not None and i.sira_no > sira.no:
+                        i.sira_no -= 1
+                once.kelimeler = _kelimeleri_onar(once.kelimeler + sira.kelimeler)
+                once.bit = max(once.bit, sira.bit)
+                c.siralar.remove(sira)
+                s.delete(sira)
+                for x in siralar[k + 1:]:
+                    x.no -= 1
+                degisen = [once]
+            s.flush()
+            # flag'ler sıra numarasına bağlı: hepsini yeni düzene göre yeniden kur
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id))
+            for x in c.siralar:
+                for f in sira_flaglari(x.no, x.konusmaci, x.kelimeler, x.kanal):
+                    s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+            s.add(Inceleme(cagri_id=c.id, karar="bolme" if istek.islem == "bol" else "birlesme",
+                           sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen))
             s.commit()
         return transkript(cagri_id)
 

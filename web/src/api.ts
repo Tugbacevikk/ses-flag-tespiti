@@ -202,3 +202,11 @@ export async function cagriAc(cagriId: string): Promise<{ sonuc: AnalizSonucu; s
   const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
   return { sonuc: { ...sonuc, cagriId }, sesUrl: `${API_URL}/api/calls/${cagriId}/audio` }
 }
+
+/** Satır düzeni: "bol" — sıra kelime_bas'tan ikiye bölünür; "birlestir" — sıra bir öncekine eklenir. */
+export async function satirDuzenle(cagriId: string, govde: { islem: 'bol' | 'birlestir'; sira_no: number; kelime_bas?: number }): Promise<AnalizSonucu> {
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/satir`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde),
+  })
+  return { ...sonuc, cagriId }
+}

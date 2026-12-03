@@ -83,7 +83,7 @@ def main() -> None:
             r = c.get("/api/calls", params={"durum": "bitti", "sayfa": sayfa, "boyut": 200}).json()
             for x in r["cagrilar"]:
                 tr = c.get(f"/api/calls/{x['id']}/transcript").json()
-                if any(d["karar"] == "konusmaci" for d in tr.get("duzeltmeler", [])):
+                if any(d["karar"] in ("konusmaci", "bolme", "birlesme") for d in tr.get("duzeltmeler", [])):
                     kimlikler.append(x["id"])
             if sayfa * 200 >= r["toplam"]:
                 break
@@ -115,7 +115,7 @@ def main() -> None:
         kelimeler = [{**k, "rol": s["konusmaci"]} for s in tr["siralar"] for k in s["kelimeler"]]
         kelimeler.sort(key=lambda k: k["bas"])
         olculen = [i for i, k in enumerate(kelimeler) if k["rol"] in ROLLER]
-        duzeltme = sum(d["karar"] == "konusmaci" for d in tr.get("duzeltmeler", []))
+        duzeltme = sum(d["karar"] in ("konusmaci", "bolme", "birlesme") for d in tr.get("duzeltmeler", []))
         with tempfile.NamedTemporaryFile(suffix=".ses", delete=False) as f:
             f.write(c.get(f"/api/calls/{cid}/audio").content)
         try:

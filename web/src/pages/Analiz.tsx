@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
+import { analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -202,6 +202,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   const duzenlenebilir = !!sonuc.cagriId && !sonuc.ornek
   const [calisiyor, setCalisiyor] = useState(false)
   const [ekleMod, setEkleMod] = useState(false)
+  const [bolMod, setBolMod] = useState(false)
   const [secim, setSecim] = useState<{ sira: number; bas: number; bit: number } | null>(null)
   const siraNo = (i: number) => sonuc.siralar[i].no ?? i
   async function uygula(govde: Parameters<typeof duzelt>[1], mesaj: string) {
@@ -223,7 +224,26 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
     setSeciliFlag(null)
     uygula({ islem, sira_no: siraNo(f.siraIndex), kelime_bas: f.kelimeBas, kelime_bit: f.kelimeBit, tur }, mesaj)
   }
+  async function satirIslem(govde: Parameters<typeof satirDuzenle>[1], mesaj: string) {
+    if (!sonuc.cagriId) return
+    setCalisiyor(true)
+    try {
+      onGuncelle(await satirDuzenle(sonuc.cagriId, govde))
+      setFlagMesaji(mesaj)
+      setSeciliFlag(null)
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCalisiyor(false)
+    }
+  }
   function kelimeTikla(i: number, j: number, bas: number) {
+    if (bolMod) {
+      if (j === 0) return setFlagMesaji('Satırın ilk kelimesinden bölünmez; yeni satırın İLK kelimesine tıkla.')
+      const k = sonuc.siralar[i].kelimeler
+      return satirIslem({ islem: 'bol', sira_no: siraNo(i), kelime_bas: j },
+        `Bölündü: “…${k[j - 1].metin}” | “${k[j].metin}…” — şimdi yeni satırın konuşmacısını seç.`)
+    }
     if (!ekleMod) return saniyeyeGit(bas)
     // ilk tıklama başlangıç; aynı sırada ikinci tıklama aralığı tamamlar; sonrakiler yeni seçim
     setSecim((s) => s && s.sira === i && s.bas === s.bit && j !== s.bas
@@ -317,7 +337,8 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
           {duzenlenebilir && (
             <p className="kucuk soluk">
               Düzeltmek için: flag kartındaki <b>✓ Doğru</b> / <b>✗ Yanlış</b> / <b>Tür</b>, konuşmacı adındaki
-              açılır liste, kaçan flag için <b>Eksik flag ekle</b>.
+              açılır liste, iki kişi karışmışsa <b>Satır böl</b> (ya da <b>⤒</b> ile birleştir), kaçan flag için{' '}
+              <b>Eksik flag ekle</b>.
             </p>
           )}
           {duzenlenebilir && (() => {
@@ -356,8 +377,15 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             </button>
           )}
           {duzenlenebilir && (
+            <button className={`dugme ikincil${bolMod ? ' etkin' : ''}`} aria-pressed={bolMod}
+              onClick={() => { setBolMod(!bolMod); setEkleMod(false); setSecim(null) }}
+              title="İki kişinin karıştığı satırı böl: yeni satırın ilk kelimesine tıkla">
+              {bolMod ? 'Bölmeyi bitir' : 'Satır böl'}
+            </button>
+          )}
+          {duzenlenebilir && (
             <button className={`dugme ikincil${ekleMod ? ' etkin' : ''}`} aria-pressed={ekleMod}
-              onClick={() => { setEkleMod(!ekleMod); setSecim(null) }}
+              onClick={() => { setEkleMod(!ekleMod); setBolMod(false); setSecim(null) }}
               title="Modelin kaçırdığı flag'i ekle: metinde ilk ve son kelimeye tıkla, sonra türü seç">
               {ekleMod ? 'Eklemeyi bitir' : 'Eksik flag ekle'}
             </button>
@@ -398,7 +426,13 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
       </div>
 
       <div className="iki-sutun">
-        <section className={`transkript${ekleMod ? ' ekle-mod' : ''}`} aria-label="Transkript">
+        <section className={`transkript${ekleMod ? ' ekle-mod' : ''}${bolMod ? ' bol-mod' : ''}`} aria-label="Transkript">
+          {bolMod && (
+            <div className="secim-cubugu" role="status">
+              <span>Bölmek istediğin yerde <b>yeni satırın ilk kelimesine</b> tıkla. Yanlış bölünen iki satırı
+                birleştirmek için alttakinin solundaki <b>⤒</b> düğmesini kullan.</span>
+            </div>
+          )}
           {ekleMod && (
             <div className="secim-cubugu" role="status">
               {!secim ? (
@@ -437,6 +471,11 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   <span className="konusmaci">{KONUSMACI[s.konusmaci] ?? s.konusmaci}</span>
                 )}
                 <button className="zaman zaman-dugme" onClick={() => saniyeyeGit(s.bas)}>{sureYaz(s.bas)}</button>
+                {duzenlenebilir && i > 0 && (
+                  <button className="mini birlestir" disabled={calisiyor} title="Bu satırı bir öncekiyle birleştir"
+                    aria-label="Öncekiyle birleştir"
+                    onClick={() => satirIslem({ islem: 'birlestir', sira_no: siraNo(i) }, 'Satır bir öncekiyle birleştirildi.')}>⤒</button>
+                )}
               </div>
               <p className="sira-metin">
                 {gruplar(s.kelimeler.map((k) => k.etiket)).map((g) => {

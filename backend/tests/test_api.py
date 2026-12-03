@@ -382,3 +382,36 @@ def test_rolleri_ters_cevir(istemci):
         assert [s["konusmaci"] for s in t["siralar"]] == [karsi.get(k, k) for k in once]
         t2 = c.post(f"/api/calls/{cid}/rolleri-degistir").json()
         assert [s["konusmaci"] for s in t2["siralar"]] == once
+
+
+def test_satir_bol_ve_birlestir(istemci):
+    from flagapi.isleme import bilou_onar
+
+    assert bilou_onar(["B-SIKAYET", "I-SIKAYET"]) == ["B-SIKAYET", "L-SIKAYET"]  # bölünmüş öbek onarılır
+    assert bilou_onar(["I-KUFUR", "O", "L-IPTAL"]) == ["U-KUFUR", "O", "U-IPTAL"]
+    wav = ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], sure=8, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("b.wav", wav)}).json()
+        bekle(c, r["is_id"])
+        cid = r["cagri_id"]
+        once = c.get(f"/api/calls/{cid}/transcript").json()["siralar"]
+        n = len(once)
+        k = max(range(n), key=lambda i: len(once[i]["kelimeler"]))
+        kel = once[k]["kelimeler"]
+        assert len(kel) >= 2
+        # sonraki satırda bir onay olsun: numarası kaymalı
+        if k + 1 < n:
+            c.post(f"/api/calls/{cid}/duzelt", json={"islem": "flag_dogru", "sira_no": k + 1, "kelime_bas": 0,
+                                                     "kelime_bit": 0})
+        t = c.post(f"/api/calls/{cid}/satir", json={"islem": "bol", "sira_no": k, "kelime_bas": 1}).json()
+        assert len(t["siralar"]) == n + 1
+        assert [s["no"] for s in t["siralar"]] == list(range(n + 1))
+        assert len(t["siralar"][k]["kelimeler"]) == 1 and len(t["siralar"][k + 1]["kelimeler"]) == len(kel) - 1
+        if k + 1 < n:
+            assert any(d["karar"] == "dogru" and d["sira_no"] == k + 2 for d in t["duzeltmeler"])
+        for f in c.get(f"/api/calls/{cid}/flags").json():  # flag'ler yeni numaralarla
+            assert t["siralar"][f["sira_no"]]["kelimeler"][f["kelime_bas"]]["metin"]
+        assert c.post(f"/api/calls/{cid}/satir", json={"islem": "bol", "sira_no": k, "kelime_bas": 5}).status_code == 422
+        t2 = c.post(f"/api/calls/{cid}/satir", json={"islem": "birlestir", "sira_no": k + 1}).json()
+        assert len(t2["siralar"]) == n and [w["metin"] for w in t2["siralar"][k]["kelimeler"]] == [w["metin"] for w in kel]
+        assert c.post(f"/api/calls/{cid}/satir", json={"islem": "birlestir", "sira_no": 0}).status_code == 422

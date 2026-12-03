@@ -93,6 +93,34 @@ def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | N
     sira["kelimeler"] = kel
 
 
+def bilou_onar(etiketler: list[str]) -> list[str]:
+    """Bölme/birleştirme sonrası yarım kalan öbekleri düzelt: aynı türden ardışık etiketler tek öbek (B/I/L, U)."""
+    out = ["O"] * len(etiketler)
+    i = 0
+    while i < len(etiketler):
+        if etiketler[i] == "O":
+            i += 1
+            continue
+        tur = etiketler[i].split("-", 1)[-1]
+        j = i
+        while j + 1 < len(etiketler) and etiketler[j + 1] != "O" and etiketler[j + 1].split("-", 1)[-1] == tur \
+                and not etiketler[j + 1].startswith(("B-", "U-")):
+            j += 1
+        if i == j:
+            out[i] = f"U-{tur}"
+        else:
+            out[i], out[j] = f"B-{tur}", f"L-{tur}"
+            for k in range(i + 1, j):
+                out[k] = f"I-{tur}"
+        i = j + 1
+    return out
+
+
+def _kelimeleri_onar(kelimeler: list[dict]) -> list[dict]:
+    yeni = bilou_onar([k.get("etiket", "O") for k in kelimeler])
+    return [{**k, "etiket": e} for k, e in zip(kelimeler, yeni)]
+
+
 def _inceleme_islemi(i: Inceleme) -> dict | None:
     """Kayıtlı bir incelemeyi (yeniden flag'lemeden sonra tekrar uygulanacak) düzeltme işlemine çevirir."""
     if i.sira_no is None or i.kelime_bas is None or i.kelime_bit is None:

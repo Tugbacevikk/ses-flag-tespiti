@@ -386,3 +386,8 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .flag-kaldir:hover { background: var(--renk); color: #fff; }
 .flag-kaldir:disabled { cursor: default; opacity: 0.2; }
+
+.bol-mod .kelime { cursor: col-resize; }
+.bol-mod .kelime:hover { box-shadow: -2px 0 0 var(--iptal); }
+.mini.birlestir { padding: 0 0.4rem; margin-top: 0.15rem; font-size: 0.8rem; line-height: 1.4; opacity: 0.6; }
+.mini.birlestir:hover:not(:disabled) { opacity: 1; }
