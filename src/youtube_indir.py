@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -38,6 +39,18 @@ ARAMALAR = [
 ]
 
 
+# başlığa göre ele: nasıl yapılır / numara / eğitim videoları, TV skeçleri, yapay ses
+DISLA = re.compile(
+    r"nasıl|bağlanma|hızlı bağlan|numara|iletişim (bilgi|kanal)|eğitim|kampanya|connect|how to|tuzağa|"
+    r"güldür güldür|olacak o kadar|çok güzel hareketler|recep ivedik|tahsin hasoğlu|bölüm|montaj|yapay zeka|"
+    r"arıza kaydı (bırak|oluştur)|kullanılmaması gereken", re.IGNORECASE)
+SAKA = re.compile(r"şaka|şakası|prank|there is no such phone call", re.IGNORECASE)
+
+
+def _kucuk(m: str) -> str:
+    return m.replace("I", "ı").replace("İ", "i").lower()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ara", nargs="*", help="arama ifadeleri (verilmezse varsayılan liste)")
@@ -46,6 +59,7 @@ def main() -> None:
     ap.add_argument("--en-kisa", type=float, default=0.5, help="dakika; daha kısa videolar alınmaz")
     ap.add_argument("--en-uzun", type=float, default=20, help="dakika; daha uzun videolar alınmaz (vlog/film elenir)")
     ap.add_argument("--cikti", default=str(CIKTI))
+    ap.add_argument("--saka-dahil", action="store_true", help="telefon şakalarını da al (müşteri hizmetleri değil)")
     a = ap.parse_args()
 
     try:
@@ -74,6 +88,9 @@ def main() -> None:
                     continue
                 sure = (v.get("duration") or 0) / 60
                 if v["id"] in indirilen or v["id"] in adaylar or not a.en_kisa <= sure <= a.en_uzun:
+                    continue
+                baslik = _kucuk(v.get("title") or "")
+                if DISLA.search(baslik) or (SAKA.search(baslik) and not a.saka_dahil):
                     continue
                 adaylar[v["id"]] = {"id": v["id"], "baslik": v.get("title"), "kanal": v.get("channel") or v.get("uploader"),
                                     "adres": f"https://www.youtube.com/watch?v={v['id']}", "sure_dk": round(sure, 1),
