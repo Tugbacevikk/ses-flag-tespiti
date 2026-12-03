@@ -93,6 +93,46 @@ def derlem(alt_kumeler: list[str], en_cok_dosya: int | None) -> None:
     print(f"derlem: {n} satır → {DERLEM} ({DERLEM.stat().st_size / 1e6:.0f} MB)")
 
 
+# ------------------------------------------------------------------ 1b) alan derlemi (uyarlama için)
+ALAN_DERLEM = KOK / "data" / "metin" / "alan.txt"
+ALAN_CIKTI = KOK / "modeller" / "kendi-dil-modeli-alan"
+
+
+def alan_derlemi(tekrar: int, genel_kat: float) -> int:
+    """Çağrı merkezi konuşmaları (data/raw/*.jsonl: üretilen diyaloglar, gerçek şikâyetler, YODAS) + genel derlemden
+    rastgele bir pay. Genel pay, model alana kayarken genel Türkçeyi unutmasın diye (yalnız alan metniyle eğitilen
+    model birkaç bin cümleyi ezberler). Dönen: satır sayısı."""
+    alan: list[str] = []
+    gorulen: set[str] = set()
+    for yol in sorted((KOK / "data" / "raw").glob("*.jsonl")):
+        for l in yol.open(encoding="utf-8"):
+            try:
+                for s in json.loads(l).get("siralar", []):
+                    m = _temiz(s.get("metin", ""))
+                    if m and m not in gorulen:
+                        gorulen.add(m)
+                        alan.append(m)
+            except json.JSONDecodeError:
+                continue
+    if not alan:
+        sys.exit("data/raw/*.jsonl içinde konuşma metni yok")
+    genel_say = int(len(alan) * tekrar * genel_kat)
+    genel: list[str] = []
+    if DERLEM.exists() and genel_say:
+        # rezervuar örnekleme: 4 milyon satırı belleğe almadan rastgele genel_say satır
+        r = random.Random(7)
+        for i, l in enumerate(DERLEM.open(encoding="utf-8")):
+            if i < genel_say:
+                genel.append(l.strip())
+            elif (j := r.randint(0, i)) < genel_say:
+                genel[j] = l.strip()
+    ALAN_DERLEM.parent.mkdir(parents=True, exist_ok=True)
+    satirlar = alan * tekrar + genel
+    ALAN_DERLEM.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+    print(f"alan derlemi: {len(alan)} konuşma cümlesi × {tekrar} + {len(genel)} genel satır = {len(satirlar)} → {ALAN_DERLEM}")
+    return len(satirlar)
+
+
 # ------------------------------------------------------------------ 2) sözlük
 def tokenizer_kur(boyut: int):
     from tokenizers import Tokenizer, decoders, models, normalizers, pre_tokenizers, processors, trainers
@@ -192,14 +232,16 @@ class KotuGidisKontrolu:
 
 def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | None, ogrenme_orani: float,
          adim: int | None = None, olcum_adimi: int = 10000, birikim: int = 1,
-         kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5, devam: bool = False) -> None:
+         kontrol_adimi: int = 15000, kontrol_kayip: float = 6.5, devam: bool = False,
+         baslangic: Path | None = None, derlem_yolu: Path = DERLEM, cikti: Path = CIKTI) -> None:
+    """baslangic verilirse (uyarlama) o modelin ağırlıkları ve sözlüğüyle başlar; yoksa rastgele ağırlıklarla."""
     import torch
     from transformers import (BertConfig, BertForMaskedLM, DataCollatorForLanguageModeling,
                               PreTrainedTokenizerFast, Trainer, TrainingArguments, set_seed)
 
     set_seed(42)
-    tok = PreTrainedTokenizerFast.from_pretrained(SOZLUK)
-    veri = SatirVeri(DERLEM, tok, 128, en_cok_satir)
+    tok = PreTrainedTokenizerFast.from_pretrained(baslangic or SOZLUK)
+    veri = SatirVeri(derlem_yolu, tok, 128, en_cok_satir)
     ayrim = min(max(200, len(veri) // 200), max(1, len(veri) // 10))  # küçük derlemde eğitim boş kalmasın
     dogrulama = SatirVeri.__new__(SatirVeri)
     dogrulama.satirlar, dogrulama.tok, dogrulama.max = veri.satirlar[:ayrim], tok, 128
@@ -207,12 +249,13 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
     config = BertConfig(vocab_size=len(tok), hidden_size=boyut, num_hidden_layers=katman,
                         num_attention_heads=max(1, boyut // 64), intermediate_size=boyut * 4,
                         max_position_embeddings=130, pad_token_id=tok.pad_token_id)
-    model = BertForMaskedLM(config)  # rastgele ağırlıklar: hiçbir hazır model kullanılmaz
+    # rastgele ağırlıklar (hiçbir hazır model kullanılmaz) ya da uyarlamada bizim önceki modelimiz
+    model = BertForMaskedLM.from_pretrained(baslangic) if baslangic else BertForMaskedLM(config)
     bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     print(f"model: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M parametre · eğitim {len(veri)} satır "
           f"· doğrulama {len(dogrulama)} · süre sınırı {saat} saat · cihaz {'GPU' if torch.cuda.is_available() else 'CPU'}")
     args = TrainingArguments(
-        output_dir=str(CIKTI / "kontrol_noktalari"), per_device_train_batch_size=batch,
+        output_dir=str(cikti / "kontrol_noktalari"), per_device_train_batch_size=batch,
         per_device_eval_batch_size=batch, learning_rate=ogrenme_orani, weight_decay=0.01,
         # büyük toplu (birikim) + RoBERTa ön eğitim ayarları (beta2 0,98, eps 1e-6): sıfırdan BERT eğitiminde
         # yüksek öğrenme oranıyla "takılma" (kaybın ~8'de kalması) riskini azaltır; gradyan 1'de kırpılır
@@ -229,29 +272,31 @@ def egit(saat: float, batch: int, katman: int, boyut: int, en_cok_satir: int | N
                       callbacks=[SureSiniri(saat).cb, KotuGidisKontrolu(kontrol_adimi, kontrol_kayip).cb])
     nokta = None
     if devam:
-        noktalar = sorted((CIKTI / "kontrol_noktalari").glob("checkpoint-*"), key=lambda x: int(x.name.split("-")[1]))
+        noktalar = sorted((cikti / "kontrol_noktalari").glob("checkpoint-*"), key=lambda x: int(x.name.split("-")[1]))
         if not noktalar:
             sys.exit("devam edilecek kayıt yok (modeller/kendi-dil-modeli/kontrol_noktalari boş)")
         nokta = str(noktalar[-1])
         print(f"kaldığı yerden devam: {nokta} (adım {noktalar[-1].name.split('-')[1]}); --adim ve --birikim AYNI olmalı")
     trainer.train(resume_from_checkpoint=nokta)
     sonuc = trainer.evaluate()
-    trainer.save_model(str(CIKTI))
-    tok.save_pretrained(CIKTI)
+    trainer.save_model(str(cikti))
+    tok.save_pretrained(cikti)
     import math
     kayip = sonuc.get("eval_loss")
-    (CIKTI / "BENIOKU.md").write_text(
-        "# kendi-dil-modeli\n\nSıfırdan eğitilmiş küçük Türkçe BERT (maskeli dil modeli). Hazır ağırlık kullanılmadı.\n"
-        f"Parametre: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M · doğrulama kaybı {kayip:.3f} "
+    (cikti / "BENIOKU.md").write_text(
+        f"# {cikti.name}\n\nSıfırdan eğitilmiş küçük Türkçe BERT (maskeli dil modeli). Hazır ağırlık kullanılmadı.\n"
+        + (f"Başlangıç: {Path(baslangic).name} (bizim modelimiz), çağrı merkezi konuşmalarıyla alan uyarlaması.\n"
+           if baslangic else "")
+        + f"Parametre: {sum(p.numel() for p in model.parameters()) / 1e6:.1f} M · doğrulama kaybı {kayip:.3f} "
         f"(karmaşıklık {math.exp(kayip):.1f})\n\nDerlem lisansları / atıflar: YODAS (CC BY 3.0, espnet/yodas), "
         "nanelimon (Apache-2.0), OffensEval-TR 2020 (CC BY 2.0), ISSAI TSC (MIT), Common Voice (CC0).\n",
         encoding="utf-8")
-    print(f"kaydedildi → {CIKTI} · doğrulama kaybı {kayip:.3f} (karmaşıklık {math.exp(kayip):.1f}; düştükçe iyi)")
+    print(f"kaydedildi → {cikti} · doğrulama kaybı {kayip:.3f} (karmaşıklık {math.exp(kayip):.1f}; düştükçe iyi)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    alt = ap.add_subparsers(dest="adim", required=True)
+    alt = ap.add_subparsers(dest="komut", required=True)
     d = alt.add_parser("derlem")
     d.add_argument("--yodas", nargs="*", default=["tr000", "tr100"], help="YODAS altyazı alt kümeleri (boş: yok)")
     d.add_argument("--en-cok-dosya", type=int, help="alt küme başına altyazı dosyası sınırı (deneme için)")
@@ -276,11 +321,27 @@ def main() -> None:
     e.add_argument("--devam", action="store_true",
                    help="son kayıt noktasından sürdür (kesinti ya da erken durma sonrası); diğer ayarlar aynı kalmalı. "
                         "--saat yeniden sayılır; erken durmadan sonra --kontrol-kayip'ı gevşet")
+    u = alt.add_parser("uyarla", help="alan uyarlaması: kendi-dil-modeli'ni çağrı merkezi konuşmalarıyla bir süre "
+                                      "daha eğit → modeller/kendi-dil-modeli-alan")
+    u.add_argument("--baslangic", default=str(CIKTI))
+    u.add_argument("--cikti", default=str(ALAN_CIKTI))
+    u.add_argument("--tekrar", type=int, default=5, help="her konuşma cümlesi derlemde kaç kez")
+    u.add_argument("--genel-kat", type=float, default=3.0, help="genel derlemden alan satırının kaç katı (unutmasın)")
+    u.add_argument("--adim", type=int, default=6000)
+    u.add_argument("--batch", type=int, default=32)
+    u.add_argument("--birikim", type=int, default=4)
+    u.add_argument("--ogrenme-orani", type=float, default=5e-5)
+    u.add_argument("--olcum-adimi", type=int, default=1000)
+    u.add_argument("--saat", type=float, default=2.0)
     a = ap.parse_args()
-    if a.adim == "derlem":
+    if a.komut == "derlem":
         derlem(a.yodas, a.en_cok_dosya)
-    elif a.adim == "sozluk":
+    elif a.komut == "sozluk":
         sozluk(a.boyut)
+    elif a.komut == "uyarla":
+        alan_derlemi(a.tekrar, a.genel_kat)
+        egit(a.saat, a.batch, 0, 0, None, a.ogrenme_orani, a.adim, a.olcum_adimi, a.birikim,
+             kontrol_adimi=10**9, baslangic=Path(a.baslangic), derlem_yolu=ALAN_DERLEM, cikti=Path(a.cikti))
     else:
         katman, boyut = BOYLAR[a.boy]
         egit(a.saat, a.batch, a.katman or katman, a.boyut or boyut, a.en_cok_satir, a.ogrenme_orani,
