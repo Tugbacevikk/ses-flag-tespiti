@@ -170,16 +170,17 @@ def rolleri_bul(siralar: list[dict]) -> dict[int, str]:
 def rolleri_ata(siralar: list[dict]) -> list[str]:
     """Her sıra için rol: "SISTEM" (IVR anonsu, flag aranmaz), "TEMSILCI", "MUSTERI" ya da "BILINMIYOR".
 
-    1) Anons kalıbı geçen sıra SISTEM. Temsilci karşılamadan ("nasıl yardımcı olabilirim") önce, bir anonsla aynı
-       kümede olan sıralar da SISTEM: STT anonsu parçalara böler, parçaların hepsinde kalıp geçmez
-       («artık yapacağınız görüşmelerde güven…», «bağlanıyorsunuz»).
+    1) Anons kalıbı geçen sıra SISTEM. Temsilci karşılamadan ("nasıl yardımcı olabilirim") önce anons varsa, karşılamaya
+       kadarki bütün sıralar da SISTEM: STT anonsu parçalara böler, parçaların hepsinde kalıp geçmez
+       («artık yapacağınız görüşmelerde güven…», «bağlayın bağımına kodumu»).
     2) Geri kalan sıralar rolleri_bul ile küme düzeyinde TEMSİLCİ / MÜŞTERİ olur."""
     sistem = [bool(SISTEM_KALIPLARI.search(s["metin"].lower())) for s in siralar]
     karsilama = next((s["bas"] for s in sorted(siralar, key=lambda x: x["bas"])
                       if KARSILAMA.search(s["metin"].lower())), None)
-    if karsilama is not None:
-        anons_kumesi = {s["konusmaci_no"] for s, m in zip(siralar, sistem) if m and s["bas"] < karsilama}
-        sistem = [m or (s["bas"] < karsilama and s["konusmaci_no"] in anons_kumesi) for s, m in zip(siralar, sistem)]
+    if karsilama is not None and any(m and s["bas"] < karsilama for s, m in zip(siralar, sistem)):
+        # karşılamadan önce anons varsa, o aradaki her şey anons (bekleme müziği, STT'nin bozduğu anons parçaları:
+        # «bağlayın bağımına kodumu» sahte küfür olup müşteriye yazılıyordu; anons ayrı kümeye de düşebiliyor)
+        sistem = [m or s["bas"] < karsilama for s, m in zip(siralar, sistem)]
     kalan = [s for s, m in zip(siralar, sistem) if not m]
     roller = rolleri_bul(kalan) if kalan else {}
     return ["SISTEM" if m else roller.get(s["konusmaci_no"], "BILINMIYOR") for s, m in zip(siralar, sistem)]

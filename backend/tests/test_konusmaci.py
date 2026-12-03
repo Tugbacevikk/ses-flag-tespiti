@@ -36,7 +36,7 @@ def test_anons_musteriyle_ayni_kumede():
     olduğundan anons + müşteri kümesi MÜŞTERİ çıkıyordu (anons cümlelerinde yanlış küfür/şikâyet flag'i)."""
     s = [{"konusmaci_no": 0, "metin": "bilgi almak için çalıntı bildirimi için temsilcisiyle görüşmek için lütfen", "bas": 0},
          {"konusmaci_no": 0, "metin": "artık yapacağınız görüşmelerde güven", "bas": 17},
-         {"konusmaci_no": 0, "metin": "bağlayın bağımına kodumu", "bas": 22},
+         {"konusmaci_no": 2, "metin": "bağlayın bağımına kodumu", "bas": 22},  # anons ayrı kümede bile
          {"konusmaci_no": 0, "metin": "müşteri temsilcisiyle görüşmek için dilediğiniz zaman sıfır tuşuna basabilirs", "bas": 29},
          {"konusmaci_no": 1, "metin": "iyi akşamlar nasıl yardımcı olabilirim", "bas": 49},
          {"konusmaci_no": 0, "metin": "iyi akşamlar", "bas": 52},
