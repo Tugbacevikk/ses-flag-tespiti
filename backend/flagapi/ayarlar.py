@@ -58,6 +58,10 @@ class Ayarlar:
     diarizasyon_yumusat: float = field(default_factory=lambda: float(os.getenv("DIARIZASYON_YUMUSAT", "1.0")))
     # rol modeli (src/rol_egit.py): parçayı kimin söylediğini metinden bulur; yoksa yalnız kalıplar kullanılır
     rol_model_dir: str = field(default_factory=lambda: os.getenv("ROL_MODEL_DIR", str(KOK / "modeller" / "rol-modeli")))
+    # metinden konuşmacı modeli (src/konusmaci_metin_egit.py): kelime düzeyinde rol; yoksa kullanılmaz
+    konusmaci_metin_dir: str = field(default_factory=lambda: os.getenv(
+        "KONUSMACI_METIN_DIR", str(KOK / "modeller" / "konusmaci-metin")))
+    konusmaci_metin_agirlik: float = field(default_factory=lambda: float(os.getenv("KONUSMACI_METIN_AGIRLIK", "0.6")))
     rol_esik: float = field(default_factory=lambda: float(os.getenv("ROL_ESIK", "0.8")))
     diarizasyon_en_az_iki: bool = field(default_factory=lambda: os.getenv("DIARIZASYON_EN_AZ_IKI", "1") != "0")
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)

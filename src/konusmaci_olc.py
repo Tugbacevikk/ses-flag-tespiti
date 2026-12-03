@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from flagapi.ayarlar import Ayarlar  # noqa: E402
-from flagapi.konusmaci import KonusmaciAyirici, rolleri_ata, rolleri_karar  # noqa: E402
+from flagapi.konusmaci import KonusmaciAyirici, metinle_birlestir, rolleri_ata, rolleri_karar  # noqa: E402
 from flagapi.ses import SR, oku  # noqa: E402
 
 AYARLAR = [  # (ad, kişi sayısı, eşik, yumuşatma sn, en az iki)
@@ -66,6 +66,8 @@ def main() -> None:
     ap.add_argument("--cagri", nargs="*", help="çağrı kimlikleri (verilmezse konuşmacısı elle düzeltilmiş hepsi)")
     ap.add_argument("--rol-modeli", default=str(Path(__file__).resolve().parents[1] / "modeller" / "rol-modeli"),
                     help="varsa her ayar bir de rol modeliyle ölçülür")
+    ap.add_argument("--metin-modeli", default=str(Path(__file__).resolve().parents[1] / "modeller" / "konusmaci-metin"),
+                    help="varsa rol modelli ayarlar bir de metinden konuşmacı modeliyle (kelime düzeyi) ölçülür")
     a = ap.parse_args()
     ayar = Ayarlar()
     if not (ayar.diarizasyon_segment and ayar.diarizasyon_gomme):
@@ -97,10 +99,17 @@ def main() -> None:
         from rol_modeli import RolModeli
 
         rol = RolModeli(a.rol_modeli)
-    denemeler = [(ad, m) for ad in ayiricilar for m in ([None, rol] if rol else [None])]
-    adi = {(ad, m is not None): ad + (" + rol modeli" if m is not None else "") for ad, m in denemeler}
-    toplam = {adi[(ad, m is not None)]: [0, 0] for ad, m in denemeler}  # doğru, sayılan
+    metin = None
+    if Path(a.metin_modeli, "config.json").exists():
+        from konusmaci_metin import KonusmaciMetinModeli
+
+        metin = KonusmaciMetinModeli(a.metin_modeli)
+    turler = [("", None, False)] + ([(" + rol modeli", rol, False)] if rol else []) + \
+        ([(" + rol + metin modeli", rol, True)] if metin else [])
+    toplam = {ad + ek: [0, 0] for ad in ayiricilar for ek, _, _ in turler}  # doğru, sayılan
     sure = {ad: 0.0 for ad in ayiricilar}
+    if not (rol or metin):
+        print("not: modeller/rol-modeli ve modeller/konusmaci-metin yok; yalnız ses + kalıp kuralları ölçülür")
     for cid in kimlikler:
         tr = c.get(f"/api/calls/{cid}/transcript").json()
         kelimeler = [{**k, "rol": s["konusmaci"]} for s in tr["siralar"] for k in s["kelimeler"]]
@@ -115,21 +124,25 @@ def main() -> None:
             os.unlink(f.name)
         print(f"\n{tr.get('dosya') or cid} · {ses.shape[0] / SR:.0f} sn · {len(olculen)} kelime "
               f"(müşteri/temsilci) · {duzeltme} elle düzeltilmiş sıra")
+        olasilik = metin.olasiliklar([k["metin"] for k in kelimeler]) if metin else None
         for ad, ayirici in ayiricilar.items():
             t0 = time.perf_counter()
             bolutler = ayirici.ham_ayir(ses)
             sure[ad] += time.perf_counter() - t0
-            for m in ([None, rol] if rol else [None]):
+            for ek, m, metinli in turler:
                 roller = tahmin_rolleri(bolutler, kelimeler, m, ayar.rol_esik)
+                if metinli:
+                    roller = metinle_birlestir(kelimeler, [r or "BILINMIYOR" for r in roller], olasilik,
+                                               ayar.konusmaci_metin_agirlik)
                 dogru = sum(roller[i] == kelimeler[i]["rol"] for i in olculen)
-                isim = adi[(ad, m is not None)]
+                isim = ad + ek
                 toplam[isim][0] += dogru
                 toplam[isim][1] += len(olculen)
-                print(f"  {isim:<36} {len({b.konusmaci for b in bolutler})} küme · "
+                print(f"  {isim:<44} {len({b.konusmaci for b in bolutler})} küme · "
                       f"doğru rol %{100 * dogru / max(1, len(olculen)):.0f}")
     print(f"\n=== {len(kimlikler)} çağrı, kelime düzeyinde doğru rol ===")
     for ad, (d, n) in sorted(toplam.items(), key=lambda x: -x[1][0] / max(1, x[1][1])):
-        print(f"  {ad:<36} %{100 * d / max(1, n):.1f}")
+        print(f"  {ad:<44} %{100 * d / max(1, n):.1f}")
     print("\nEn iyi ayarı backend/.env'e yaz: DIARIZASYON_KISI (0 = eşikle), DIARIZASYON_ESIK, DIARIZASYON_YUMUSAT, "
           "DIARIZASYON_EN_AZ_IKI; sonra backend'i yeniden başlatıp çağrıları yeniden yükle.")
 

@@ -143,3 +143,30 @@ def test_rol_modeli_egitimi(tmp_path: Path) -> None:
     for onnx in ("model-int8.onnx", None):
         t = RolModeli(str(cikti), onnx=onnx).tahmin(["nasıl yardımcı olabilirim", "faturam fazla geldi"])
         assert len(t) == 2 and all(r in ROLLER and 0 <= p <= 1 for r, p in t)
+
+
+def test_konusmaci_metin_egitimi(tmp_path: Path) -> None:
+    """Metinden konuşmacı: art arda sıralar → kelime başına rol; eğitim → ONNX → kayan pencereli tahmin."""
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    ham = tmp_path / "diyaloglar.jsonl"
+    with ham.open("w", encoding="utf-8") as f:
+        for i in range(30):
+            f.write(json.dumps({"id": f"dlg_{i:05d}", "siralar": [
+                {"konusmaci": "TEMSILCI", "metin": "İyi günler, size nasıl yardımcı olabilirim?"},
+                {"konusmaci": "MUSTERI", "metin": "Faturam yine fazla geldi, aboneliğimi iptal edin."},
+                {"konusmaci": "TEMSILCI", "metin": "Kaydınızı aldım."},
+                {"konusmaci": "MUSTERI", "metin": "Tamam teşekkürler."}]}, ensure_ascii=False) + "\n")
+    cikti = tmp_path / "km"
+    c = _calistir(str(SRC / "konusmaci_metin_egit.py"), "--veri", str(ham), "--model", str(temel),
+                  "--cikti", str(cikti), "--epok", "1", "--batch", "8")
+    assert "kelime doğruluğu" in c and "konuşmacı değişimi" in c and (cikti / "model-int8.onnx").exists()
+    sys.path.insert(0, str(SRC))
+    from konusmaci_metin import KonusmaciMetinModeli
+
+    kel = ("iyi günler size nasıl yardımcı olabilirim faturam yine fazla geldi " * 12).split()
+    for onnx in ("model-int8.onnx", None):
+        p = KonusmaciMetinModeli(str(cikti), onnx=onnx, pencere=40, adim=20).olasiliklar(kel)
+        assert p.shape == (len(kel), 3) and abs(p.sum(1) - 1).max() < 1e-4

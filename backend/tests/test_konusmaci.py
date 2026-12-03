@@ -149,3 +149,37 @@ def test_giden_arama_rolleri_ters_cikmaz():
          (1, "peki hüseyin bey teşekkür ederim iyi günler hoşça kalın", 166)]
     roller = rolleri_ata([{"konusmaci_no": a, "metin": m, "bas": b} for a, m, b in s])
     assert roller == ["TEMSILCI" if a == 1 else "MUSTERI" for a, _, _ in s]
+
+
+def _kelimeler(metin, bosluklar=None):
+    out, t = [], 0.0
+    for i, w in enumerate(metin.split()):
+        t += (bosluklar or {}).get(i, 0.1)
+        out.append({"metin": w, "bas": round(t, 2), "bit": round(t + 0.3, 2)})
+        t += 0.3
+    return out
+
+
+def test_metinle_birlestir_sinir_ve_rol_duzeltir():
+    import numpy as np
+
+    from flagapi.konusmaci import kelimelerden_siralar, metinle_birlestir
+
+    T, M = [0.05, 0.9, 0.05], [0.9, 0.05, 0.05]
+    # gerçek: 4 kelime temsilci, 4 kelime müşteri; sözü devrederken 0,6 sn duraksama (3→4 arası)
+    kel = _kelimeler("nasıl yardımcı olabilirim efendim ismim ilyas faturam yanlış", {4: 0.6})
+    ses = ["TEMSILCI"] * 5 + ["MUSTERI"] * 3          # ses sınırı 1 kelime kaymış
+    r = metinle_birlestir(kel, ses, np.array([T] * 4 + [M] * 4))
+    assert r == ["TEMSILCI"] * 4 + ["MUSTERI"] * 4
+    # ses uzun bir müşteri sözünü temsilciye vermiş, metin çok emin → düzelir
+    kel2 = _kelimeler("üç gündür internetim yok kaç kere aradım")
+    r2 = metinle_birlestir(kel2, ["TEMSILCI"] * 7, np.array([[0.95, 0.03, 0.02]] * 7))
+    assert r2 == ["MUSTERI"] * 7
+    # metin kararsızsa ses kalır; tek kelimelik zikzak olmaz
+    r3 = metinle_birlestir(kel2, ["TEMSILCI"] * 7, np.array([[1 / 3] * 3] * 3 + [M] + [[1 / 3] * 3] * 3))
+    assert r3 == ["TEMSILCI"] * 7
+    # anons kalıptan geldiyse korunur
+    r4 = metinle_birlestir(kel2[:3], ["SISTEM"] * 3, np.array([M] * 3))
+    assert r4 == ["SISTEM"] * 3
+    s = kelimelerden_siralar(kel, r)
+    assert [x["konusmaci"] for x in s] == ["TEMSILCI", "MUSTERI"] and len(s[1]["kelimeler"]) == 4

@@ -236,3 +236,60 @@ def sira_birlestir(parcalar: list[dict], bosluk: float = 1.5, en_uzun: float = 3
             out.append({"konusmaci": p["konusmaci"], "kanal": p.get("kanal"), "bas": p["bas"],
                         "kelimeler": list(p["kelimeler"])})
     return out
+
+
+METIN_ROLLERI = ["MUSTERI", "TEMSILCI", "SISTEM"]
+
+
+def metinle_birlestir(kelimeler: list[dict], ses_rolleri: list[str], metin_olasilik, agirlik: float = 0.6,
+                      degisim_cezasi: float = 3.0, ses_guveni: float = 0.75) -> list[str]:
+    """Kelime başına rol: sesin kararı (konuşmacı ayırma + rol kuralları) ile metin modelinin olasılığını birleştirir.
+
+    Viterbi (en olası rol dizisi): her kelimede puan = agirlik·log p_metin + (1-agirlik)·log p_ses; rol değiştirmek
+    degisim_cezasi kadar puan kaybettirir, ama kelimeler arasında sessizlik varsa ceza azalır (insanlar sözü çoğunlukla
+    duraksamada devreder). Böylece sesin 1-2 kelime kaydırdığı sınır metnin gördüğü yere oturur, sesin karıştırdığı
+    kısa bölüt metin güçlü ise düzelir, tek kelimelik zikzaklar oluşmaz.
+    Anons (SISTEM) kararı kalıptan geldiği için korunur. kelimeler: [{"bas","bit",...}] zaman sırasında."""
+    import numpy as np
+
+    n = len(kelimeler)
+    if n == 0:
+        return []
+    R = len(METIN_ROLLERI)
+    p_ses = np.full((n, R), (1 - ses_guveni) / (R - 1))
+    for i, r in enumerate(ses_rolleri):
+        if r in METIN_ROLLERI:
+            p_ses[i, METIN_ROLLERI.index(r)] = ses_guveni
+        else:  # bilinmiyor: ses bir şey söylemiyor
+            p_ses[i] = 1 / R
+    p_metin = np.clip(np.asarray(metin_olasilik, dtype=float), 1e-4, 1.0)
+    puan = agirlik * np.log(p_metin) + (1 - agirlik) * np.log(p_ses)
+    sistem = np.array([r == "SISTEM" for r in ses_rolleri])
+    puan[sistem] = np.log(np.where(np.arange(R) == METIN_ROLLERI.index("SISTEM"), 0.999, 0.0005))
+    ceza = np.full(n, degisim_cezasi)
+    for i in range(1, n):
+        bosluk = kelimeler[i]["bas"] - kelimeler[i - 1]["bit"]
+        ceza[i] *= 0.1 if bosluk >= 1.0 else 0.35 if bosluk >= 0.3 else 1.0
+    en = puan[0].copy()
+    geri = np.zeros((n, R), dtype=int)
+    for i in range(1, n):
+        gecis = en[:, None] - ceza[i] * (1 - np.eye(R))  # [önceki, şimdiki]
+        geri[i] = gecis.argmax(0)
+        en = gecis.max(0) + puan[i]
+    yol = [int(en.argmax())]
+    for i in range(n - 1, 0, -1):
+        yol.append(int(geri[i, yol[-1]]))
+    return [METIN_ROLLERI[j] for j in reversed(yol)]
+
+
+def kelimelerden_siralar(kelimeler: list[dict], roller: list[str], bosluk: float = 1.5,
+                         en_uzun: float = 30.0) -> list[dict]:
+    """Zaman sıralı kelimeler + kelime rolleri → satırlar (rol değişince ya da uzun sessizlikte yeni satır)."""
+    out: list[dict] = []
+    for k, r in zip(kelimeler, roller):
+        o = out[-1] if out else None
+        if o and o["konusmaci"] == r and k["bas"] - o["kelimeler"][-1]["bit"] <= bosluk and k["bit"] - o["bas"] <= en_uzun:
+            o["kelimeler"].append(k)
+        else:
+            out.append({"konusmaci": r, "kanal": None, "bas": k["bas"], "kelimeler": [k]})
+    return out

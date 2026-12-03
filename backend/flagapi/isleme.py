@@ -108,6 +108,15 @@ class Isleyici:
         self.a, self.oturum, self.stt, self.flag = ayarlar, oturum_fabrikasi, stt, flag
         self.ayirici = ayirici
         self.rol_modeli = None
+        self.metin_modeli = None
+        if Path(ayarlar.konusmaci_metin_dir, "config.json").exists():
+            try:
+                from konusmaci_metin import KonusmaciMetinModeli  # src/konusmaci_metin.py
+
+                self.metin_modeli = KonusmaciMetinModeli(ayarlar.konusmaci_metin_dir)
+                log.info("metinden konuşmacı modeli açık: %s", ayarlar.konusmaci_metin_dir)
+            except Exception:  # noqa: BLE001
+                log.exception("metinden konuşmacı modeli yüklenemedi; yalnız ses + rol kuralları")
         if Path(ayarlar.rol_model_dir, "config.json").exists():
             try:
                 from rol_modeli import RolModeli  # src/rol_modeli.py
@@ -229,7 +238,8 @@ class Isleyici:
     def _mono_ayirarak(self, ornekler) -> list[dict]:
         """Mono: konuşmacı ayırma → (birleşik bölüt) STT → söz sırası parçalarına böl → rol (kalıp + küme +
         rol modeli) → aynı roldeki ardışık parçaları birleştir."""
-        from .konusmaci import birlestir, parcalara_bol, rolleri_ata, rolleri_karar, sira_birlestir
+        from .konusmaci import (birlestir, kelimelerden_siralar, metinle_birlestir, parcalara_bol, rolleri_ata,
+                                rolleri_karar, sira_birlestir)
 
         ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)
         birlesik = []
@@ -244,7 +254,14 @@ class Isleyici:
         roller = rolleri_karar(parcalar, rolleri_ata(parcalar), self.rol_modeli, self.a.rol_esik)
         for p, rol in zip(parcalar, roller):
             p["konusmaci"] = rol
-        return sira_birlestir(parcalar)
+        if self.metin_modeli is None:
+            return sira_birlestir(parcalar)
+        # kelime düzeyi: sesin kararı + metin modelinin kararı (sınır kayması ve karışan roller düzelir)
+        kel = sorted(((k, p["konusmaci"]) for p in parcalar for k in p["kelimeler"]), key=lambda x: x[0]["bas"])
+        kelimeler = [k for k, _ in kel]
+        olasilik = self.metin_modeli.olasiliklar([k["metin"] for k in kelimeler])
+        roller = metinle_birlestir(kelimeler, [r for _, r in kel], olasilik, self.a.konusmaci_metin_agirlik)
+        return kelimelerden_siralar(kelimeler, roller)
 
     # -------------------------------------------------------------- analiz (ses → metin → flag)
     def analiz(self, yol: str):
