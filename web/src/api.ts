@@ -180,3 +180,25 @@ export async function duzelt(cagriId: string, govde: {
   })
   return { ...sonuc, cagriId }
 }
+
+/** Kayıtlı çağrı özeti (liste) */
+export interface CagriOzeti {
+  id: string
+  dosya: string | null
+  durum: string
+  sure: number | null
+  olusturma: string
+  flag_sayilari: Record<string, number>
+}
+
+/** Kayıtlı çağrılar (en yeni önce). ara: dosya adında geçen metin (istemci tarafında süzülür). */
+export async function cagrilariGetir(boyut = 200): Promise<CagriOzeti[]> {
+  const r = await istek<{ cagrilar: CagriOzeti[] }>(`/api/calls?boyut=${boyut}`)
+  return r.cagrilar
+}
+
+/** Kayıtlı bir çağrıyı aç (yeniden yüklemeden): transkript + sesin adresi. */
+export async function cagriAc(cagriId: string): Promise<{ sonuc: AnalizSonucu; sesUrl: string }> {
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
+  return { sonuc: { ...sonuc, cagriId }, sesUrl: `${API_URL}/api/calls/${cagriId}/audio` }
+}

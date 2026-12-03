@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, cagriSil, duzelt, ornekAnaliz, rolleriDegistir, yenidenFlagle, type IsDurumu } from '../api'
+import { analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -16,6 +16,7 @@ export default function Analiz() {
   const [yukleniyor, setYukleniyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [durum, setDurum] = useState<IsDurumu['durum'] | null>(null)
+  const [kayitliSes, setKayitliSes] = useState<string | null>(null) // listeden açılan çağrının sesi (backend'den)
 
   useEffect(() => () => { if (sesUrl) URL.revokeObjectURL(sesUrl) }, [sesUrl])
 
@@ -35,7 +36,25 @@ export default function Analiz() {
     }
   }
 
+  async function kayitliAc(id: string, ad: string | null) {
+    setHata(null)
+    setDosya(null)
+    setDurum(null)
+    setYukleniyor(true)
+    try {
+      const { sonuc: s, sesUrl: url } = await cagriAc(id)
+      setSesUrl(null)
+      setSonuc({ ...s, dosya: s.dosya ?? ad ?? undefined })
+      setKayitliSes(url)
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : String(e))
+    } finally {
+      setYukleniyor(false)
+    }
+  }
+
   function sifirla() {
+    setKayitliSes(null)
     setSonuc(null)
     setDosya(null)
     setSesUrl(null)
@@ -56,12 +75,53 @@ export default function Analiz() {
     )
   }
 
-  if (!sonuc) return <Yukleme onSec={baslat} hata={hata} />
+  if (!sonuc) return <Yukleme onSec={baslat} onAc={kayitliAc} hata={hata} />
 
-  return <Sonuc sonuc={sonuc} sesUrl={sesUrl} onYeni={sifirla} onGuncelle={setSonuc} />
+  return <Sonuc sonuc={sonuc} sesUrl={sesUrl ?? kayitliSes} onYeni={sifirla} onGuncelle={setSonuc} />
 }
 
-function Yukleme({ onSec, hata }: { onSec: (f: File | null) => void; hata: string | null }) {
+function KayitliCagrilar({ onAc }: { onAc: (id: string, ad: string | null) => void }) {
+  const [liste, setListe] = useState<CagriOzeti[] | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  const [ara, setAra] = useState('')
+  useEffect(() => {
+    cagrilariGetir().then(setListe).catch((e) => setHata(e instanceof Error ? e.message : String(e)))
+  }, [])
+  if (hata) return <p className="kucuk soluk">Kayıtlı çağrılar alınamadı: {hata}</p>
+  if (!liste) return <p className="kucuk soluk">Kayıtlı çağrılar yükleniyor…</p>
+  if (!liste.length) return null
+  const kucuk = (m: string) => m.replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase()
+  const gorunen = liste.filter((c) => !ara || kucuk(c.dosya ?? c.id).includes(kucuk(ara)))
+  return (
+    <section className="kayitli" aria-label="Kayıtlı çağrılar">
+      <div className="kayitli-ust">
+        <h3>Kayıtlı çağrılar ({liste.length})</h3>
+        <input type="search" placeholder="Dosya adında ara…" value={ara} onChange={(e) => setAra(e.target.value)} />
+      </div>
+      <ul>
+        {gorunen.slice(0, 100).map((c) => {
+          const toplam = Object.values(c.flag_sayilari).reduce((a, b) => a + b, 0)
+          return (
+            <li key={c.id}>
+              <button disabled={c.durum !== 'bitti'} onClick={() => onAc(c.id, c.dosya)}
+                title={c.durum !== 'bitti' ? `durum: ${c.durum}` : 'Aç'}>
+                <span className="kayitli-ad">{c.dosya ?? c.id}</span>
+                <span className="soluk kucuk">
+                  {c.sure ? sureYaz(c.sure) : '—'} · {c.durum === 'bitti' ? `${toplam} flag` : c.durum}
+                  {' · '}{new Date(c.olusturma).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function Yukleme({ onSec, onAc, hata }: {
+  onSec: (f: File | null) => void; onAc: (id: string, ad: string | null) => void; hata: string | null
+}) {
   const [surukle, setSurukle] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -93,6 +153,7 @@ function Yukleme({ onSec, hata }: { onSec: (f: File | null) => void; hata: strin
         <span className="soluk kucuk">Örnek, uydurma bir çağrıdır; gerçek analiz için dosya yükle.</span>
       </div>
       {hata && <div className="hata">{hata}</div>}
+      <KayitliCagrilar onAc={onAc} />
       <div className="adimlar">
         <div><span>1</span>Ses kanallara ayrılır ve metne çevrilir (mihu)</div>
         <div><span>2</span>Model her kelimeyi BILOU ile etiketler</div>
