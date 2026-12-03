@@ -377,3 +377,12 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
 .kayitli li button:hover:not(:disabled), .kayitli li button:focus-visible { background: var(--yuzey-2); }
 .kayitli li button:disabled { opacity: 0.5; cursor: default; }
 .kayitli-ad { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.flag-kaldir {
+  all: unset; display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; margin-left: 0.15em;
+  border-radius: 50%; font-size: 0.8em; line-height: 1; cursor: pointer; vertical-align: 0.15em;
+  color: var(--renk); background: color-mix(in srgb, var(--renk) 18%, transparent); opacity: 0.45;
+}
+mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
+.flag-kaldir:hover { background: var(--renk); color: #fff; }
+.flag-kaldir:disabled { cursor: default; opacity: 0.2; }

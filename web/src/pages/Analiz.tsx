@@ -458,6 +458,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   const goster = g.tur && filtre.has(g.tur) && !FLAGSIZ_ROLLER.includes(s.konusmaci)
                   if (!g.tur || !goster) return <span key={g.bas}>{kelimeler} </span>
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
+                  const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
                   return (
                     <span key={g.bas}>
                       <mark
@@ -467,6 +468,11 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                       >
                         {kelimeler}
                         <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}</sup>
+                        {duzenlenebilir && bu && (
+                          <button className="flag-kaldir" disabled={calisiyor} title="Bu flag yanlış: kaldır"
+                            aria-label={`${FLAG_BILGI[g.tur].ad} flag'ini kaldır`}
+                            onClick={(e) => { e.stopPropagation(); flagIslemi(bu, 'flag_sil') }}>×</button>
+                        )}
                       </mark>{' '}
                     </span>
                   )
