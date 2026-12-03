@@ -155,6 +155,12 @@ export async function yenidenFlagle(cagriId: string): Promise<{ ozet: { eski_mod
   return { ozet, sonuc: { ...sonuc, cagriId } }
 }
 
+/** Bütün Müşteri ↔ Temsilci satırlarını ters çevirir (roller toptan ters bulunduysa). Tekrar basınca geri alır. */
+export async function rolleriDegistir(cagriId: string): Promise<AnalizSonucu> {
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/rolleri-degistir`, { method: 'POST' })
+  return { ...sonuc, cagriId }
+}
+
 /**
  * İnsan düzeltmesi: flag'i sil / türünü değiştir / eksik flag ekle / doğru diye onayla / konuşmacıyı değiştir.
  * Backend transkripti ve flag'leri hemen günceller, düzeltmeyi kaydeder (yeniden flag'lemede korunur).

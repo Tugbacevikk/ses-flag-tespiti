@@ -26,7 +26,11 @@ TEMSILCI_KALIPLARI = re.compile(
     r"anlayışınız için|beklettiğim için|başka bir (isteğiniz|sorunuz) var mı|iyi günler dilerim|"
     r"teşekkür ederiz|kontrol ediyorum|yardımcı olayım|rica ederim efendim|hattan ayrılmayın|"
     r"(ekrandan|sistemden) (bilgilerinizi|kontrol)|bilgilerinize ulaş|probleminiz nedir|dinliyorum (beyefendi|hanımefendi)|"
-    r"(beyefendi|hanımefendi) (ben|size)|hatta kalın|aktarıyorum"
+    r"(beyefendi|hanımefendi) (ben|size)|hatta kalın|aktarıyorum|"
+    # giden arama (anket, bilgilendirme, servis): temsilci arayan taraftır, müşteri telefonu ilk açan
+    r"\w+(den|dan|ten|tan) arıyorum|sizi arıyoruz|bilgilendirmek için arıyorum|memnun kaldınız mı|"
+    r"memnuniyet(inizi)? ölç|anket|notunuzu al|not aldım|\w+ (bey|hanım) teşekkür|"
+    r"teşekkür ederim iyi günler|hoşça kalın|görüşmek üzere efendim|yardımcı olabileceğim başka"
 )
 # sesli yanıt sistemi (IVR) anonsları: ne müşteri ne temsilci. Konuşmacı ayırma anonsu çoğu zaman müşteriyle aynı
 # kümeye koyar (ikisi de "karşı taraf" sesi); bu yüzden rol küme düzeyinde değil SIRA düzeyinde bulunur.
@@ -155,7 +159,7 @@ def rolleri_bul(siralar: list[dict]) -> dict[int, str]:
     ajan = {n for n in nolar if isabet[n] >= 2 or 100 * isabet[n] / max(kelime[n], 1) >= AJAN_YOGUNLUK}
     if not ajan:
         ilk = min(siralar, key=lambda s: s["bas"])["konusmaci_no"]
-        if not any(isabet.values()):
+        if not any(isabet.values()):  # kanıt yok: gelen aramada karşılayan temsilcidir
             return {n: "TEMSILCI" if n == ilk else "MUSTERI" for n in nolar}
         ajan = {max(nolar, key=lambda n: (isabet[n], n == ilk))}
     if ajan == set(nolar):  # herkes kalıp kullanmış: en az kullanan (yoğunluk) müşteri

@@ -367,3 +367,18 @@ def test_arayuz_duzeltmeleri(istemci):
         assert {d["karar"] for d in t3["duzeltmeler"]} == {"dogru", "tur_degisti", "yanlis", "eksik", "konusmaci"}
         o = c.get("/api/reports/summary").json()
         assert o["turler"][ilk["tur"]]["incelenen"] >= 2
+
+
+
+def test_rolleri_ters_cevir(istemci):
+    wav = ses_uret([(0, 1.0, 1.0), (0, 4.0, 3.0)], sure=8, kanal=1)
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("r.wav", wav)}).json()
+        bekle(c, r["is_id"])
+        cid = r["cagri_id"]
+        once = [s["konusmaci"] for s in c.get(f"/api/calls/{cid}/transcript").json()["siralar"]]
+        karsi = {"MUSTERI": "TEMSILCI", "TEMSILCI": "MUSTERI"}
+        t = c.post(f"/api/calls/{cid}/rolleri-degistir").json()
+        assert [s["konusmaci"] for s in t["siralar"]] == [karsi.get(k, k) for k in once]
+        t2 = c.post(f"/api/calls/{cid}/rolleri-degistir").json()
+        assert [s["konusmaci"] for s in t2["siralar"]] == once

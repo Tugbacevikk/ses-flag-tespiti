@@ -135,3 +135,17 @@ def test_satir_soz_sirasindan_bolunur_ve_rol_modeli_karar_verir():
     for x in p:
         x["konusmaci"] = "MUSTERI"
     assert len(sira_birlestir(p)) == 1
+
+
+def test_giden_arama_rolleri_ters_cikmaz():
+    """İstikbal anketi: temsilci arıyor, telefonu ilk açan müşteri. Eskiden kalıp bulunamayıp "ilk konuşan
+    temsilci" kuralına düşüyor, roller tam tersine çıkıyordu."""
+    s = [(0, "sen", 3), (1, "iyi günler efen", 4), (0, "açten iyi günler", 6),
+         (0, "nereden arıyorsunuz anlamadım", 10),
+         (1, "istikbal servisten arıyorum efendim yatakla ilgili gelen servisten ve elemanlardan memnun kaldınız mı", 11),
+         (0, "bir saniye kendisine vereyim", 18), (0, "yok kalmadım", 32), (1, "evrak bırakıldı mı", 34),
+         (0, "bak şimdi ben bir yatak aldım oradan tamam", 35),
+         (1, "estağfurullah peki ben notunuzu alıyorum efendim teşekkür ederim iyi günler sağ ol", 108),
+         (1, "peki hüseyin bey teşekkür ederim iyi günler hoşça kalın", 166)]
+    roller = rolleri_ata([{"konusmaci_no": a, "metin": m, "bas": b} for a, m, b in s])
+    assert roller == ["TEMSILCI" if a == 1 else "MUSTERI" for a, _, _ in s]

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, cagriSil, duzelt, ornekAnaliz, yenidenFlagle, type IsDurumu } from '../api'
+import { analizEt, cagriSil, duzelt, ornekAnaliz, rolleriDegistir, yenidenFlagle, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -179,6 +179,18 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   function rolDegistir(i: number, rol: (typeof ROLLER)[number]) {
     uygula({ islem: 'konusmaci', sira_no: siraNo(i), konusmaci: rol }, `${sureYaz(sonuc.siralar[i].bas)} sırası artık: ${KONUSMACI[rol]}`)
   }
+  async function rolleriCevir() {
+    if (!sonuc.cagriId) return
+    setCalisiyor(true)
+    try {
+      onGuncelle(await rolleriDegistir(sonuc.cagriId))
+      setFlagMesaji('Müşteri ve temsilci satırları yer değiştirdi (tekrar basarsan geri alır).')
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCalisiyor(false)
+    }
+  }
   const duzeltmeler = sonuc.duzeltmeler ?? []
   const durumu = (f: Flag): 'onayli' | 'elle' | null => {
     const ayni = duzeltmeler.filter((d) => d.sira_no === siraNo(f.siraIndex) && d.kelime_bas === f.kelimeBas && d.kelime_bit === f.kelimeBit)
@@ -274,6 +286,12 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             <button className="dugme ikincil" onClick={flagle} disabled={flagleniyor}
               title="Saklanmış metni şimdiki flag modeliyle yeniden etiketle; ses tekrar metne çevrilmez">
               {flagleniyor ? 'Flag\'leniyor…' : 'Yeniden flag\'le'}
+            </button>
+          )}
+          {duzenlenebilir && (
+            <button className="dugme ikincil" disabled={calisiyor} onClick={rolleriCevir}
+              title="Roller toptan ters bulunduysa (ör. giden aramada telefonu ilk açan müşteri): bütün Müşteri ve Temsilci satırlarını yer değiştir">
+              Müşteri ↔ Temsilci
             </button>
           )}
           {duzenlenebilir && (

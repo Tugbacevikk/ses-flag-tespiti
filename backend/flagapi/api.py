@@ -256,6 +256,30 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                     for i in s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)
                                                        .order_by(Inceleme.id))]}
 
+    @app.post("/api/calls/{cagri_id}/rolleri-degistir")
+    def rolleri_degistir(cagri_id: str, inceleyen: str | None = None):
+        """Bütün MÜŞTERİ satırlarını TEMSİLCİ, TEMSİLCİ satırlarını MÜŞTERİ yapar (konuşmacı ayırma rolleri ters
+        bulduysa: ör. giden aramada telefonu ilk açan müşteri). Her satır bir konuşmacı düzeltmesi olarak kaydedilir.
+        Tekrar çağrılırsa geri alır."""
+        karsi = {"MUSTERI": "TEMSILCI", "TEMSILCI": "MUSTERI"}
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            for sira in c.siralar:
+                if sira.konusmaci not in karsi:
+                    continue
+                d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler, "kanal": sira.kanal}
+                duzeltme_uygula(d, "konusmaci", rol=karsi[sira.konusmaci])
+                sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
+                s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+                for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
+                    s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+                s.add(Inceleme(cagri_id=c.id, karar="konusmaci", dogru_tur=sira.konusmaci, sira_no=sira.no,
+                               not_="rolleri_degistir", inceleyen=inceleyen))
+            s.commit()
+        return transkript(cagri_id)
+
     @app.post("/api/calls/{cagri_id}/duzelt")
     def duzelt(cagri_id: str, istek: DuzeltmeIstegi):
         """İnsan düzeltmesi: flag sil / türünü değiştir / eksik flag ekle / doğru diye onayla / konuşmacıyı değiştir.
