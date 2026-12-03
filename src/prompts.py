@@ -59,6 +59,8 @@ def diyalog_promptu(s: dict) -> str:
         davranis = "Sıradan bir çağrı: müşteri bilgi alsın veya bir işlem yaptırsın; şikâyet, iptal, hakaret YOK."
     else:
         davranis = "; ".join(_DAVRANIS[f] for f in s["flagler"]) + "."
+        if s.get("sikayet_bicimi"):
+            davranis += f" Şikâyetin biçimi: müşteri {s['sikayet_bicimi']}."
     return (
         f"Sektör: {s['sektor']}\nKonu: {s['konu']}\nMüşterinin tavrı: {s['musteri_tipi']}\n"
         f"Konuşma tarzı: {s['konusma_tarzi']}\nYaklaşık {s['sira_sayisi']} konuşma sırası.\n"

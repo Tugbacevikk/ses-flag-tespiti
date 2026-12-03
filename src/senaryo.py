@@ -42,7 +42,41 @@ KONUSMA_TARZLARI = [
 ]
 
 
-def senaryo_uret(rng: random.Random) -> dict:
+# --sikayet-cesitle: modelin en çok kaçırdığı şikâyetler kalıp kelimesiz, günlük dille anlatılanlar.
+# Bu ekler yalnız o seçenekle kullanılır (eski üretimler kaldığı yerden aynı senaryolarla devam etsin diye).
+EK_SEKTORLER = {
+    "yemek sipariş uygulaması": ["geç gelen sipariş", "eksik ürün", "soğuk yemek", "kurye"],
+    "beyaz eşya teknik servisi": ["randevu", "tamir", "yedek parça", "garanti"],
+    "havayolu": ["rötar", "kayıp bagaj", "bilet değişikliği", "check-in"],
+    "hastane randevu hattı": ["randevu", "sıra", "sonuç", "doktor"],
+    "belediye çağrı merkezi": ["su kesintisi", "çöp", "yol", "fatura"],
+    "araç kiralama": ["depozito", "hasar", "teslim", "rezervasyon"],
+}
+SIKAYET_BICIMLERI = [
+    "şikâyetini 'şikâyet', 'rezalet', 'berbat' gibi kelimeler KULLANMADAN, başından geçenleri anlatarak dile getirsin "
+    "(ör. 'iki gün dediniz, bir oldu iki oldu bugün beşinci gün')",
+    "kaçıncı kez aradığını vurgulasın, her seferinde başka şey söylendiğini anlatsın",
+    "kibar ama açıkça memnuniyetsiz olsun (ör. 'açıkçası hiç beklemezdim sizden', 'bu olmamalıydı')",
+    "alaycı, iğneleyici konuşsun (ör. 'ne güzel hizmet ama, aferin size')",
+    "sorunu bir örnekle, tarih ve sayılar vererek anlatsın (ör. 'üç faturadır fazladan 40 lira çekiliyor')",
+    "kendisine söz verilip tutulmadığını anlatsın (ör. 'beni arayacaktınız, arayan olmadı')",
+    "temsilcinin ya da çalışanın davranışından yakınsın (ör. 'kuryeniz kapıda bana bağırdı')",
+    "başkasıyla kıyaslasın (ör. 'komşumunki aynı gün geldi, benimki hâlâ yok')",
+    "sorunun hayatını nasıl etkilediğini anlatsın (ör. 'evden çalışıyorum, iki gündür iş yapamıyorum')",
+    "kısa ve kesik cümlelerle, bıkkın bir sesle sorunu tekrar tekrar söylesin",
+]
+
+
+def senaryo_uret(rng: random.Random, sikayet_cesitle: bool = False) -> dict:
+    if sikayet_cesitle:
+        tum = {**SEKTORLER, **EK_SEKTORLER}
+        sektor = rng.choice(list(tum))
+        flagler = rng.choices([k for k, _ in FLAG_KOMBINASYONLARI], weights=[w for _, w in FLAG_KOMBINASYONLARI])[0]
+        return {
+            "sektor": sektor, "konu": rng.choice(tum[sektor]), "musteri_tipi": rng.choice(MUSTERI_TIPLERI),
+            "konusma_tarzi": rng.choice(KONUSMA_TARZLARI), "flagler": flagler, "sira_sayisi": rng.randint(6, 16),
+            "sikayet_bicimi": rng.choice(SIKAYET_BICIMLERI) if "SIKAYET" in flagler else None,
+        }
     sektor = rng.choice(list(SEKTORLER))
     flagler = rng.choices(
         [k for k, _ in FLAG_KOMBINASYONLARI], weights=[w for _, w in FLAG_KOMBINASYONLARI]
