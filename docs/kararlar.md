@@ -112,3 +112,11 @@ adla klasöre konur, aynı komutla ölçülür. Eski yöntem `--zamanla` ile dur
 (`/api/calls`, `/api/jobs`, `/api/reviews`, `/api/reports/summary`), model sürümü ve inceleme kayıtları, ölçütler
 (sınıf başına precision/recall/F1, p50/p95). Farklı karar verilenler: Whisper yerine mihu (K-001), Celery yerine
 Redis Streams (K-002), insan inceleme ekranının pilot öncesine alınması (K-005).
+
+## K-012 Sistemde kendi modelimiz (lisans ve bağımsızlık)
+
+Mentor isteği: flag modeli bizim olsun. BERTurk (MIT) yalnız kıyas ve damıtma öğretmeni; sistemde kendi ağırlıklarımız
+(rastgele başlangıçtan ön eğitim + alan uyarlaması) çalışır. Etiketler Gemini'den, ek eğitim verisi BERTurk'ten damıtma —
+raporda açıkça yazılır. Sisteme kendi-alan girdi: kendi modellerimiz arasında esnek ŞİKAYET ve cümle düzeyi en iyi,
+yanlış alarm damıtmadan az. Açık: ŞİKAYET verisini büyütmek (Gemini ile çeşitli şikâyet diyalogları), ön eğitimde
+bütün kelime maskeleme + daha zengin metin.

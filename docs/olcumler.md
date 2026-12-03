@@ -48,3 +48,25 @@ Backend v2'ye geçti: flag-model-v2:model-int8.onnx:7169f30d4c. int8 token uyumu
 Gerçek insan sesi (YODAS, 8 kesit, etiketsiz gözlem): STT normal konuşmada altyazıya yakın; «ben mağdur oldum»
 doğru ŞİKAYET; v1'in «dolandırabilirler» KÜFÜR alarmı v2'de yok; TürkNet vlog'unda gecikme sitemi
 («iki gün sonra kuruluma … bir oldu iki oldu üç») kaçırıldı — günlük dille anlatılan şikâyet zayıf nokta.
+
+## 2026-12-03 — kendi modelimiz (sıfırdan ön eğitim) ve BERTurk v3
+
+Veri v3 + İADE: gercek_v3 727, diyaloglar_v3 3134, yodas_v3 1489, diyaloglar_iade 1314 sıra. Test: diyaloğa göre
+ayrılmış 498 müşteri cümlesi (STT biçimi, int8 ONNX, toparlanmış), örnek: ŞİKAYET 147, İPTAL 46, KÜFÜR 109, İADE 21.
+
+Kendi dil modeli: 8 katman × 640, 60,4 M parametre, 4,44 M satır derlem, 137 bin adım (~4 tur, 7,2 saat, bf16);
+doğrulama MLM kaybı 8,07 → 5,675. Alan uyarlaması: konuşma cümleleri × 5 + 3 kat genel derlem, 6000 adım.
+Damıtma: öğretmen BERTurk v3, derlemden 131 bin cümle (8686 flag'li), flag'siz 1,5 katına dengelendi → 21715.
+
+| | BERTurk v3 | kendi | kendi-alan | kendi-damıtma |
+|---|---|---|---|---|
+| Esnek F1 ŞİKAYET / İPTAL / KÜFÜR / İADE | 0,75 / 0,86 / 0,94 / 0,91 | 0,63 / 0,81 / 0,89 / 0,88 | 0,64 / 0,81 / 0,92 / 0,91 | 0,62 / 0,81 / 0,91 / 0,95 |
+| Katı F1 (egit testi, toparlamasız) | 0,58 | 0,48 | 0,48 | 0,54 |
+| Cümle düzeyi doğru | %85 | %78 | %78 | %76 |
+| Yanlış alarm / kaçırılan | 58 / 48 | 57 / 89 | 79 / 70 | 88 / 73 |
+| ms / cümle (CPU, int8) | 6,4 | 3,0 | 3,6 | 3,1 |
+| int8 dosya | 111 MB | 60 MB | 60 MB | 60 MB |
+
+Kendi modelimiz BERTurk'ün ~7 puan gerisinde (cümle düzeyi), yarı boyutta ve ~2 kat hızlı. Açığın çoğu ŞİKAYET'te
+(günlük dille anlatılan, kalıpsız şikâyet). Damıtma katı sınırları iyileştirdi (0,48 → 0,54; İPTAL/İADE BERTurk'ü geçti)
+ama yanlış alarmı artırdı. Yüksek öğrenme oranı (3e-4, 25 tur) ezberletti: katı 0,44.
