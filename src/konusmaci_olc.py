@@ -1,0 +1,124 @@
+"""Konuşmacı ayırma ayarlarını GERÇEK kayıtlarda ölçer. Doğru cevap: arayüzde konuşmacısı elle düzeltilmiş çağrılar.
+
+Önce arayüzde 2-3 çağrıyı baştan sona gözden geçir: rolü yanlış her satırın konuşmacısını açılır listeden düzelt
+(doğru satırlara dokunma; dokunulmayan satır doğru sayılır). Sonra (backend açıkken):
+
+    python src/konusmaci_olc.py                    # konuşmacısı elle düzeltilmiş bütün çağrılar
+    python src/konusmaci_olc.py --cagri <id> <id>  # belirli çağrılar
+
+Her ayar için: sesi yeniden ayırır, düzeltilmiş transkriptin kelimelerini (zamanlarıyla) yeni bölütlere dağıtır,
+rolleri aynı kuralla (rolleri_ata) bulur ve kelime düzeyinde doğru rol oranını yazar. STT yeniden çalışmaz.
+Ayrıca backend/.env ayarlarıyla aynı yerden model yollarını okur (DIARIZASYON_SEGMENT, DIARIZASYON_GOMME).
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+from flagapi.ayarlar import Ayarlar  # noqa: E402
+from flagapi.konusmaci import KonusmaciAyirici, rolleri_ata  # noqa: E402
+from flagapi.ses import SR, oku  # noqa: E402
+
+AYARLAR = [  # (ad, kişi sayısı, eşik, yumuşatma sn, en az iki)
+    ("eski: eşik 0.3", 0, 0.3, 0.0, False),
+    ("eşik 0.3 + yumuşatma", 0, 0.3, 1.0, True),
+    ("eşik 0.4 + yumuşatma", 0, 0.4, 1.0, True),
+    ("eşik 0.5 + yumuşatma", 0, 0.5, 1.0, True),
+    ("tam 2 kişi + yumuşatma", 2, 0.0, 1.0, False),
+    ("tam 3 kişi + yumuşatma", 3, 0.0, 1.0, False),
+]
+ROLLER = ("MUSTERI", "TEMSILCI")
+
+
+def tahmin_rolleri(bolutler, kelimeler: list[dict]) -> list[str | None]:
+    """Her kelimeyi ortası hangi bölütteyse ona ver; bölüt metinlerinden rol bul; kelime başına rol döndür."""
+    ait: list[int | None] = []
+    for k in kelimeler:
+        orta = (k["bas"] + k["bit"]) / 2
+        en = None
+        for i, b in enumerate(bolutler):
+            if b.bas - 0.25 <= orta <= b.bit + 0.25:
+                en = i
+                break
+        ait.append(en)
+    siralar = []
+    for i, b in enumerate(bolutler):
+        metin = " ".join(k["metin"] for k, a in zip(kelimeler, ait) if a == i)
+        if metin:
+            siralar.append({"konusmaci_no": b.konusmaci, "bas": b.bas, "metin": metin, "_i": i})
+    roller = dict(zip((s["_i"] for s in siralar), rolleri_ata(siralar)))
+    return [roller.get(a) if a is not None else None for a in ait]
+
+
+def main() -> None:
+    import httpx
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--api", default="http://localhost:8001")
+    ap.add_argument("--cagri", nargs="*", help="çağrı kimlikleri (verilmezse konuşmacısı elle düzeltilmiş hepsi)")
+    a = ap.parse_args()
+    ayar = Ayarlar()
+    if not (ayar.diarizasyon_segment and ayar.diarizasyon_gomme):
+        sys.exit("backend/.env içinde DIARIZASYON_SEGMENT ve DIARIZASYON_GOMME tanımlı değil")
+    basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
+    c = httpx.Client(base_url=a.api, timeout=300, headers=basliklar)
+
+    kimlikler = a.cagri
+    if not kimlikler:
+        kimlikler = []
+        sayfa = 1
+        while True:
+            r = c.get("/api/calls", params={"durum": "bitti", "sayfa": sayfa, "boyut": 200}).json()
+            for x in r["cagrilar"]:
+                tr = c.get(f"/api/calls/{x['id']}/transcript").json()
+                if any(d["karar"] == "konusmaci" for d in tr.get("duzeltmeler", [])):
+                    kimlikler.append(x["id"])
+            if sayfa * 200 >= r["toplam"]:
+                break
+            sayfa += 1
+    if not kimlikler:
+        sys.exit("konuşmacısı elle düzeltilmiş çağrı yok. Arayüzde 2-3 çağrının yanlış konuşmacılarını düzelt.")
+
+    ayiricilar = {ad: KonusmaciAyirici(ayar.diarizasyon_segment, ayar.diarizasyon_gomme, ayar.stt_is_parcacigi,
+                                       kisi, esik or 0.3, yum, iki)
+                  for ad, kisi, esik, yum, iki in AYARLAR}
+    toplam = {ad: [0, 0] for ad in ayiricilar}  # doğru, sayılan
+    sure = {ad: 0.0 for ad in ayiricilar}
+    for cid in kimlikler:
+        tr = c.get(f"/api/calls/{cid}/transcript").json()
+        kelimeler = [{**k, "rol": s["konusmaci"]} for s in tr["siralar"] for k in s["kelimeler"]]
+        kelimeler.sort(key=lambda k: k["bas"])
+        olculen = [i for i, k in enumerate(kelimeler) if k["rol"] in ROLLER]
+        duzeltme = sum(d["karar"] == "konusmaci" for d in tr.get("duzeltmeler", []))
+        with tempfile.NamedTemporaryFile(suffix=".ses", delete=False) as f:
+            f.write(c.get(f"/api/calls/{cid}/audio").content)
+        try:
+            ses = oku(f.name).mean(axis=0)
+        finally:
+            os.unlink(f.name)
+        print(f"\n{tr.get("dosya") or cid} · {ses.shape[0] / SR:.0f} sn · {len(olculen)} kelime "
+              f"(müşteri/temsilci) · {duzeltme} elle düzeltilmiş sıra")
+        for ad, ayirici in ayiricilar.items():
+            t0 = time.perf_counter()
+            bolutler = ayirici.ayir(ses)
+            sure[ad] += time.perf_counter() - t0
+            roller = tahmin_rolleri(bolutler, kelimeler)
+            dogru = sum(roller[i] == kelimeler[i]["rol"] for i in olculen)
+            toplam[ad][0] += dogru
+            toplam[ad][1] += len(olculen)
+            print(f"  {ad:<24} {len({b.konusmaci for b in bolutler})} küme · doğru rol %{100 * dogru / max(1, len(olculen)):.0f}")
+    print(f"\n=== {len(kimlikler)} çağrı, kelime düzeyinde doğru rol ===")
+    for ad, (d, n) in sorted(toplam.items(), key=lambda x: -x[1][0] / max(1, x[1][1])):
+        print(f"  {ad:<24} %{100 * d / max(1, n):.1f}   ({sure[ad]:.0f} sn)")
+    print("\nEn iyi ayarı backend/.env'e yaz: DIARIZASYON_KISI (0 = eşikle), DIARIZASYON_ESIK, DIARIZASYON_YUMUSAT, "
+          "DIARIZASYON_EN_AZ_IKI; sonra backend'i yeniden başlatıp çağrıları yeniden yükle.")
+
+
+if __name__ == "__main__":
+    main()

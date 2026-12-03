@@ -91,3 +91,13 @@ def test_hangi_sozde_hangi_flag():
     assert [k["etiket"] for k in s["kelimeler"]] == ["O", "U-KUFUR"] and s["kelimeler"][0]["model_etiket"] == "U-IPTAL"
     duzeltme_uygula(s, "konusmaci", rol="MUSTERI")
     assert [k["etiket"] for k in s["kelimeler"]] == ["U-IPTAL", "U-KUFUR"]
+
+
+def test_yumusat_kisa_bolutu_komsuya_verir():
+    from flagapi.konusmaci import yumusat
+
+    b = [KonusmaBolutu(0, 5, 0), KonusmaBolutu(5.2, 5.8, 1), KonusmaBolutu(6, 10, 0),  # kısa 1 → 0
+         KonusmaBolutu(10.5, 14, 1), KonusmaBolutu(14.2, 14.6, 0), KonusmaBolutu(15, 20, 0)]  # 0-0 arası değil
+    assert [x.konusmaci for x in yumusat(b, 1.0)] == [0, 0, 0, 1, 0, 0]
+    assert [x.konusmaci for x in yumusat(b, 0)] == [0, 1, 0, 1, 0, 0]
+    assert [x.konusmaci for x in birlestir(yumusat(b, 1.0))] == [0, 1, 0]

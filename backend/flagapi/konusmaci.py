@@ -53,29 +53,65 @@ class KonusmaBolutu:
 
 class KonusmaciAyirici:
     def __init__(self, segment_model: str, gomme_model: str, is_parcacigi: int = 2, konusmaci_sayisi: int = 0,
-                 esik: float = 0.3):
-        """konusmaci_sayisi 0: sayı benzerlik eşiğiyle kendiliğinden bulunur (tek kişilik kayıt 2'ye bölünmesin);
-        3+ küme çıkarsa temsilci yine kalıplardan seçilir, gerisi müşteri sayılır."""
+                 esik: float = 0.3, yumusat_sn: float = 1.0, en_az_iki: bool = True):
+        """konusmaci_sayisi 0: sayı benzerlik eşiğiyle kendiliğinden bulunur; 3+ küme çıkarsa temsilci yine
+        kalıplardan seçilir, gerisi müşteri sayılır.
+        en_az_iki: eşikle TEK küme çıkan 20 sn'den uzun kayıt, tam 2 kişiyle bir kez daha ayrılır (çağrıda en az
+        müşteri + temsilci vardır; telefon sesinde iki ses birbirine benzeyince eşik ayıramıyordu).
+        yumusat_sn: iki yanı aynı konuşmacı olan bu süreden kısa bölüt o konuşmacıya verilir (kısa parçada ses
+        izi güvenilmez; "evet", "hı hı" başka kişiye atlayıp cümleyi bölüyordu). 0 = kapalı."""
         import sherpa_onnx
 
         for p in (segment_model, gomme_model):
             if not Path(p).exists():
                 raise FileNotFoundError(f"konuşmacı ayırma modeli yok: {p}")
-        config = sherpa_onnx.OfflineSpeakerDiarizationConfig(
-            segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
-                pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(model=segment_model),
-                num_threads=is_parcacigi),
-            embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=gomme_model, num_threads=is_parcacigi),
-            clustering=(sherpa_onnx.FastClusteringConfig(num_clusters=konusmaci_sayisi) if konusmaci_sayisi > 0
-                        else sherpa_onnx.FastClusteringConfig(num_clusters=-1, threshold=esik)),
-            min_duration_on=0.3, min_duration_off=0.5)
-        if not config.validate():
-            raise ValueError("konuşmacı ayırma ayarı geçersiz")
-        self.sd = sherpa_onnx.OfflineSpeakerDiarization(config)
+        self.yumusat_sn, self.en_az_iki = yumusat_sn, en_az_iki and konusmaci_sayisi <= 0
+
+        def kur(kume):
+            config = sherpa_onnx.OfflineSpeakerDiarizationConfig(
+                segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
+                    pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(model=segment_model),
+                    num_threads=is_parcacigi),
+                embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=gomme_model, num_threads=is_parcacigi),
+                clustering=kume, min_duration_on=0.3, min_duration_off=0.5)
+            if not config.validate():
+                raise ValueError("konuşmacı ayırma ayarı geçersiz")
+            return sherpa_onnx.OfflineSpeakerDiarization(config)
+
+        self.sd = kur(sherpa_onnx.FastClusteringConfig(num_clusters=konusmaci_sayisi) if konusmaci_sayisi > 0
+                      else sherpa_onnx.FastClusteringConfig(num_clusters=-1, threshold=esik))
+        self._iki = (lambda: kur(sherpa_onnx.FastClusteringConfig(num_clusters=2))) if self.en_az_iki else None
 
     def ayir(self, ornekler: np.ndarray) -> list[KonusmaBolutu]:
-        sonuc = self.sd.process(np.ascontiguousarray(ornekler, dtype=np.float32)).sort_by_start_time()
-        return birlestir([KonusmaBolutu(round(r.start, 3), round(r.end, 3), int(r.speaker)) for r in sonuc])
+        x = np.ascontiguousarray(ornekler, dtype=np.float32)
+        bol = [KonusmaBolutu(round(r.start, 3), round(r.end, 3), int(r.speaker))
+               for r in self.sd.process(x).sort_by_start_time()]
+        if self._iki and len({b.konusmaci for b in bol}) == 1 and len(bol) >= 4 and len(x) / 16000 > 20:
+            if getattr(self, "_iki_sd", None) is None:  # ikinci ayırıcı yalnız gerekince kurulur
+                self._iki_sd = self._iki()
+            bol = [KonusmaBolutu(round(r.start, 3), round(r.end, 3), int(r.speaker))
+                   for r in self._iki_sd.process(x).sort_by_start_time()]
+        return birlestir(yumusat(bol, self.yumusat_sn))
+
+
+def yumusat(bolutler: list[KonusmaBolutu], en_kisa: float = 1.0) -> list[KonusmaBolutu]:
+    """A-B-A deseninde B bu süreden kısaysa B → A. Baştaki/sondaki kısa bölüt komşusunun konuşmacısını alır.
+    Kısa parçanın ses izi (gömmesi) güvenilmez; tek bir "evet" başka kümeye düşüp cümleyi bölüyordu."""
+    if en_kisa <= 0 or len(bolutler) < 2:
+        return bolutler
+    b = [KonusmaBolutu(x.bas, x.bit, x.konusmaci) for x in sorted(bolutler, key=lambda x: x.bas)]
+    for i, x in enumerate(b):
+        if x.bit - x.bas >= en_kisa:
+            continue
+        once = b[i - 1].konusmaci if i > 0 else None
+        sonra = b[i + 1].konusmaci if i + 1 < len(b) else None
+        if once is not None and once == sonra:
+            x.konusmaci = once
+        elif once is None and sonra is not None:
+            x.konusmaci = sonra
+        elif sonra is None and once is not None:
+            x.konusmaci = once
+    return b
 
 
 def birlestir(bolutler: list[KonusmaBolutu], bosluk: float = 1.5, en_uzun: float = 30.0) -> list[KonusmaBolutu]:

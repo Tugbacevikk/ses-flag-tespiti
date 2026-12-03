@@ -111,7 +111,8 @@ class Isleyici:
             try:
                 self.ayirici = KonusmaciAyirici(ayarlar.diarizasyon_segment, ayarlar.diarizasyon_gomme,
                                                 ayarlar.stt_is_parcacigi, ayarlar.diarizasyon_kisi,
-                                                ayarlar.diarizasyon_esik)
+                                                ayarlar.diarizasyon_esik, ayarlar.diarizasyon_yumusat,
+                                                ayarlar.diarizasyon_en_az_iki)
                 log.info("mono kayıtlar için konuşmacı ayırma açık")
             except Exception:  # noqa: BLE001 — model yoksa sistem eskisi gibi çalışsın
                 log.exception("konuşmacı ayırma yüklenemedi; mono kayıtlar tek rol olarak işlenecek")
