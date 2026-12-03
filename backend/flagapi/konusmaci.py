@@ -82,7 +82,9 @@ class KonusmaciAyirici:
                       else sherpa_onnx.FastClusteringConfig(num_clusters=-1, threshold=esik))
         self._iki = (lambda: kur(sherpa_onnx.FastClusteringConfig(num_clusters=2))) if self.en_az_iki else None
 
-    def ayir(self, ornekler: np.ndarray) -> list[KonusmaBolutu]:
+    def ham_ayir(self, ornekler: np.ndarray) -> list[KonusmaBolutu]:
+        """Birleştirilmemiş bölütler (yumuşatılmış). Kümeleme iki kişiyi aynı kümeye koysa bile bölüt sınırları
+        çoğunlukla söz sırasının değiştiği yerdir; satırlar bu sınırlardan bölünür."""
         x = np.ascontiguousarray(ornekler, dtype=np.float32)
         bol = [KonusmaBolutu(round(r.start, 3), round(r.end, 3), int(r.speaker))
                for r in self.sd.process(x).sort_by_start_time()]
@@ -91,7 +93,11 @@ class KonusmaciAyirici:
                 self._iki_sd = self._iki()
             bol = [KonusmaBolutu(round(r.start, 3), round(r.end, 3), int(r.speaker))
                    for r in self._iki_sd.process(x).sort_by_start_time()]
-        return birlestir(yumusat(bol, self.yumusat_sn))
+        return yumusat(bol, self.yumusat_sn)
+
+    def ayir(self, ornekler: np.ndarray) -> list[KonusmaBolutu]:
+        """Aynı kişinin ardışık bölütleri birleşmiş hâli (STT bunları okur)."""
+        return birlestir(self.ham_ayir(ornekler))
 
 
 def yumusat(bolutler: list[KonusmaBolutu], en_kisa: float = 1.0) -> list[KonusmaBolutu]:
@@ -173,3 +179,55 @@ def rolleri_ata(siralar: list[dict]) -> list[str]:
     kalan = [s for s, m in zip(siralar, sistem) if not m]
     roller = rolleri_bul(kalan) if kalan else {}
     return ["SISTEM" if m else roller.get(s["konusmaci_no"], "BILINMIYOR") for s, m in zip(siralar, sistem)]
+
+
+def parcalara_bol(birlesik: list[dict], ham: list[KonusmaBolutu]) -> list[dict]:
+    """birlesik: STT'den geçmiş satırlar [{"konusmaci_no", "bas", "kelimeler": [{"metin","bas","bit"}]}].
+    Her satırı, içine düşen ham bölüt sınırlarından parçalara böler (kelime ortası hangi ham bölütteyse).
+    STT uzun parçayı okusun (bağlam), rol ise söz sırası düzeyinde bulunsun diye."""
+    out = []
+    for s in birlesik:
+        icinde = [h for h in ham if h.bit > s["kelimeler"][0]["bas"] - 0.25 and h.bas < s["kelimeler"][-1]["bit"] + 0.25]
+        if len(icinde) <= 1:
+            out.append(s)
+            continue
+        gruplar: dict[int, list[dict]] = {}
+        for k in s["kelimeler"]:
+            orta = (k["bas"] + k["bit"]) / 2
+            i = min(range(len(icinde)), key=lambda j: 0 if icinde[j].bas <= orta <= icinde[j].bit
+                    else min(abs(orta - icinde[j].bas), abs(orta - icinde[j].bit)))
+            gruplar.setdefault(i, []).append(k)
+        for i in sorted(gruplar):
+            kel = gruplar[i]
+            out.append({**s, "konusmaci_no": icinde[i].konusmaci, "bas": kel[0]["bas"], "kelimeler": kel,
+                        "metin": " ".join(k["metin"] for k in kel)})
+    return out
+
+
+def rolleri_karar(parcalar: list[dict], kalip_rolleri: list[str], model=None, esik: float = 0.8,
+                  en_az_kelime: int = 3) -> list[str]:
+    """Kalıp/küme rolü + rol modeli. Model yeterince uzun parçada (>= en_az_kelime) emin ise (olasılık >= esik)
+    onun kararı geçer; kısa parçada ("evet", "tamam") ya da kararsızsa konuşmacı ayırmanın kararı kalır.
+    Anons kalıbı geçen parça (SISTEM) model ne derse desin anonstur."""
+    roller = list(kalip_rolleri)
+    if model is None:
+        return roller
+    secili = [i for i, p in enumerate(parcalar) if len(p["metin"].split()) >= en_az_kelime and roller[i] != "SISTEM"]
+    for i, (rol, olasilik) in zip(secili, model.tahmin([parcalar[i]["metin"] for i in secili])):
+        if olasilik >= esik:
+            roller[i] = rol
+    return roller
+
+
+def sira_birlestir(parcalar: list[dict], bosluk: float = 1.5, en_uzun: float = 30.0) -> list[dict]:
+    """Aynı role düşen ardışık parçaları tek satır yap (flag modeli bütün cümleyi görsün)."""
+    out: list[dict] = []
+    for p in sorted(parcalar, key=lambda x: x["bas"]):
+        o = out[-1] if out else None
+        if (o and o["konusmaci"] == p["konusmaci"] and p["bas"] - o["kelimeler"][-1]["bit"] <= bosluk
+                and p["kelimeler"][-1]["bit"] - o["bas"] <= en_uzun):
+            o["kelimeler"] = o["kelimeler"] + p["kelimeler"]
+        else:
+            out.append({"konusmaci": p["konusmaci"], "kanal": p.get("kanal"), "bas": p["bas"],
+                        "kelimeler": list(p["kelimeler"])})
+    return out

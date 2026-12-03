@@ -56,6 +56,9 @@ class Ayarlar:
     diarizasyon_esik: float = field(default_factory=lambda: float(os.getenv("DIARIZASYON_ESIK", "0.3")))
     # kısa bölüt yumuşatma (sn; 0 = kapalı) ve "tek küme çıkarsa 2 kişiyle yeniden ayır"
     diarizasyon_yumusat: float = field(default_factory=lambda: float(os.getenv("DIARIZASYON_YUMUSAT", "1.0")))
+    # rol modeli (src/rol_egit.py): parçayı kimin söylediğini metinden bulur; yoksa yalnız kalıplar kullanılır
+    rol_model_dir: str = field(default_factory=lambda: os.getenv("ROL_MODEL_DIR", str(KOK / "modeller" / "rol-modeli")))
+    rol_esik: float = field(default_factory=lambda: float(os.getenv("ROL_ESIK", "0.8")))
     diarizasyon_en_az_iki: bool = field(default_factory=lambda: os.getenv("DIARIZASYON_EN_AZ_IKI", "1") != "0")
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))

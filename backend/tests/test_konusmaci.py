@@ -101,3 +101,37 @@ def test_yumusat_kisa_bolutu_komsuya_verir():
     assert [x.konusmaci for x in yumusat(b, 1.0)] == [0, 0, 0, 1, 0, 0]
     assert [x.konusmaci for x in yumusat(b, 0)] == [0, 1, 0, 1, 0, 0]
     assert [x.konusmaci for x in birlestir(yumusat(b, 1.0))] == [0, 1, 0]
+
+
+def test_satir_soz_sirasindan_bolunur_ve_rol_modeli_karar_verir():
+    """İlyas bey çağrısı: küme iki kişiyi aynı satıra koymuştu. Ham bölüt sınırından bölünür; rol modeli emin
+    olduğu uzun parçada küme kararını düzeltir; kısa parçada ve anonsta karışmaz."""
+    from flagapi.konusmaci import parcalara_bol, rolleri_karar, sira_birlestir
+
+    def kel(metin, bas):
+        return [{"metin": w, "bas": bas + i * 0.4, "bit": bas + i * 0.4 + 0.3} for i, w in enumerate(metin.split())]
+
+    birlesik = [{"konusmaci_no": 0, "kanal": None, "bas": 0,
+                 "kelimeler": kel("iyi akşamlar ben murat nasıl yardımcı olabilirim", 0)
+                 + kel("ismim ilyas faturam yine fazla geldi", 4)}]
+    ham = [KonusmaBolutu(0, 3.0, 0), KonusmaBolutu(4, 6.5, 0)]  # ikisi de küme 0 ama ayrı bölüt
+    p = parcalara_bol(birlesik, ham)
+    assert [x["metin"] for x in p] == ["iyi akşamlar ben murat nasıl yardımcı olabilirim",
+                                       "ismim ilyas faturam yine fazla geldi"]
+
+    class Sahte:
+        def tahmin(self, metinler):
+            return [("TEMSILCI", 0.95) if "yardımcı" in m else ("MUSTERI", 0.9) if "fatura" in m else ("MUSTERI", 0.5)
+                    for m in metinler]
+
+    assert rolleri_karar(p, ["TEMSILCI", "TEMSILCI"], Sahte()) == ["TEMSILCI", "MUSTERI"]
+    assert rolleri_karar(p, ["TEMSILCI", "TEMSILCI"], None) == ["TEMSILCI", "TEMSILCI"]
+    kisa = [{"metin": "evet"}, {"metin": "sıfır tuşuna basınız lütfen"}]
+    assert rolleri_karar(kisa, ["TEMSILCI", "SISTEM"], Sahte()) == ["TEMSILCI", "SISTEM"]
+    for x, r in zip(p, ["TEMSILCI", "MUSTERI"]):
+        x["konusmaci"] = r
+    s = sira_birlestir(p)
+    assert [x["konusmaci"] for x in s] == ["TEMSILCI", "MUSTERI"]
+    for x in p:
+        x["konusmaci"] = "MUSTERI"
+    assert len(sira_birlestir(p)) == 1

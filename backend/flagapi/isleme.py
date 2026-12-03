@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+from pathlib import Path
 from datetime import UTC, datetime
 
 from sqlalchemy import delete
@@ -106,6 +107,15 @@ class Isleyici:
     def __init__(self, ayarlar: Ayarlar, oturum_fabrikasi, stt: Stt, flag: FlagMotoru, ayirici=None):
         self.a, self.oturum, self.stt, self.flag = ayarlar, oturum_fabrikasi, stt, flag
         self.ayirici = ayirici
+        self.rol_modeli = None
+        if Path(ayarlar.rol_model_dir, "config.json").exists():
+            try:
+                from rol_modeli import RolModeli  # src/rol_modeli.py
+
+                self.rol_modeli = RolModeli(ayarlar.rol_model_dir)
+                log.info("rol modeli açık: %s", ayarlar.rol_model_dir)
+            except Exception:  # noqa: BLE001 — yoksa yalnız kalıplar
+                log.exception("rol modeli yüklenemedi; roller yalnız kalıplarla bulunacak")
         if ayirici is None and ayarlar.diarizasyon_segment and ayarlar.diarizasyon_gomme:
             from .konusmaci import KonusmaciAyirici
             try:
@@ -217,22 +227,24 @@ class Isleyici:
                 "sure_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
     def _mono_ayirarak(self, ornekler) -> list[dict]:
-        """Mono: konuşmacı ayırma → her bölüt STT → rol (temsilci kalıplarından)."""
-        from .konusmaci import rolleri_ata
+        """Mono: konuşmacı ayırma → (birleşik bölüt) STT → söz sırası parçalarına böl → rol (kalıp + küme +
+        rol modeli) → aynı roldeki ardışık parçaları birleştir."""
+        from .konusmaci import birlestir, parcalara_bol, rolleri_ata, rolleri_karar, sira_birlestir
 
-        ham = []
-        for b in self.ayirici.ayir(ornekler):
+        ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)
+        birlesik = []
+        for b in birlestir(ham_bol):
             kelimeler = self.stt.yaz(b.ornekler(ornekler, SR))
             if kelimeler:
-                ham.append({"konusmaci_no": b.konusmaci, "kanal": None, "bas": b.bas,
-                            "metin": " ".join(k.metin for k in kelimeler),
-                            "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
-                                           "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
-        for h, rol in zip(ham, rolleri_ata(ham)):
-            h["konusmaci"] = rol
-            h.pop("konusmaci_no")
-            h.pop("metin")
-        return ham
+                birlesik.append({"konusmaci_no": b.konusmaci, "kanal": None, "bas": b.bas,
+                                 "metin": " ".join(k.metin for k in kelimeler),
+                                 "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
+                                                "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
+        parcalar = parcalara_bol(birlesik, ham_bol)
+        roller = rolleri_karar(parcalar, rolleri_ata(parcalar), self.rol_modeli, self.a.rol_esik)
+        for p, rol in zip(parcalar, roller):
+            p["konusmaci"] = rol
+        return sira_birlestir(parcalar)
 
     # -------------------------------------------------------------- analiz (ses → metin → flag)
     def analiz(self, yol: str):

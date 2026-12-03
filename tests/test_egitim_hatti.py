@@ -118,3 +118,28 @@ def test_damitma(tmp_path: Path) -> None:
     c = _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--ek-egitim", str(dmt), "--model", str(temel),
                   "--cikti", str(ogrenci), "--epok", "1", "--batch", "8")
     assert "yalnız eğitime eklendi" in c and (ogrenci / "metrikler.json").exists()
+
+
+def test_rol_modeli_egitimi(tmp_path: Path) -> None:
+    """Diyaloglardan rol modeli: eğitim → ONNX → RolModeli tahmini (küçük model, yalnız hattın çalıştığını dener)."""
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    ham = tmp_path / "diyaloglar.jsonl"
+    with ham.open("w", encoding="utf-8") as f:
+        for i in range(30):
+            f.write(json.dumps({"id": f"dlg_{i:05d}", "siralar": [
+                {"konusmaci": "TEMSILCI", "metin": "İyi günler, size nasıl yardımcı olabilirim?"},
+                {"konusmaci": "MUSTERI", "metin": "Faturam yine fazla geldi, aboneliğimi iptal edin."},
+                {"konusmaci": "TEMSILCI", "metin": "Kaydınızı aldım, iyi günler dilerim."}]}, ensure_ascii=False) + "\n")
+    cikti = tmp_path / "rol"
+    c = _calistir(str(SRC / "rol_egit.py"), "--veri", str(ham), "--model", str(temel), "--cikti", str(cikti),
+                  "--epok", "1", "--anons", "50", "--batch", "16")
+    assert "doğruluk" in c and (cikti / "model-int8.onnx").exists()
+    sys.path.insert(0, str(SRC))
+    from rol_modeli import ROLLER, RolModeli
+
+    for onnx in ("model-int8.onnx", None):
+        t = RolModeli(str(cikti), onnx=onnx).tahmin(["nasıl yardımcı olabilirim", "faturam fazla geldi"])
+        assert len(t) == 2 and all(r in ROLLER and 0 <= p <= 1 for r, p in t)

@@ -20,9 +20,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from flagapi.ayarlar import Ayarlar  # noqa: E402
-from flagapi.konusmaci import KonusmaciAyirici, rolleri_ata  # noqa: E402
+from flagapi.konusmaci import KonusmaciAyirici, rolleri_ata, rolleri_karar  # noqa: E402
 from flagapi.ses import SR, oku  # noqa: E402
 
 AYARLAR = [  # (ad, kişi sayısı, eşik, yumuşatma sn, en az iki)
@@ -36,8 +37,9 @@ AYARLAR = [  # (ad, kişi sayısı, eşik, yumuşatma sn, en az iki)
 ROLLER = ("MUSTERI", "TEMSILCI")
 
 
-def tahmin_rolleri(bolutler, kelimeler: list[dict]) -> list[str | None]:
-    """Her kelimeyi ortası hangi bölütteyse ona ver; bölüt metinlerinden rol bul; kelime başına rol döndür."""
+def tahmin_rolleri(bolutler, kelimeler: list[dict], model=None, esik: float = 0.8) -> list[str | None]:
+    """Her kelimeyi ortası hangi (ham) bölütteyse ona ver; bölüt metinlerinden rol bul (kalıp + küme, varsa rol
+    modeli: backend'deki gibi); kelime başına rol döndür."""
     ait: list[int | None] = []
     for k in kelimeler:
         orta = (k["bas"] + k["bit"]) / 2
@@ -52,7 +54,7 @@ def tahmin_rolleri(bolutler, kelimeler: list[dict]) -> list[str | None]:
         metin = " ".join(k["metin"] for k, a in zip(kelimeler, ait) if a == i)
         if metin:
             siralar.append({"konusmaci_no": b.konusmaci, "bas": b.bas, "metin": metin, "_i": i})
-    roller = dict(zip((s["_i"] for s in siralar), rolleri_ata(siralar)))
+    roller = dict(zip((s["_i"] for s in siralar), rolleri_karar(siralar, rolleri_ata(siralar), model, esik)))
     return [roller.get(a) if a is not None else None for a in ait]
 
 
@@ -62,6 +64,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--cagri", nargs="*", help="çağrı kimlikleri (verilmezse konuşmacısı elle düzeltilmiş hepsi)")
+    ap.add_argument("--rol-modeli", default=str(Path(__file__).resolve().parents[1] / "modeller" / "rol-modeli"),
+                    help="varsa her ayar bir de rol modeliyle ölçülür")
     a = ap.parse_args()
     ayar = Ayarlar()
     if not (ayar.diarizasyon_segment and ayar.diarizasyon_gomme):
@@ -88,7 +92,14 @@ def main() -> None:
     ayiricilar = {ad: KonusmaciAyirici(ayar.diarizasyon_segment, ayar.diarizasyon_gomme, ayar.stt_is_parcacigi,
                                        kisi, esik or 0.3, yum, iki)
                   for ad, kisi, esik, yum, iki in AYARLAR}
-    toplam = {ad: [0, 0] for ad in ayiricilar}  # doğru, sayılan
+    rol = None
+    if Path(a.rol_modeli, "config.json").exists():
+        from rol_modeli import RolModeli
+
+        rol = RolModeli(a.rol_modeli)
+    denemeler = [(ad, m) for ad in ayiricilar for m in ([None, rol] if rol else [None])]
+    adi = {(ad, m is not None): ad + (" + rol modeli" if m is not None else "") for ad, m in denemeler}
+    toplam = {adi[(ad, m is not None)]: [0, 0] for ad, m in denemeler}  # doğru, sayılan
     sure = {ad: 0.0 for ad in ayiricilar}
     for cid in kimlikler:
         tr = c.get(f"/api/calls/{cid}/transcript").json()
@@ -106,16 +117,19 @@ def main() -> None:
               f"(müşteri/temsilci) · {duzeltme} elle düzeltilmiş sıra")
         for ad, ayirici in ayiricilar.items():
             t0 = time.perf_counter()
-            bolutler = ayirici.ayir(ses)
+            bolutler = ayirici.ham_ayir(ses)
             sure[ad] += time.perf_counter() - t0
-            roller = tahmin_rolleri(bolutler, kelimeler)
-            dogru = sum(roller[i] == kelimeler[i]["rol"] for i in olculen)
-            toplam[ad][0] += dogru
-            toplam[ad][1] += len(olculen)
-            print(f"  {ad:<24} {len({b.konusmaci for b in bolutler})} küme · doğru rol %{100 * dogru / max(1, len(olculen)):.0f}")
+            for m in ([None, rol] if rol else [None]):
+                roller = tahmin_rolleri(bolutler, kelimeler, m, ayar.rol_esik)
+                dogru = sum(roller[i] == kelimeler[i]["rol"] for i in olculen)
+                isim = adi[(ad, m is not None)]
+                toplam[isim][0] += dogru
+                toplam[isim][1] += len(olculen)
+                print(f"  {isim:<36} {len({b.konusmaci for b in bolutler})} küme · "
+                      f"doğru rol %{100 * dogru / max(1, len(olculen)):.0f}")
     print(f"\n=== {len(kimlikler)} çağrı, kelime düzeyinde doğru rol ===")
     for ad, (d, n) in sorted(toplam.items(), key=lambda x: -x[1][0] / max(1, x[1][1])):
-        print(f"  {ad:<24} %{100 * d / max(1, n):.1f}   ({sure[ad]:.0f} sn)")
+        print(f"  {ad:<36} %{100 * d / max(1, n):.1f}")
     print("\nEn iyi ayarı backend/.env'e yaz: DIARIZASYON_KISI (0 = eşikle), DIARIZASYON_ESIK, DIARIZASYON_YUMUSAT, "
           "DIARIZASYON_EN_AZ_IKI; sonra backend'i yeniden başlatıp çağrıları yeniden yükle.")
 
