@@ -82,15 +82,17 @@ def main() -> None:
     gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
           + ", ".join(f"{t} {sonuc[a.modeller[0]]['gercek'][t]}" for t in TURLER))
-    print(f"{'':24s}" + "".join(f"{x:>{gen}s}" for x in adlar))
-    for tur in TURLER:
-        print(f"{'esnek F1 ' + tur:24s}" + "".join(
-            f"{(f'{sonuc[m]['f1'][tur]:.2f}' if sonuc[m]['f1'][tur] is not None else '—'):>{gen}s}" for m in a.modeller))
-    print(f"{'cümle düzeyi doğru':24s}" + "".join(f"{f'%{100 * sonuc[m]['cumle']:.0f}':>{gen}s}" for m in a.modeller))
-    print(f"{'yanlış alarm':24s}" + "".join(f"{sonuc[m]['yanlis']:>{gen}d}" for m in a.modeller))
-    print(f"{'kaçırılan':24s}" + "".join(f"{sonuc[m]['kacan']:>{gen}d}" for m in a.modeller))
-    print(f"{'ms / cümle (CPU)':24s}" + "".join(f"{sonuc[m]['ms']:>{gen}.1f}" for m in a.modeller))
+    def satir(ad: str, degerler: list[str]) -> None:  # Python 3.11 uyumlu (f-string içinde aynı tırnak yok)
+        print(ad.ljust(24) + "".join(d.rjust(gen) for d in degerler))
 
+    satir("", adlar)
+    for tur in TURLER:
+        satir("esnek F1 " + tur, ["—" if sonuc[m]["f1"][tur] is None else "%.2f" % sonuc[m]["f1"][tur]
+                                  for m in a.modeller])
+    satir("cümle düzeyi doğru", ["%%%.0f" % (100 * sonuc[m]["cumle"]) for m in a.modeller])
+    satir("yanlış alarm", [str(sonuc[m]["yanlis"]) for m in a.modeller])
+    satir("kaçırılan", [str(sonuc[m]["kacan"]) for m in a.modeller])
+    satir("ms / cümle (CPU)", ["%.1f" % sonuc[m]["ms"] for m in a.modeller])
 
 if __name__ == "__main__":
     sys.exit(main())
