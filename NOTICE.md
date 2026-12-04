@@ -7,11 +7,11 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 
 | Bileşen | Kaynak | Lisans | Not |
 |---|---|---|---|
-| Ses tanıma: mihu turkish-stt-66m-v2 | https://huggingface.co/mihuai/turkish-stt-66m-v2 | mihu Community License | **Powered by mihu.** Yıllık geliri 500.000 USD üzerindeki kuruluşlarda ticari kullanım için ayrı anlaşma gerekir; çıktıları rakip ses modeli eğitmek için kullanılamaz. |
+| Ses tanıma (yedek, STT_MOTORU=mihu): mihu turkish-stt-66m-v2 | https://huggingface.co/mihuai/turkish-stt-66m-v2 | mihu Community License | **Powered by mihu.** Yıllık geliri 500.000 USD üzerindeki kuruluşlarda ticari kullanım için ayrı anlaşma gerekir; çıktıları rakip ses modeli eğitmek için kullanılamaz. |
 | Konuşmacı bölütleme: pyannote segmentation-3.0 | https://huggingface.co/pyannote/segmentation-3.0 | MIT | sherpa-onnx dönüşümü |
 | Konuşmacı gömmesi: WeSpeaker ResNet34 (VoxCeleb) | https://github.com/wenet-e2e/wespeaker | CC BY 4.0 (VoxCeleb verisinden) | |
 | Flag modeli (v1–v3) temeli: BERTurk | https://huggingface.co/dbmdz/bert-base-turkish-cased | MIT | kendi dil modelimiz bunun yerine geçecek |
-| Ses tanıma (deneysel): Whisper large-v3-turbo + kendi telefon ince ayarımız | https://huggingface.co/openai/whisper-large-v3-turbo | MIT | `src/whisper_egit.py`; faster-whisper (MIT) ile çalışır |
+| Ses tanıma (varsayılan, STT_MOTORU=whisper): Whisper large-v3-turbo + kendi telefon ince ayarımız | https://huggingface.co/openai/whisper-large-v3-turbo | MIT | `src/whisper_egit.py`; faster-whisper (MIT) ile çalışır |
 | sherpa-onnx, ONNX Runtime, Transformers, FastAPI | ilgili depolar | Apache-2.0 / MIT | |
 
 ## Eğitim verileri

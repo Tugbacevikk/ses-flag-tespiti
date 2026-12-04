@@ -37,8 +37,12 @@ class Ayarlar:
     redis_url: str | None = field(default_factory=lambda: os.getenv("REDIS_URL") or None)
     isci_sayisi: int = field(default_factory=lambda: int(os.getenv("ISCI_SAYISI", "2")))
     max_deneme: int = field(default_factory=lambda: int(os.getenv("MAX_DENEME", "3")))
-    # STT: "mihu" (sherpa-onnx, CPU) ya da "yok" (yalnız test/geliştirme; metin üretmez)
-    stt: str = field(default_factory=lambda: os.getenv("STT_MOTORU", "mihu"))
+    # STT: "whisper" (faster-whisper; gerçek çağrılarda mihu'dan çok daha iyi, K-013), "mihu" (sherpa-onnx, CPU)
+    # ya da "yok" (yalnız test/geliştirme; metin üretmez)
+    stt: str = field(default_factory=lambda: os.getenv("STT_MOTORU", "whisper"))
+    # boşsa: modeller/whisper-tel-ct2 (kendi ince ayarımız) varsa o, yoksa hazır "large-v3-turbo"
+    whisper_model: str | None = field(default_factory=lambda: os.getenv("WHISPER_MODEL") or None)
+    whisper_cihaz: str = field(default_factory=lambda: os.getenv("WHISPER_CIHAZ", "auto"))  # auto | cuda | cpu
     mihu_dir: str = field(default_factory=lambda: os.getenv("MIHU_DIR", str(KOK / "modeller" / "turkish-stt-66m-v2")))
     stt_is_parcacigi: int = field(default_factory=lambda: int(os.getenv("STT_IS_PARCACIGI", "2")))
     # Flag modeli (src/egit.py çıktısı). Yoksa sistem çalışır ama flag üretmez (model_surumu="yok").

@@ -46,7 +46,7 @@ export default function App() {
         <div hidden={sayfa !== 'veri'}><VeriInceleme /></div>
       </main>
       <footer className="alt-bilgi">
-        Ses tanıma: Powered by mihu · Konuşmacı ayırma: pyannote, WeSpeaker · Eğitim verisi: YODAS (CC BY 3.0) ve diğerleri — ayrıntı NOTICE.md
+        Ses tanıma: Whisper (MIT; yedek: Powered by mihu) · Konuşmacı ayırma: pyannote, WeSpeaker · Eğitim verisi: YODAS (CC BY 3.0) ve diğerleri — ayrıntı NOTICE.md
       </footer>
     </div>
   )

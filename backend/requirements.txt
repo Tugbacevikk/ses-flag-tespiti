@@ -6,6 +6,7 @@ numpy>=1.26
 soundfile>=0.12
 soxr>=0.3
 sherpa-onnx>=1.10
+faster-whisper>=1.1   # varsayılan STT (STT_MOTORU=whisper)
 redis>=5.0
 # flag modeli (src/tahmin.py): ONNX ile çalışırken torch gerekmez
 transformers>=4.46

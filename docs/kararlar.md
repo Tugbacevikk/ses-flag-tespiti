@@ -121,11 +121,12 @@ raporda açıkça yazılır. Sisteme kendi-alan girdi: kendi modellerimiz arası
 yanlış alarm damıtmadan az. Açık: ŞİKAYET verisini büyütmek (Gemini ile çeşitli şikâyet diyalogları), ön eğitimde
 bütün kelime maskeleme + daha zengin metin.
 
-## K-013 Ses tanıma: Whisper'ı telefon sesine ince ayar (deneysel, mentor onayı bekliyor)
+## K-013 Ses tanıma: Whisper varsayılan, telefon sesine ince ayar
 
 Gerçek çağrılarda mihu metni çok bozuk (şive, YouTube'a yüklenmiş telefon kaydı, üst üste konuşma); flag modelinin
 hatalarının bir kısmı buradan. `whisper_egit.py`: Whisper large-v3-turbo (MIT) + LoRA, Common Voice Türkçe (CC0,
 gerçek insan sesi) her adımda `telefon_boz` ile bozularak (G.711 8 kHz, gürültü, kırpılma, uğultu, arka konuşma).
 mihu çıktıları ses modeli eğitiminde KULLANILMAZ (mihu lisansı yasaklar); gerçek çağrılar yalnız yerel ölçümde.
-`whisper_olc.py`: mihu / hazır Whisper / ince ayarlı Whisper aynı seslerde WER. Backend'e ancak ölçümde açık fark
-ve mentor onayıyla girer. Artısı: mihu'nun ticari kullanım sınırı kalkar. Flag modeli yine kendi modelimiz.
+`whisper_olc.py`: mihu / hazır Whisper / ince ayarlı Whisper aynı seslerde WER. 04.12.2026: hazır Whisper bile
+gerçek çağrılarda mihu'dan belirgin iyi çıktı → backend varsayılanı `STT_MOTORU=whisper` (ince ayarlı model
+`modeller/whisper-tel-ct2` varsa o, yoksa large-v3-turbo); mihu `STT_MOTORU=mihu` ile yedek. Artısı: mihu'nun ticari kullanım sınırı kalkar. Flag modeli yine kendi modelimiz.

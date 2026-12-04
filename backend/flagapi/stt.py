@@ -118,6 +118,62 @@ class MihuStt:
                 for k in parcalari_birlestir(list(r.tokens), zamanlar, sure)]
 
 
+class WhisperStt:
+    """faster-whisper (CTranslate2). Model: hazır ad ("large-v3-turbo") ya da kendi ince ayarımız
+    (src/whisper_egit.py --ct2 → modeller/whisper-tel-ct2). Whisper MIT lisanslı.
+    Kelime zamanları word_timestamps ile; çıktı mihu ile aynı biçime (küçük harf, noktalamasız) getirilir,
+    böylece flag modeli ve konuşmacı ayırma değişmeden çalışır."""
+
+    EN_KISA_SN = 0.25  # çok kısa bölütte Whisper uydurur ("Altyazı M.K." gibi)
+
+    def __init__(self, model: str, cihaz: str = "auto", is_parcacigi: int = 2, esz_cozum: int = 1, tanimlayici=None):
+        self.ad = "whisper:" + Path(model).name
+        self.model = tanimlayici if tanimlayici is not None else self._yukle(model, cihaz, is_parcacigi)
+        self._yuva = threading.Semaphore(max(1, esz_cozum))
+
+    @staticmethod
+    def _yukle(model: str, cihaz: str, is_parcacigi: int):
+        from faster_whisper import WhisperModel
+
+        if cihaz == "auto":
+            try:
+                import ctranslate2
+
+                cihaz = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+            except Exception:  # noqa: BLE001
+                cihaz = "cpu"
+        tur = "int8_float16" if cihaz == "cuda" else "int8"
+        log.info("whisper yükleniyor: %s (%s, %s)", model, cihaz, tur)
+        return WhisperModel(model, device=cihaz, compute_type=tur, cpu_threads=max(1, is_parcacigi))
+
+    @staticmethod
+    def _supheli(seg) -> bool:
+        """Sessizlik/gürültüde uydurulmuş bölüt: konuşma yok olasılığı yüksek ve emin değil, ya da kendini tekrar."""
+        return (getattr(seg, "no_speech_prob", 0) > 0.6 and getattr(seg, "avg_logprob", 0) < -1.0) \
+            or getattr(seg, "compression_ratio", 0) > 2.4
+
+    def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
+        if ornekler.size < SR * self.EN_KISA_SN:
+            return []
+        x = np.ascontiguousarray(ornekler, dtype=np.float32)
+        sure = x.size / SR
+        with self._yuva:
+            bolutler, _ = self.model.transcribe(x, language="tr", beam_size=5, word_timestamps=True,
+                                                condition_on_previous_text=False, vad_filter=False)
+            bolutler = list(bolutler)
+        sonuc = []
+        for seg in bolutler:
+            if self._supheli(seg):
+                continue
+            for w in seg.words or []:
+                for parca in tr_kucuk(w.word).split():
+                    m = "".join(ch for ch in parca if ch.isalnum() or ch in "'’").strip("'’")
+                    if m:
+                        b = max(0.0, min(float(w.start), sure))
+                        sonuc.append(Kelime(m, round(b, 3), round(max(b, min(float(w.end), sure)), 3)))
+        return sonuc
+
+
 class SessizStt:
     """Model yokken (geliştirme/test) boş sonuç verir; sistemin geri kalanı çalışır."""
     ad = "yok"
@@ -126,9 +182,25 @@ class SessizStt:
         return []
 
 
-def stt_kur(motor: str, model_dir: str, is_parcacigi: int) -> Stt:
+def whisper_modeli(istenen: str | None, kok: Path) -> str:
+    """WHISPER_MODEL verilmediyse: kendi ince ayarımız varsa o, yoksa hazır large-v3-turbo."""
+    if istenen:
+        return istenen
+    kendi = kok / "modeller" / "whisper-tel-ct2"
+    return str(kendi) if (kendi / "model.bin").exists() else "large-v3-turbo"
+
+
+def stt_kur(motor: str, model_dir: str, is_parcacigi: int, whisper_model: str | None = None,
+            whisper_cihaz: str = "auto") -> Stt:
+    if motor == "whisper":
+        try:
+            return WhisperStt(whisper_modeli(whisper_model, Path(__file__).resolve().parents[2]), whisper_cihaz,
+                              is_parcacigi)
+        except ImportError:
+            log.warning("faster-whisper kurulu değil (pip install faster-whisper); mihu ile devam")
+            return MihuStt(model_dir, is_parcacigi)
     if motor == "mihu":
         return MihuStt(model_dir, is_parcacigi)
     if motor == "yok":
         return SessizStt()
-    raise ValueError(f"bilinmeyen STT motoru: {motor} (mihu | yok)")
+    raise ValueError(f"bilinmeyen STT motoru: {motor} (whisper | mihu | yok)")
