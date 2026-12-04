@@ -118,6 +118,9 @@ def main() -> None:
     ap.add_argument("--test-orani", type=float, default=0.1)
     ap.add_argument("--dogrulama-orani", type=float, default=0.1)
     ap.add_argument("--tohum", type=int, default=7)
+    ap.add_argument("--zorluk", choices=["kolay", "orta", "zor"], default="zor",
+                    help="kolay: temiz ses (WER ~%%13 çıktı); zor: hızlı konuşma, düşük SNR, kırpılan ses, uğultu "
+                         "(gerçek çağrılara yakın bozulma)")
     a = ap.parse_args()
 
     from flagapi.ayarlar import Ayarlar
@@ -156,8 +159,9 @@ def main() -> None:
     with cikti.open("a", encoding="utf-8") as f:
         for n, s in enumerate(satirlar, 1):
             metin = " ".join(s["tokenler"])
+            hiz = {"kolay": (0.9, 1.15), "orta": (0.8, 1.2), "zor": (0.72, 1.25)}[a.zorluk]
             try:
-                x = seslendir(metin, r.choice(sesler), r.uniform(0.9, 1.15))
+                x = seslendir(metin, r.choice(sesler), r.uniform(*hiz))  # length_scale küçük = hızlı
             except Exception as e:  # noqa: BLE001 — TTS bir cümlede hata verirse geç
                 print(f"  TTS hatası ({s['id']}): {e}")
                 continue
@@ -165,7 +169,15 @@ def main() -> None:
             if r.random() < 0.85:  # çoğunlukla telefon hattı
                 y, oran = hat(x, "g711")
                 x = yeniden_ornekle(y, oran, SR)
-            x = gurultu_ekle(x, r.uniform(12, 30), g)
+            snr = {"kolay": (12, 30), "orta": (6, 22), "zor": (2, 16)}[a.zorluk]
+            if a.zorluk == "zor":
+                if r.random() < 0.4:  # bağırma / aşırı yüksek kayıt: kırpılma
+                    k = r.uniform(1.5, 4)
+                    x = np.clip(x * k, -0.6, 0.6) / 0.6
+                if r.random() < 0.3:  # ortam uğultusu (alçak frekans)
+                    t = np.arange(len(x)) / SR
+                    x = x + 0.05 * np.sin(2 * np.pi * r.uniform(50, 120) * t).astype(np.float32)
+            x = gurultu_ekle(x.astype(np.float32), r.uniform(*snr), g)
             hyp = [k for kel in stt.yaz(x) for k in normal(kel.metin)]
             if not hyp:
                 atilan += 1
