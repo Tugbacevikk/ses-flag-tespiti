@@ -76,3 +76,39 @@ def test_uctan_uca_sahte_tts_ve_stt(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["x", "--veri", str(veri), "--cikti", str(cikti), "--adet", "15"])
     stt_veri.main()  # kaldığı yerden: 5 tane daha
     assert len(cikti.read_text(encoding="utf-8").splitlines()) == 15
+
+
+def test_test_bolumu_yalniz_test_diyaloglari(tmp_path, monkeypatch):
+    import json
+
+    import numpy as np
+
+    import flagapi.stt
+    import ses_uret
+    import stt_veri
+    from egit import diyalog_id, kume
+
+    def sahte_tts(url):
+        return (lambda metin, ses, hiz: np.full(1600, 0.1, np.float32)), ["a"]
+
+    class SahteStt:
+        def __init__(self, *a, **k):
+            pass
+
+        def yaz(self, x):
+            return [flagapi.stt.Kelime("iptal", 0, 0.1), flagapi.stt.Kelime("edin", 0.1, 0.2)]
+
+    monkeypatch.setattr(stt_veri, "seslen_tts", sahte_tts)
+    monkeypatch.setattr(ses_uret, "hat", lambda x, tur: (x, stt_veri.SR))
+    monkeypatch.setattr(flagapi.stt, "MihuStt", SahteStt)
+    veri = tmp_path / "v.jsonl"
+    with veri.open("w", encoding="utf-8") as f:
+        for d in range(60):
+            f.write(json.dumps({"id": f"dlg_{d:05d}_01", "konusmaci": "MUSTERI", "tokenler": ["iptal", "edin"],
+                                "etiketler": ["B-IPTAL", "L-IPTAL"]}) + "\n")
+    cikti = tmp_path / "t.jsonl"
+    monkeypatch.setattr(sys, "argv", ["x", "--bolum", "test", "--veri", str(veri), "--cikti", str(cikti)])
+    stt_veri.main()
+    satirlar = [json.loads(l) for l in cikti.open(encoding="utf-8")]
+    assert satirlar and all(kume(diyalog_id(s["id"]), 0.1, 0.1) == "test" for s in satirlar)
+    assert all(s["id"].endswith("-stt") for s in satirlar)

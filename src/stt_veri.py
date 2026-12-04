@@ -10,6 +10,10 @@ TTS sesi ve hız → G.711 8 kHz (çoğunlukla) + gürültü → mihu STT → ke
 → her etiket öbeği STT çıktısında karşılık gelen kelimelere taşınır; öbeğin içine STT'nin eklediği kelimeler de
 öbeğe katılır. Çok bozuk (WER yüksek) cümleler atılır. Kaldığı yerden sürer (--cikti'deki kimlikler atlanır).
 İşlemcide çalışır (ekran kartı gerekmez).
+
+Gürültülü TEST kümesi (modelleri bozuk metinde adil karşılaştırmak için; eğitimde görülmeyen diyaloglar):
+    python src/stt_veri.py --bolum test --stt whisper --veri <egit.py ile aynı dosyalar>
+    → data/bilou/stt_test_whisper.jsonl   (sonra: karsilastir.py ... --veri data/bilou/stt_test_whisper.jsonl)
 """
 from __future__ import annotations
 
@@ -110,7 +114,13 @@ def etiket_tasi(ref_tok: list[str], ref_et: list[str], hyp: list[str]) -> tuple[
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--veri", nargs="+", required=True, help="BILOU dosyaları (egit.py --veri ile aynı)")
-    ap.add_argument("--cikti", default="data/bilou/stt_egitim.jsonl")
+    ap.add_argument("--cikti", default=None, help="varsayılan: eğitimde data/bilou/stt_egitim.jsonl, testte "
+                    "data/bilou/stt_test_<stt>.jsonl")
+    ap.add_argument("--bolum", choices=["egitim", "test"], default="egitim",
+                    help="test: gürültülü TEST kümesi (karsilastir.py --veri ile; modeller bu cümleleri görmez)")
+    ap.add_argument("--stt", choices=["mihu", "whisper"], default="mihu",
+                    help="metni hangi STT yazsın (sistemde artık whisper; ölçüm için whisper önerilir)")
+    ap.add_argument("--whisper-cihaz", default="auto")
     ap.add_argument("--tts", default="http://127.0.0.1:5600")
     ap.add_argument("--adet", type=int, default=0, help="en çok kaç cümle (0 = hepsi)")
     ap.add_argument("--temsilci-orani", type=float, default=0.15, help="flag'siz temsilci cümlelerinden pay")
@@ -134,13 +144,13 @@ def main() -> None:
             if not l.strip():
                 continue
             s = json.loads(l)
-            if kume(diyalog_id(s["id"]), a.test_orani, a.dogrulama_orani) != "egitim" or not s["tokenler"]:
+            if kume(diyalog_id(s["id"]), a.test_orani, a.dogrulama_orani) != a.bolum or not s["tokenler"]:
                 continue
-            if s.get("konusmaci", "MUSTERI") != "MUSTERI" and r.random() > a.temsilci_orani:
+            if s.get("konusmaci", "MUSTERI") != "MUSTERI" and (a.bolum == "test" or r.random() > a.temsilci_orani):
                 continue
             satirlar.append(s)
     r.shuffle(satirlar)
-    cikti = Path(a.cikti)
+    cikti = Path(a.cikti or ("data/bilou/stt_egitim.jsonl" if a.bolum == "egitim" else f"data/bilou/stt_test_{a.stt}.jsonl"))
     yapilan = {json.loads(l)["id"] for l in cikti.open(encoding="utf-8")} if cikti.exists() else set()
     satirlar = [s for s in satirlar if s["id"] + "-stt" not in yapilan]
     if a.adet:
@@ -151,7 +161,13 @@ def main() -> None:
 
     seslendir, sesler = seslen_tts(a.tts)
     ayar = Ayarlar()
-    stt = MihuStt(ayar.mihu_dir, ayar.stt_is_parcacigi)
+    if a.stt == "whisper":
+        from flagapi.stt import WhisperStt, whisper_modeli
+
+        stt = WhisperStt(whisper_modeli(ayar.whisper_model, Path(__file__).resolve().parents[1]), a.whisper_cihaz,
+                         ayar.whisper_is_parcacigi, isin=ayar.whisper_isin)
+    else:
+        stt = MihuStt(ayar.mihu_dir, ayar.stt_is_parcacigi)
     cikti.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     tut = atilan = 0
