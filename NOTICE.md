@@ -11,12 +11,14 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 | Konuşmacı bölütleme: pyannote segmentation-3.0 | https://huggingface.co/pyannote/segmentation-3.0 | MIT | sherpa-onnx dönüşümü |
 | Konuşmacı gömmesi: WeSpeaker ResNet34 (VoxCeleb) | https://github.com/wenet-e2e/wespeaker | CC BY 4.0 (VoxCeleb verisinden) | |
 | Flag modeli (v1–v3) temeli: BERTurk | https://huggingface.co/dbmdz/bert-base-turkish-cased | MIT | kendi dil modelimiz bunun yerine geçecek |
+| Ses tanıma (deneysel): Whisper large-v3-turbo + kendi telefon ince ayarımız | https://huggingface.co/openai/whisper-large-v3-turbo | MIT | `src/whisper_egit.py`; faster-whisper (MIT) ile çalışır |
 | sherpa-onnx, ONNX Runtime, Transformers, FastAPI | ilgili depolar | Apache-2.0 / MIT | |
 
 ## Eğitim verileri
 
 | Veri | Kaynak | Lisans |
 |---|---|---|
+| Common Voice 17 Türkçe (düzeltilmiş sürüm) — Whisper telefon ince ayarı | https://huggingface.co/datasets/ysdede/commonvoice_17_tr_fixed (Mozilla Common Voice) | CC0-1.0 · veri yeniden paylaşılmaz, konuşmacı kimliği aranmaz |
 | YODAS (Türkçe altyazı + ses) | https://huggingface.co/datasets/espnet/yodas | CC BY 3.0 |
 | Türkçe Vikipedi (dil modeli ön eğitim metni) | https://huggingface.co/datasets/wikimedia/wikipedia | CC BY-SA 4.0 |
 | nanelimon şikâyet metinleri | https://huggingface.co/datasets/nanelimon/complaint-classification-dataset | Apache-2.0 |

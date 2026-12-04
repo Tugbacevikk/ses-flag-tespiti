@@ -1,0 +1,128 @@
+"""Ses tanıma modellerini aynı seslerde karşılaştırır: kelime hata oranı (WER, düşük = iyi) ve hız.
+
+    python src/whisper_olc.py mihu large-v3-turbo modeller/whisper-tel-ct2 --adet 150
+    # gerçek çağrılar (yalnız yerel; elle yazılmış doğru metinle): --gercek data/youtube/dogru
+    #   klasörde <ad>.wav + <ad>.txt (doğru metin) çiftleri
+
+Modeller: "mihu" (şu anki STT), faster-whisper adı (large-v3-turbo) ya da CTranslate2 klasörü (whisper_egit.py --ct2).
+Test sesi: Common Voice Türkçe TEST bölümü (eğitimde görülmez); her örnek iki hâlde ölçülür:
+  temiz  — olduğu gibi
+  telefon — ses_uret.telefon_boz "zor" (G.711 hat, gürültü, kırpılma, uğultu, arka konuşma); tohum sabit, hep aynı bozulma
+"""
+from __future__ import annotations
+
+import argparse
+import random
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
+from ses_uret import SR, telefon_boz  # noqa: E402
+from uctan_uca import normal, wer  # noqa: E402
+from whisper_egit import cv_indir, cv_oku, ses_coz  # noqa: E402
+
+
+def tanimlayici(ad: str, cihaz: str):
+    """ses (16 kHz float32) → metin döndüren fonksiyon."""
+    if ad == "mihu":
+        from flagapi.ayarlar import Ayarlar
+        from flagapi.stt import MihuStt
+
+        ayar = Ayarlar()
+        stt = MihuStt(ayar.mihu_dir, ayar.stt_is_parcacigi)
+        return lambda x: " ".join(k.metin for k in stt.yaz(x))
+    from faster_whisper import WhisperModel
+
+    if cihaz == "auto":
+        try:
+            import ctranslate2
+
+            cihaz = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+        except Exception:  # noqa: BLE001
+            cihaz = "cpu"
+    m = WhisperModel(ad, device=cihaz, compute_type="int8_float16" if cihaz == "cuda" else "int8")
+
+    def yaz(x: np.ndarray) -> str:
+        parcalar, _ = m.transcribe(x, language="tr", beam_size=5, condition_on_previous_text=False)
+        return " ".join(p.text.strip() for p in parcalar)
+
+    return yaz
+
+
+def test_sesleri(adet: int, tohum: int) -> dict[str, list[tuple[np.ndarray, str]]]:
+    ornekler = cv_oku(cv_indir("test"))
+    r = random.Random(tohum)
+    secilen = r.sample(range(len(ornekler)), min(adet, len(ornekler)))
+    temiz, tel = [], []
+    for k, i in enumerate(secilen):
+        x = ses_coz(ornekler[i]["ses"])
+        rr, g = random.Random(tohum * 7919 + k), np.random.default_rng(tohum * 7919 + k)
+        diger = ses_coz(ornekler[secilen[(k + 1) % len(secilen)]]["ses"])
+        temiz.append((x, ornekler[i]["metin"]))
+        tel.append((telefon_boz(x, "zor", rr, g, diger=diger), ornekler[i]["metin"]))
+    return {"temiz": temiz, "telefon": tel}
+
+
+def gercek_sesler(klasor: Path) -> list[tuple[np.ndarray, str]]:
+    import soundfile as sf
+
+    from ses_uret import yeniden_ornekle
+
+    out = []
+    for txt in sorted(klasor.glob("*.txt")):
+        wav = txt.with_suffix(".wav")
+        if not wav.exists():
+            continue
+        x, oran = sf.read(str(wav), dtype="float32", always_2d=True)
+        out.append((yeniden_ornekle(x.mean(axis=1), oran, SR), txt.read_text(encoding="utf-8")))
+    return out
+
+
+def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0) -> tuple[float, float]:
+    hata = toplam = 0
+    sure = 0.0
+    for k, (x, dogru) in enumerate(sesler):
+        t = time.time()
+        tahmin = yaz(x)
+        sure += time.time() - t
+        h, n = wer(normal(dogru), normal(tahmin))
+        hata, toplam = hata + h, toplam + n
+        if k < ornek_goster:
+            print(f"    doğru : {dogru}\n    model : {tahmin}")
+    return 100 * hata / max(1, toplam), sure / max(1, len(sesler))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("modeller", nargs="+")
+    ap.add_argument("--adet", type=int, default=150, help="Common Voice test örneği sayısı")
+    ap.add_argument("--gercek", help="<ad>.wav + <ad>.txt klasörü (yalnız yerel)")
+    ap.add_argument("--cihaz", default="auto", help="auto | cpu | cuda")
+    ap.add_argument("--ornek", type=int, default=2, help="her koşulda kaç örnek metin yazdırılsın")
+    ap.add_argument("--tohum", type=int, default=11)
+    a = ap.parse_args()
+
+    kosullar = test_sesleri(a.adet, a.tohum) if a.adet else {}
+    if a.gercek:
+        kosullar["gerçek"] = gercek_sesler(Path(a.gercek))
+    sonuc: dict[str, dict[str, tuple[float, float]]] = {}
+    for ad in a.modeller:
+        print(f"\n=== {ad} ===", flush=True)
+        yaz = tanimlayici(ad, a.cihaz)
+        sonuc[ad] = {}
+        for kosul, sesler in kosullar.items():
+            print(f"  {kosul} ({len(sesler)} ses)", flush=True)
+            sonuc[ad][kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0)
+    print("\nWER % (düşük = iyi) · sn/ses")
+    ust = "".join(f"{k:>18}" for k in kosullar)
+    print(f"{'model':<34}{ust}")
+    for ad, s in sonuc.items():
+        print(f"{ad[-34:]:<34}" + "".join(f"{s[k][0]:>10.1f} ({s[k][1]:4.1f}s)" for k in kosullar))
+
+
+if __name__ == "__main__":
+    main()

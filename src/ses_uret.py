@@ -108,6 +108,46 @@ def gurultu_ekle(x: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.n
     return y / tepe * 0.98 if tepe > 0.98 else y
 
 
+ZORLUKLAR = ("kolay", "orta", "zor")
+
+
+def telefon_boz(x: np.ndarray, zorluk: str, r: random.Random, g: np.random.Generator,
+                diger: np.ndarray | Callable[[], np.ndarray] | None = None, hat_orani: float = 0.85) -> np.ndarray:
+    """Temiz 16 kHz konuşmayı gerçek çağrıya benzetir: G.711 hattı, gürültü; "zor"da ayrıca arkada başka
+    konuşma (diger: ses ya da sesi üreten fonksiyon; yalnız gerekince çağrılır), kırpılma (bağırma) ve uğultu. Çıktı yine 16 kHz, aynı uzunlukta.
+    stt_veri.py (flag modeli için gürültülü metin) ve whisper_egit.py (ses tanıma ince ayarı) ortak kullanır."""
+    if zorluk not in ZORLUKLAR:
+        raise ValueError(f"zorluk: {ZORLUKLAR}")
+    n = len(x)
+    x = x.astype(np.float32)
+    if r.random() < hat_orani:  # çoğunlukla telefon hattı
+        y, oran = hat(x, "g711")
+        x = yeniden_ornekle(y, oran, SR)[:n]
+        if len(x) < n:
+            x = np.pad(x, (0, n - len(x)))
+    snr = {"kolay": (12, 30), "orta": (6, 22), "zor": (0, 12)}[zorluk]
+    if zorluk == "zor":
+        if diger is not None and r.random() < 0.35:  # üst üste konuşma
+            try:
+                diger = diger() if callable(diger) else diger
+            except Exception:  # noqa: BLE001 — arka ses üretilemezse atla
+                diger = np.zeros(0, np.float32)
+        else:
+            diger = None
+        if diger is not None and len(diger):
+            bas = r.randrange(0, max(1, n - len(diger))) if n > len(diger) else 0
+            d = diger[: n - bas].astype(np.float32)
+            x = x.copy()
+            x[bas: bas + len(d)] += d * r.uniform(0.2, 0.5)
+        if r.random() < 0.5:  # bağırma / aşırı yüksek kayıt: kırpılma
+            k = r.uniform(1.5, 4)
+            x = np.clip(x * k, -0.6, 0.6) / 0.6
+        if r.random() < 0.3:  # ortam uğultusu (alçak frekans)
+            t = np.arange(n) / SR
+            x = x + 0.05 * np.sin(2 * np.pi * r.uniform(50, 120) * t).astype(np.float32)
+    return gurultu_ekle(x.astype(np.float32), r.uniform(*snr), g).astype(np.float32)
+
+
 def wav_yaz(yol: Path, x: np.ndarray, oran: int) -> None:
     """x: (örnek,) mono ya da (kanal, örnek) stereo."""
     x = np.atleast_2d(x)

@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from bilou import bilou_to_spans  # noqa: E402
 from egit import diyalog_id, kume  # noqa: E402
-from ses_uret import SR, gurultu_ekle, hat, seslen_tts, yeniden_ornekle  # noqa: E402
+from ses_uret import SR, seslen_tts, telefon_boz  # noqa: E402
 from uctan_uca import normal, wer  # noqa: E402
 
 KOK = Path(__file__).parent.parent
@@ -166,27 +166,9 @@ def main() -> None:
                 print(f"  TTS hatası ({s['id']}): {e}")
                 continue
             x = np.concatenate([np.zeros(int(SR * 0.3), np.float32), x, np.zeros(int(SR * 0.3), np.float32)])
-            if r.random() < 0.85:  # çoğunlukla telefon hattı
-                y, oran = hat(x, "g711")
-                x = yeniden_ornekle(y, oran, SR)
-            snr = {"kolay": (12, 30), "orta": (6, 22), "zor": (0, 12)}[a.zorluk]
-            if a.zorluk == "zor":
-                if r.random() < 0.35 and len(satirlar) > 1:  # arkada başka biri konuşuyor (üst üste konuşma)
-                    try:
-                        diger = seslendir(" ".join(r.choice(satirlar)["tokenler"]), r.choice(sesler), r.uniform(0.8, 1.2))
-                        bas = r.randrange(0, max(1, len(x) - len(diger))) if len(x) > len(diger) else 0
-                        diger = diger[: len(x) - bas]
-                        x = x.copy()
-                        x[bas: bas + len(diger)] += diger * r.uniform(0.2, 0.5)
-                    except Exception:  # noqa: BLE001
-                        pass
-                if r.random() < 0.5:  # bağırma / aşırı yüksek kayıt: kırpılma
-                    k = r.uniform(1.5, 4)
-                    x = np.clip(x * k, -0.6, 0.6) / 0.6
-                if r.random() < 0.3:  # ortam uğultusu (alçak frekans)
-                    t = np.arange(len(x)) / SR
-                    x = x + 0.05 * np.sin(2 * np.pi * r.uniform(50, 120) * t).astype(np.float32)
-            x = gurultu_ekle(x.astype(np.float32), r.uniform(*snr), g)
+            arka = (lambda: seslendir(" ".join(r.choice(satirlar)["tokenler"]), r.choice(sesler), r.uniform(0.8, 1.2))) \
+                if len(satirlar) > 1 else None
+            x = telefon_boz(x, a.zorluk, r, g, diger=arka)
             hyp = [k for kel in stt.yaz(x) for k in normal(kel.metin)]
             if not hyp:
                 atilan += 1

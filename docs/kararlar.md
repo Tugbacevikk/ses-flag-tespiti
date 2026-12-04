@@ -120,3 +120,12 @@ Mentor isteği: flag modeli bizim olsun. BERTurk (MIT) yalnız kıyas ve damıtm
 raporda açıkça yazılır. Sisteme kendi-alan girdi: kendi modellerimiz arasında esnek ŞİKAYET ve cümle düzeyi en iyi,
 yanlış alarm damıtmadan az. Açık: ŞİKAYET verisini büyütmek (Gemini ile çeşitli şikâyet diyalogları), ön eğitimde
 bütün kelime maskeleme + daha zengin metin.
+
+## K-013 Ses tanıma: Whisper'ı telefon sesine ince ayar (deneysel, mentor onayı bekliyor)
+
+Gerçek çağrılarda mihu metni çok bozuk (şive, YouTube'a yüklenmiş telefon kaydı, üst üste konuşma); flag modelinin
+hatalarının bir kısmı buradan. `whisper_egit.py`: Whisper large-v3-turbo (MIT) + LoRA, Common Voice Türkçe (CC0,
+gerçek insan sesi) her adımda `telefon_boz` ile bozularak (G.711 8 kHz, gürültü, kırpılma, uğultu, arka konuşma).
+mihu çıktıları ses modeli eğitiminde KULLANILMAZ (mihu lisansı yasaklar); gerçek çağrılar yalnız yerel ölçümde.
+`whisper_olc.py`: mihu / hazır Whisper / ince ayarlı Whisper aynı seslerde WER. Backend'e ancak ölçümde açık fark
+ve mentor onayıyla girer. Artısı: mihu'nun ticari kullanım sınırı kalkar. Flag modeli yine kendi modelimiz.

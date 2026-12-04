@@ -57,7 +57,8 @@ def test_uctan_uca_sahte_tts_ve_stt(tmp_path, monkeypatch):
             return [Kelime(w.replace("kodumun", "odunun")) for w in cumleler[n].split()]
 
     monkeypatch.setattr(stt_veri, "seslen_tts", sahte_tts)
-    monkeypatch.setattr(stt_veri, "hat", lambda x, tur: (x, stt_veri.SR))
+    import ses_uret
+    monkeypatch.setattr(ses_uret, "hat", lambda x, tur: (x, stt_veri.SR))
     import flagapi.stt
     monkeypatch.setattr(flagapi.stt, "MihuStt", SahteStt)
     veri = tmp_path / "v.jsonl"

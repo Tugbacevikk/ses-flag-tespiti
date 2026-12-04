@@ -1,0 +1,260 @@
+"""Whisper'ı Türkçe TELEFON sesine ince ayar (fine-tune): Common Voice Türkçe + telefon hattı bozması.
+
+Neden: mihu STT gerçek çağrılarda (şive, gürültü, üst üste konuşma) çok bozuk metin veriyor; flag modeli de bu metinde
+anlam arıyor. Whisper (MIT lisanslı, açık ağırlık) temiz Türkçede güçlü; telefon sesine alıştırırsak STT katmanı
+iyileşir. Flag modeli yine bizim modelimiz.
+
+Veri: Common Voice 17 Türkçe (düzeltilmiş sürüm, CC0) — https://huggingface.co/datasets/ysdede/commonvoice_17_tr_fixed
+  Gerçek insan sesi; her örnek eğitim sırasında HER SEFERİNDE farklı bozulur (ses_uret.telefon_boz: G.711 8 kHz hat,
+  gürültü, kırpılma, uğultu, arkada başka konuşma). mihu çıktıları KULLANILMAZ (mihu lisansı: çıktıları ses modeli
+  eğitmek için kullanılamaz). Gerçek çağrı kayıtları da eğitime girmez (yalnız yerel ölçüm: whisper_olc.py).
+
+Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek, hızlı) → sonunda modele katılır (merge).
+  4 GB ekran kartında (RTX 3050 Ti) large-v3-turbo + LoRA ancak --batch 1 ile sığar ve yavaştır;
+  Kaggle/Colab'ın ücretsiz 16 GB ekran kartı önerilir (veri herkese açık, gizli bir şey yüklenmez).
+
+    pip install peft av            # + requirements-egitim.txt
+    python -u src/whisper_egit.py --adim 3000 --ct2
+    # yerelde 4 GB:  --batch 1 --birikim 16
+    # kesilirse aynı komut + --devam
+
+Çıktı: modeller/whisper-tel (transformers) ve --ct2 ile modeller/whisper-tel-ct2 (faster-whisper ile kullanılır).
+Ölçüm: python src/whisper_olc.py large-v3-turbo modeller/whisper-tel-ct2 mihu
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import random
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from ses_uret import SR, ZORLUKLAR, telefon_boz, yeniden_ornekle  # noqa: E402
+
+KOK = Path(__file__).parent.parent
+CV_DEPO = "ysdede/commonvoice_17_tr_fixed"
+CV_KLASOR = KOK / "data" / "whisper" / "cv"
+LORA_HEDEF = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
+
+
+# ---------------------------------------------------------------- veri
+
+def cv_indir(bolum: str, klasor: Path = CV_KLASOR) -> Path:
+    """train | validation | test parquet dosyasını indirir (bir kez; sonra diskten)."""
+    yol = klasor / "data" / f"{bolum}-00000-of-00001.parquet"
+    if yol.exists():
+        return yol
+    from huggingface_hub import hf_hub_download
+
+    return Path(hf_hub_download(CV_DEPO, f"data/{bolum}-00000-of-00001.parquet", repo_type="dataset",
+                                local_dir=str(klasor)))
+
+
+def ses_coz(veri: bytes) -> np.ndarray:
+    """wav/flac/mp3 baytlarını 16 kHz mono float32'ye çevirir."""
+    try:
+        import soundfile as sf
+
+        x, oran = sf.read(io.BytesIO(veri), dtype="float32", always_2d=True)
+        x = x.mean(axis=1)
+    except Exception:  # noqa: BLE001 — soundfile mp3 açamazsa PyAV (ffmpeg) ile
+        import av
+
+        parcalar = []
+        donustur = av.AudioResampler(format="flt", layout="mono", rate=SR)
+        with av.open(io.BytesIO(veri)) as kap:
+            for kare in kap.decode(audio=0):
+                parcalar += [k.to_ndarray().reshape(-1) for k in donustur.resample(kare)]
+            parcalar += [k.to_ndarray().reshape(-1) for k in donustur.resample(None)]
+        x, oran = (np.concatenate(parcalar) if parcalar else np.zeros(0, np.float32)), SR
+    return yeniden_ornekle(x.astype(np.float32), int(oran), SR)
+
+
+def cv_oku(yol: Path, en_cok_sn: float = 29.0, en_cok: int = 0) -> list[dict]:
+    """[{ses: bayt, metin: str}] — oyu olumsuz, boş ya da Whisper'ın 30 sn penceresine sığmayanlar atılır."""
+    import pyarrow.parquet as pq
+
+    t = pq.read_table(yol)
+    sutun = set(t.column_names)
+    sesler = t.column("audio").to_pylist()
+    metinler = t.column("transcription").to_pylist()
+    sureler = t.column("duration").to_pylist() if "duration" in sutun else [None] * len(metinler)
+    yukari = t.column("up_votes").to_pylist() if "up_votes" in sutun else [1] * len(metinler)
+    asagi = t.column("down_votes").to_pylist() if "down_votes" in sutun else [0] * len(metinler)
+    out = []
+    for s, m, d, u, a in zip(sesler, metinler, sureler, yukari, asagi):
+        m = (m or "").strip()
+        if not m or not s or not s.get("bytes") or (a or 0) > (u or 0) or (d is not None and d > en_cok_sn):
+            continue
+        out.append({"ses": s["bytes"], "metin": m})
+        if en_cok and len(out) >= en_cok:
+            break
+    return out
+
+
+def bozulmus_ses(ornekler: list[dict], i: int, r: random.Random, g: np.random.Generator,
+                 temiz_orani: float, zorluk: str = "karisik") -> np.ndarray:
+    """i. örneğin sesi; temiz_orani kadarı bozulmadan, kalanı telefon hattından geçmiş gibi."""
+    x = ses_coz(ornekler[i]["ses"])
+    if r.random() < temiz_orani:
+        return x
+    z = zorluk if zorluk in ZORLUKLAR else r.choices(ZORLUKLAR, weights=(0.2, 0.4, 0.4))[0]
+
+    def arka() -> np.ndarray:
+        return ses_coz(ornekler[r.randrange(len(ornekler))]["ses"])
+
+    return telefon_boz(x, z, r, g, diger=arka if len(ornekler) > 1 else None)
+
+
+class TelefonVeri:
+    """torch Dataset gibi: eğitimde her çağrıda yeni bozulma; sabit=True (doğrulama) her seferinde aynı bozulma."""
+
+    def __init__(self, ornekler: list[dict], islemci, temiz_orani: float = 0.15, sabit: bool = False, tohum: int = 7):
+        self.o, self.p, self.temiz, self.sabit, self.tohum = ornekler, islemci, temiz_orani, sabit, tohum
+        self._r = random.Random(tohum)
+        self._g = np.random.default_rng(tohum)
+
+    def __len__(self) -> int:
+        return len(self.o)
+
+    def __getitem__(self, i: int) -> dict:
+        if self.sabit:
+            r, g = random.Random(self.tohum * 1_000_003 + i), np.random.default_rng(self.tohum * 1_000_003 + i)
+        else:
+            r, g = self._r, self._g
+        x = bozulmus_ses(self.o, i, r, g, self.temiz)
+        oz = self.p.feature_extractor(x, sampling_rate=SR).input_features[0]
+        return {"input_features": oz, "labels": self.p.tokenizer(self.o[i]["metin"]).input_ids}
+
+
+def topla(ornekler: list[dict], baslangic_id: int) -> dict:
+    """Toplu (batch) yapar: etiketleri -100 ile doldurur; hepsi başlangıç belirteciyle başlıyorsa onu atar
+    (model kendisi ekler)."""
+    import torch
+
+    oz = torch.tensor(np.stack([np.asarray(o["input_features"], dtype=np.float32) for o in ornekler]))
+    uzun = max(len(o["labels"]) for o in ornekler)
+    et = torch.full((len(ornekler), uzun), -100, dtype=torch.long)
+    for k, o in enumerate(ornekler):
+        et[k, : len(o["labels"])] = torch.tensor(o["labels"], dtype=torch.long)
+    if len(ornekler) and bool((et[:, 0] == baslangic_id).all()):
+        et = et[:, 1:]
+    return {"input_features": oz, "labels": et}
+
+
+# ---------------------------------------------------------------- model
+
+def model_hazirla(model_adi: str, yontem: str, lora_r: int, cuda: bool):
+    import torch
+    from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+    islemci = WhisperProcessor.from_pretrained(model_adi)
+    islemci.tokenizer.set_prefix_tokens(language="turkish", task="transcribe")
+    tur = torch.float16 if (cuda and yontem == "lora") else torch.float32  # LoRA'da donuk ağırlıklar yarım duyarlık
+    try:
+        model = WhisperForConditionalGeneration.from_pretrained(model_adi, dtype=tur)
+    except TypeError:  # eski transformers (Kaggle/Colab'da önceden kurulu olabilir)
+        model = WhisperForConditionalGeneration.from_pretrained(model_adi, torch_dtype=tur)
+    model.config.forced_decoder_ids = None
+    model.config.use_cache = False
+    model.generation_config.language = "turkish"
+    model.generation_config.task = "transcribe"
+    model.generation_config.forced_decoder_ids = None
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    if yontem == "lora":
+        from peft import LoraConfig, get_peft_model
+
+        model = get_peft_model(model, LoraConfig(r=lora_r, lora_alpha=2 * lora_r, lora_dropout=0.05,
+                                                 target_modules=LORA_HEDEF, bias="none"))
+        for p in model.parameters():  # eğitilen LoRA ağırlıkları tam duyarlıkta kalsın (fp16 AMP ile uyum)
+            if p.requires_grad:
+                p.data = p.data.float()
+        model.print_trainable_parameters()
+    return model, islemci
+
+
+def kaydet(model, islemci, cikti: Path, yontem: str, ct2: bool) -> None:
+    import torch
+
+    if yontem == "lora":
+        model = model.merge_and_unload()
+    model = model.to(torch.float16)
+    model.config.use_cache = True
+    cikti.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(str(cikti))
+    islemci.save_pretrained(str(cikti))
+    print(f"kaydedildi → {cikti}")
+    if ct2:
+        ct2_cevir(cikti)
+
+
+def ct2_cevir(klasor: Path, nicem: str = "int8_float16") -> Path:
+    """faster-whisper'ın okuduğu CTranslate2 biçimine çevirir (backend ve whisper_olc bunu kullanır)."""
+    from ctranslate2.converters import TransformersConverter
+
+    hedef = klasor.parent / (klasor.name + "-ct2")
+    kopya = [f for f in ("tokenizer.json", "preprocessor_config.json") if (klasor / f).exists()]
+    TransformersConverter(str(klasor), copy_files=kopya).convert(str(hedef), quantization=nicem, force=True)
+    print(f"CTranslate2 → {hedef}")
+    return hedef
+
+
+# ---------------------------------------------------------------- ana
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--model", default="openai/whisper-large-v3-turbo")
+    ap.add_argument("--cikti", default="modeller/whisper-tel")
+    ap.add_argument("--yontem", choices=["lora", "tam"], default="lora",
+                    help="tam: bütün ağırlıklar (yalnız küçük modeller, ör. openai/whisper-small)")
+    ap.add_argument("--lora-r", type=int, default=32)
+    ap.add_argument("--adim", type=int, default=3000)
+    ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--birikim", type=int, default=2, help="gradyan biriktirme: etkin batch = batch × birikim")
+    ap.add_argument("--ogrenme-orani", type=float, default=None, help="varsayılan: LoRA 1e-4, tam 1e-5")
+    ap.add_argument("--temiz-orani", type=float, default=0.15, help="bozulmadan verilen örnek payı")
+    ap.add_argument("--en-cok-ornek", type=int, default=0, help="deneme için eğitim örneği sınırı (0 = hepsi)")
+    ap.add_argument("--dogrulama-adet", type=int, default=400)
+    ap.add_argument("--kontrol", type=int, default=500, help="kaç adımda bir doğrulama kaybı + ara kayıt")
+    ap.add_argument("--isci", type=int, default=2, help="veri hazırlayan işlem sayısı (Windows'ta 0 daha güvenli)")
+    ap.add_argument("--devam", action="store_true", help="son ara kayıttan sürdür")
+    ap.add_argument("--ct2", action="store_true", help="sonunda faster-whisper biçimine de çevir")
+    ap.add_argument("--tohum", type=int, default=7)
+    a = ap.parse_args()
+
+    import torch
+    from transformers import Trainer, TrainingArguments
+
+    cuda = torch.cuda.is_available()
+    print(f"cihaz: {'cuda — ' + torch.cuda.get_device_name(0) if cuda else 'cpu (çok yavaş olur)'}", flush=True)
+    egitim = cv_oku(cv_indir("train"), en_cok=a.en_cok_ornek)
+    dogrulama = cv_oku(cv_indir("validation"), en_cok=a.dogrulama_adet)
+    print(f"eğitim {len(egitim)} · doğrulama {len(dogrulama)} örnek", flush=True)
+
+    model, islemci = model_hazirla(a.model, a.yontem, a.lora_r, cuda)
+    baslangic = model.config.decoder_start_token_id
+    cikti = KOK / a.cikti if not Path(a.cikti).is_absolute() else Path(a.cikti)
+    lr = a.ogrenme_orani or (1e-4 if a.yontem == "lora" else 1e-5)
+    args = TrainingArguments(
+        output_dir=str(cikti) + "-ara", per_device_train_batch_size=a.batch, per_device_eval_batch_size=a.batch,
+        gradient_accumulation_steps=a.birikim, learning_rate=lr, warmup_steps=min(300, a.adim // 10),
+        max_steps=a.adim, fp16=cuda, logging_steps=25, eval_strategy="steps", eval_steps=a.kontrol,
+        save_steps=a.kontrol, save_total_limit=2, remove_unused_columns=False, label_names=["labels"],
+        dataloader_num_workers=a.isci, report_to=[], seed=a.tohum, lr_scheduler_type="linear",
+    )
+    trainer = Trainer(
+        model=model, args=args,
+        train_dataset=TelefonVeri(egitim, islemci, a.temiz_orani, tohum=a.tohum),
+        eval_dataset=TelefonVeri(dogrulama, islemci, 0.0, sabit=True, tohum=a.tohum),
+        data_collator=lambda b: topla(b, baslangic),
+    )
+    trainer.train(resume_from_checkpoint=True if a.devam else None)
+    print(trainer.evaluate())
+    kaydet(trainer.model, islemci, cikti, a.yontem, a.ct2)
+
+
+if __name__ == "__main__":
+    main()
