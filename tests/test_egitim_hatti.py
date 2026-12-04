@@ -158,7 +158,10 @@ def test_konusmaci_metin_egitimi(tmp_path: Path) -> None:
                 {"konusmaci": "TEMSILCI", "metin": "İyi günler, size nasıl yardımcı olabilirim?"},
                 {"konusmaci": "MUSTERI", "metin": "Faturam yine fazla geldi, aboneliğimi iptal edin."},
                 {"konusmaci": "TEMSILCI", "metin": "Kaydınızı aldım."},
-                {"konusmaci": "MUSTERI", "metin": "Tamam teşekkürler."}]}, ensure_ascii=False) + "\n")
+                {"konusmaci": "MUSTERI", "metin": "Tamam teşekkürler."},
+                # uzun sıra: pencere modelin okuyabildiği uzunluğu (128) aşmasın (gerçek çalıştırmada çöktü)
+                {"konusmaci": "MUSTERI", "metin": "faturam yine çok fazla geldi ve kimse geri dönmedi " * 15}]},
+                ensure_ascii=False) + "\n")
     cikti = tmp_path / "km"
     c = _calistir(str(SRC / "konusmaci_metin_egit.py"), "--veri", str(ham), "--model", str(temel),
                   "--cikti", str(cikti), "--epok", "1", "--batch", "8")

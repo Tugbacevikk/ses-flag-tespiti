@@ -70,7 +70,8 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--ogrenme-orani", type=float, default=1e-4)
     ap.add_argument("--anons-orani", type=float, default=0.15)
-    ap.add_argument("--en-cok-kelime", type=int, default=120)
+    ap.add_argument("--en-cok-kelime", type=int, default=60,
+                    help="pencere başına en çok kelime (dil modelimiz en çok ~128 parça okur)")
     ap.add_argument("--tohum", type=int, default=13)
     a = ap.parse_args()
 
@@ -87,6 +88,10 @@ def main() -> None:
         print(f"{ad:7s} {len(v):6d} pencere · " + " · ".join(f"{r} {c[r]} kelime" for r in ROLLER))
 
     tok = AutoTokenizer.from_pretrained(a.model)
+    from transformers import AutoConfig
+
+    # dil modelinin okuyabildiği en uzun dizi (bizim modelimizde 130 = 128 + [CLS]/[SEP]); fazlası çöker
+    sinir = min(256, AutoConfig.from_pretrained(a.model).max_position_embeddings)
     e2i = {r: i for i, r in enumerate(ROLLER)}
     model = AutoModelForTokenClassification.from_pretrained(
         a.model, num_labels=len(ROLLER), id2label=dict(enumerate(ROLLER)), label2id=e2i)
@@ -100,7 +105,7 @@ def main() -> None:
 
         def __getitem__(self, i):
             kel, et = self.v[i]
-            kod = tok(kel, is_split_into_words=True, truncation=True, max_length=256)
+            kod = tok(kel, is_split_into_words=True, truncation=True, max_length=sinir)
             onceki, etiket = None, []
             for w in kod.word_ids():
                 etiket.append(-100 if w is None or w == onceki else e2i[et[w]])
@@ -129,7 +134,7 @@ def main() -> None:
     tahmin = tr.predict(Veri(kume["test"])).predictions.argmax(-1)
     dogru = toplam = tam = yakin = gercek_d = bulunan_d = 0
     for (kel, et), t in zip(kume["test"], tahmin):
-        kod = tok(kel, is_split_into_words=True, truncation=True, max_length=256)
+        kod = tok(kel, is_split_into_words=True, truncation=True, max_length=sinir)
         tk = [None] * len(kel)
         onceki = None
         for j, w in enumerate(kod.word_ids()):
