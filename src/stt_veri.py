@@ -159,7 +159,7 @@ def main() -> None:
     with cikti.open("a", encoding="utf-8") as f:
         for n, s in enumerate(satirlar, 1):
             metin = " ".join(s["tokenler"])
-            hiz = {"kolay": (0.9, 1.15), "orta": (0.8, 1.2), "zor": (0.72, 1.25)}[a.zorluk]
+            hiz = {"kolay": (0.9, 1.15), "orta": (0.8, 1.2), "zor": (0.68, 1.3)}[a.zorluk]
             try:
                 x = seslendir(metin, r.choice(sesler), r.uniform(*hiz))  # length_scale küçük = hızlı
             except Exception as e:  # noqa: BLE001 — TTS bir cümlede hata verirse geç
@@ -169,9 +169,18 @@ def main() -> None:
             if r.random() < 0.85:  # çoğunlukla telefon hattı
                 y, oran = hat(x, "g711")
                 x = yeniden_ornekle(y, oran, SR)
-            snr = {"kolay": (12, 30), "orta": (6, 22), "zor": (2, 16)}[a.zorluk]
+            snr = {"kolay": (12, 30), "orta": (6, 22), "zor": (0, 12)}[a.zorluk]
             if a.zorluk == "zor":
-                if r.random() < 0.4:  # bağırma / aşırı yüksek kayıt: kırpılma
+                if r.random() < 0.35 and len(satirlar) > 1:  # arkada başka biri konuşuyor (üst üste konuşma)
+                    try:
+                        diger = seslendir(" ".join(r.choice(satirlar)["tokenler"]), r.choice(sesler), r.uniform(0.8, 1.2))
+                        bas = r.randrange(0, max(1, len(x) - len(diger))) if len(x) > len(diger) else 0
+                        diger = diger[: len(x) - bas]
+                        x = x.copy()
+                        x[bas: bas + len(diger)] += diger * r.uniform(0.2, 0.5)
+                    except Exception:  # noqa: BLE001
+                        pass
+                if r.random() < 0.5:  # bağırma / aşırı yüksek kayıt: kırpılma
                     k = r.uniform(1.5, 4)
                     x = np.clip(x * k, -0.6, 0.6) / 0.6
                 if r.random() < 0.3:  # ortam uğultusu (alçak frekans)
