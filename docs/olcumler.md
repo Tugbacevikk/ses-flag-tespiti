@@ -97,3 +97,21 @@ TEMSİLCİ %98,4, ANONS %99,5). Sentetik veride; gerçek çağrıda ölçüm kon
 | İki kişinin karıştığı satırlar (ilk 3 dk) | 01:22, 01:49 … | ayrıldı |
 | Anons parçası «bağlayın bağımına kodumu» | Temsilci/Müşteri, sahte KÜFÜR | SISTEM, flag yok |
 | Flag'lerin konuşmacısı | 11 müşteri / 17 temsilci | 46'sı müşteri |
+
+## 2026-12-04 — kendi-dil-modeli-v2 (Vikipedi + bütün kelime maskeleme) ve sabah hattı
+
+Ön eğitim v2: kendi-dil-modeli'nden sürdürüldü, derlem 7,42 M satır (+3 M Vikipedi cümlesi), bütün kelime maskeleme,
+95 bin adım (10,3 saat). Doğrulama kaybı 5,43 → 4,55. Alan uyarlaması (v2-alan): 4,06.
+
+| (aynı 498 test cümlesi) | kendi-alan | BERTurk v3 | kendi-sik | kendi-v2 |
+|---|---|---|---|---|
+| Esnek F1 ŞİKAYET / İPTAL / KÜFÜR / İADE | 0,64 / 0,81 / 0,92 / 0,91 | 0,75 / 0,86 / 0,94 / 0,91 | 0,67 / 0,82 / 0,92 / 0,95 | 0,70 / 0,84 / 0,91 / 0,90 |
+| Cümle düzeyi doğru | %78 | %85 | %79 | %80 |
+| Yanlış alarm / kaçırılan | 79 / 70 | 58 / 48 | 74 / 64 | 79 / 55 |
+| ms / cümle (CPU int8) | 4,2 | 8,5 | 4,0 | 3,9 |
+
+Backend kendi-v2'ye geçti. Rol modeli v2: %98,1 (≤3 kelime %96,4). Metinden konuşmacı (sentetik): kelime %97,4,
+konuşmacı değişimi tam yerinde %88,7, ±1 kelime %93,8. İlyas bey çağrısında açık/kapalı: sınır kaymaları ve tek
+kelimelik zikzaklar düzeldi, ama bazı uzun müşteri parçaları temsilciye geçti → gerçek çağrıda ölçülene kadar kapalı.
+Ayrıca karşılamadan sonra yalnız kesin IVR ifadesi anons sayılıyor (temsilcinin "kayıt altına alınmaktadır" sözü
+anons sanılıyordu).

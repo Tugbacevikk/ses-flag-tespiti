@@ -39,6 +39,10 @@ SISTEM_KALIPLARI = re.compile(
     r"(müşteri )?temsilcisiyle görüşmek için|hizmet kalitesi|bilgi almak için|görüşmek için lütfen|"
     r"yapacağınız görüşme|temsilcimize (aktar|bağla)|hattımız(ı|a) aradığınız|şu anda tüm temsilci"
 )
+# karşılamadan SONRA anons sayılmak için kesin IVR ifadesi gerekir: temsilci de "konuşmalar kayıt altına
+# alınmaktadır", "müşteri temsilcisi" diyebiliyor (İlyas bey çağrısında temsilci satırı anons sayıldı)
+KESIN_ANONS = re.compile(r"tuşuna bas|tuşlayın|tuşlay[ıi]n|tuşlayınız|şu anda tüm (müşteri )?temsilci|"
+                         r"hattımız(ı|a) aradığınız|çağrınız sırayla")
 # temsilcinin ilk karşılaması: bundan önceki konuşmalar çoğunlukla anons
 KARSILAMA = re.compile(r"nasıl yardımcı olabilirim|size nasıl yardımcı|hoş geldiniz|ben \w+ size|"
                        r"dinliyorum (beyefendi|hanımefendi)")
@@ -170,13 +174,14 @@ def rolleri_bul(siralar: list[dict]) -> dict[int, str]:
 def rolleri_ata(siralar: list[dict]) -> list[str]:
     """Her sıra için rol: "SISTEM" (IVR anonsu, flag aranmaz), "TEMSILCI", "MUSTERI" ya da "BILINMIYOR".
 
-    1) Anons kalıbı geçen sıra SISTEM. Temsilci karşılamadan ("nasıl yardımcı olabilirim") önce anons varsa, karşılamaya
+    1) Anons kalıbı geçen sıra SISTEM (temsilci karşıladıktan sonra yalnız kesin IVR ifadesiyle). Temsilci karşılamadan ("nasıl yardımcı olabilirim") önce anons varsa, karşılamaya
        kadarki bütün sıralar da SISTEM: STT anonsu parçalara böler, parçaların hepsinde kalıp geçmez
        («artık yapacağınız görüşmelerde güven…», «bağlayın bağımına kodumu»).
     2) Geri kalan sıralar rolleri_bul ile küme düzeyinde TEMSİLCİ / MÜŞTERİ olur."""
-    sistem = [bool(SISTEM_KALIPLARI.search(s["metin"].lower())) for s in siralar]
     karsilama = next((s["bas"] for s in sorted(siralar, key=lambda x: x["bas"])
                       if KARSILAMA.search(s["metin"].lower())), None)
+    sistem = [bool((KESIN_ANONS if karsilama is not None and s["bas"] >= karsilama else SISTEM_KALIPLARI)
+                   .search(s["metin"].lower())) for s in siralar]
     if karsilama is not None and any(m and s["bas"] < karsilama for s, m in zip(siralar, sistem)):
         # karşılamadan önce anons varsa, o aradaki her şey anons (bekleme müziği, STT'nin bozduğu anons parçaları:
         # «bağlayın bağımına kodumu» sahte küfür olup müşteriye yazılıyordu; anons ayrı kümeye de düşebiliyor)
@@ -219,7 +224,8 @@ def rolleri_karar(parcalar: list[dict], kalip_rolleri: list[str], model=None, es
         return roller
     secili = [i for i, p in enumerate(parcalar) if len(p["metin"].split()) >= en_az_kelime and roller[i] != "SISTEM"]
     for i, (rol, olasilik) in zip(secili, model.tahmin([parcalar[i]["metin"] for i in secili])):
-        if olasilik >= esik:
+        # anons kararı yalnız kurallardan: model konuşma ortasında "müşteri temsilcisi" gibi sözleri anons sanıyordu
+        if olasilik >= esik and rol != "SISTEM":
             roller[i] = rol
     return roller
 
@@ -262,7 +268,10 @@ def metinle_birlestir(kelimeler: list[dict], ses_rolleri: list[str], metin_olasi
             p_ses[i, METIN_ROLLERI.index(r)] = ses_guveni
         else:  # bilinmiyor: ses bir şey söylemiyor
             p_ses[i] = 1 / R
-    p_metin = np.clip(np.asarray(metin_olasilik, dtype=float), 1e-4, 1.0)
+    p_metin = np.clip(np.asarray(metin_olasilik, dtype=float), 1e-4, 1.0).copy()
+    s_i = METIN_ROLLERI.index("SISTEM")
+    p_metin[:, s_i] = 1e-4  # anons kararı yalnız kurallardan (aşağıda sabitlenir)
+    p_metin /= p_metin.sum(1, keepdims=True)
     puan = agirlik * np.log(p_metin) + (1 - agirlik) * np.log(p_ses)
     sistem = np.array([r == "SISTEM" for r in ses_rolleri])
     puan[sistem] = np.log(np.where(np.arange(R) == METIN_ROLLERI.index("SISTEM"), 0.999, 0.0005))

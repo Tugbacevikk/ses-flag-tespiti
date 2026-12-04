@@ -183,3 +183,15 @@ def test_metinle_birlestir_sinir_ve_rol_duzeltir():
     assert r4 == ["SISTEM"] * 3
     s = kelimelerden_siralar(kel, r)
     assert [x["konusmaci"] for x in s] == ["TEMSILCI", "MUSTERI"] and len(s[1]["kelimeler"]) == 4
+
+
+def test_karsilamadan_sonra_kayit_cumlesi_anons_degil():
+    """Temsilci "bu konuşmalar kayıt altına alınmaktadır" dedi; satır anons sayılıp flag'leri kayboluyordu."""
+    s = [{"konusmaci_no": 2, "metin": "değerli müşterimiz görüşmeleriniz kayıt altına alınacaktır", "bas": 0},
+         {"konusmaci_no": 1, "metin": "iyi akşamlar ben murat nasıl yardımcı olabilirim", "bas": 10},
+         {"konusmaci_no": 0, "metin": "faturam yanlış geldi", "bas": 14},
+         {"konusmaci_no": 1, "metin": "siz on dakikadır küfürlü konuşuyorsunuz bu konuşmalar kayıt altına alınmaktadır", "bas": 20},
+         {"konusmaci_no": 1, "metin": "kaydınızı aldım", "bas": 30},
+         {"konusmaci_no": 2, "metin": "şu anda tüm müşteri temsilcilerimiz meşgul", "bas": 40}]
+    r = rolleri_ata(s)
+    assert r[0] == "SISTEM" and r[3] == "TEMSILCI" and r[5] == "SISTEM"
