@@ -152,14 +152,12 @@ class WhisperStt:
         return (getattr(seg, "no_speech_prob", 0) > 0.6 and getattr(seg, "avg_logprob", 0) < -1.0) \
             or getattr(seg, "compression_ratio", 0) > 2.4
 
-    def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
-        if ornekler.size < SR * self.EN_KISA_SN:
-            return []
-        x = np.ascontiguousarray(ornekler, dtype=np.float32)
+    def _coz(self, x: np.ndarray, vad: bool) -> list[Kelime]:
+        x = np.ascontiguousarray(x, dtype=np.float32)
         sure = x.size / SR
         with self._yuva:
             bolutler, _ = self.model.transcribe(x, language="tr", beam_size=5, word_timestamps=True,
-                                                condition_on_previous_text=False, vad_filter=False)
+                                                condition_on_previous_text=False, vad_filter=vad)
             bolutler = list(bolutler)
         sonuc = []
         for seg in bolutler:
@@ -172,6 +170,39 @@ class WhisperStt:
                         b = max(0.0, min(float(w.start), sure))
                         sonuc.append(Kelime(m, round(b, 3), round(max(b, min(float(w.end), sure)), 3)))
         return sonuc
+
+    def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
+        if ornekler.size < SR * self.EN_KISA_SN:
+            return []
+        return self._coz(ornekler, vad=False)
+
+    def yaz_toplu(self, ornekler: np.ndarray, araliklar: list[tuple[float, float]],
+                  pay_sn: float = 1.0) -> list[list[Kelime]]:
+        """Bütün sesi TEK seferde çözer, kelimeleri bölütlere dağıtır (zamanlar bölüt başına göre).
+        Whisper her çağrıda 30 sn'lik pencere işlediği için bölüt bölüt çözmek çok yavaştı; ayrıca bağlam artar.
+        Hiçbir bölüte düşmeyen kelime pay_sn içindeki en yakın bölüte verilir, daha uzaktaysa atılır."""
+        out: list[list[Kelime]] = [[] for _ in araliklar]
+        if not araliklar or ornekler.size < SR * self.EN_KISA_SN:
+            return out
+        for k in self._coz(ornekler, vad=True):
+            orta = (k.bas + k.bit) / 2
+            uzaklik = [0.0 if b <= orta <= e else min(abs(orta - b), abs(orta - e)) for b, e in araliklar]
+            j = min(range(len(araliklar)), key=lambda i: (uzaklik[i], i))
+            if uzaklik[j] > pay_sn:
+                continue
+            b, e = araliklar[j]
+            sure = max(0.0, e - b)
+            kb = min(max(0.0, k.bas - b), sure)
+            out[j].append(Kelime(k.metin, round(kb, 3), round(min(max(kb, k.bit - b), sure), 3)))
+        return out
+
+
+def bolutleri_yaz(stt: Stt, ornekler: np.ndarray, araliklar: list[tuple[float, float]]) -> list[list[Kelime]]:
+    """Her (bas, bit) aralığının kelimeleri (aralık başına göre zamanlı). Motor toplu çözebiliyorsa (Whisper) tek
+    seferde, yoksa (mihu) bölüt bölüt."""
+    if hasattr(stt, "yaz_toplu"):
+        return stt.yaz_toplu(ornekler, araliklar)
+    return [stt.yaz(ornekler[int(b * SR): int(e * SR)]) for b, e in araliklar]
 
 
 class SessizStt:

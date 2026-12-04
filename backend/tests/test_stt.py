@@ -50,3 +50,35 @@ def test_model_secimi(tmp_path):
 
 def test_yok_motoru():
     assert stt_kur("yok", "", 1).ad == "yok"
+
+
+def test_toplu_cozum_tek_cagri_ve_bolutlere_dagitim():
+    from flagapi.stt import bolutleri_yaz
+
+    seg = NS(no_speech_prob=0.0, avg_logprob=-0.1, compression_ratio=1.0,
+             words=[_kelime(" alo", 0.2, 0.5), _kelime(" iyi", 3.1, 3.3), _kelime(" günler", 3.3, 3.8),
+                    _kelime(" iptal", 6.4, 6.9), _kelime(" uzak", 12.0, 12.3)])
+    m = SahteWhisper([seg])
+    stt = WhisperStt("x", tanimlayici=m)
+    sonuc = bolutleri_yaz(stt, np.zeros(SR * 14, np.float32), [(0.0, 1.0), (3.0, 4.0), (5.0, 6.0)])
+    assert len(m.cagri) == 1 and m.cagri[0]["vad_filter"] is True
+    assert [[k.metin for k in b] for b in sonuc] == [["alo"], ["iyi", "günler"], ["iptal"]]  # "iptal" 0,65 sn dışarıda
+    assert sonuc[1][0].bas == 0.1 and sonuc[2][0].bas <= 1.0  # bölüt başına göre, bölüt süresini aşmaz
+
+
+def test_mihu_gibi_motorda_bolut_bolut():
+    from flagapi.stt import Kelime, bolutleri_yaz
+
+    class Basit:
+        ad = "basit"
+
+        def __init__(self):
+            self.n = 0
+
+        def yaz(self, x):
+            self.n += 1
+            return [Kelime(str(len(x)), 0, 0.1)]
+
+    b = Basit()
+    sonuc = bolutleri_yaz(b, np.zeros(SR * 3, np.float32), [(0, 1), (1.5, 2)])
+    assert b.n == 2 and [s[0].metin for s in sonuc] == [str(SR), str(SR // 2)]

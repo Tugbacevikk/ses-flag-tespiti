@@ -14,7 +14,7 @@ from .db import Cagri, Flag, Inceleme, Is, Sira
 from .flag import FlagMotoru
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
-from .stt import Stt
+from .stt import Stt, bolutleri_yaz
 
 sys.path.insert(0, str(KOK / "src"))
 from bilou import bilou_to_spans  # noqa: E402  (src/bilou.py)
@@ -271,8 +271,8 @@ class Isleyici:
 
         ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)
         birlesik = []
-        for b in birlestir(ham_bol):
-            kelimeler = self.stt.yaz(b.ornekler(ornekler, SR))
+        bolutler = birlestir(ham_bol)
+        for b, kelimeler in zip(bolutler, bolutleri_yaz(self.stt, ornekler, [(b.bas, b.bit) for b in bolutler])):
             if kelimeler:
                 birlesik.append({"konusmaci_no": b.konusmaci, "kanal": None, "bas": b.bas,
                                  "metin": " ".join(k.metin for k in kelimeler),
@@ -312,8 +312,8 @@ class Isleyici:
             ayrildi = bool(ham)
             kanallar = [] if ham else kanallar  # ayırma bir şey bulamazsa eski yol
         for kanal_no, rol, ornekler in kanallar:
-            for b in bolutle(ornekler):
-                kelimeler = self.stt.yaz(b.ornekler(ornekler))
+            bolutler = bolutle(ornekler)
+            for b, kelimeler in zip(bolutler, bolutleri_yaz(self.stt, ornekler, [(b.bas, b.bit) for b in bolutler])):
                 if kelimeler:
                     ham.append({"konusmaci": rol, "kanal": kanal_no, "bas": b.bas,
                                 "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
