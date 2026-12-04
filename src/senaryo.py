@@ -67,6 +67,22 @@ SIKAYET_BICIMLERI = [
 ]
 
 
+# --giden: şirketin müşteriyi aradığı çağrılar (rol ve konuşmacı modelleri hep gelen aramayla eğitiliyordu;
+# giden aramada telefonu ilk açan müşteri olduğundan roller ters bulunuyordu)
+GIDEN_KONULAR = ["memnuniyet anketi", "kurulum / servis sonrası takip", "kampanya ve tarife teklifi",
+                 "gecikmiş ödeme hatırlatma", "randevu teyidi", "teslimat bilgilendirme", "sözleşme yenileme",
+                 "arıza kaydı sonrası geri dönüş", "kimlik / adres bilgisi güncelleme", "anket sonrası şikâyet takibi"]
+
+
+def giden_senaryo(rng: random.Random) -> dict:
+    tum = {**SEKTORLER, **EK_SEKTORLER}
+    flagler = rng.choices([k for k, _ in FLAG_KOMBINASYONLARI], weights=[w for _, w in FLAG_KOMBINASYONLARI])[0]
+    return {"sektor": rng.choice(list(tum)), "konu": rng.choice(GIDEN_KONULAR), "yon": "giden",
+            "musteri_tipi": rng.choice(MUSTERI_TIPLERI), "konusma_tarzi": rng.choice(KONUSMA_TARZLARI),
+            "flagler": flagler, "sira_sayisi": rng.randint(6, 14),
+            "sikayet_bicimi": rng.choice(SIKAYET_BICIMLERI) if "SIKAYET" in flagler else None}
+
+
 def senaryo_uret(rng: random.Random, sikayet_cesitle: bool = False) -> dict:
     if sikayet_cesitle:
         tum = {**SEKTORLER, **EK_SEKTORLER}

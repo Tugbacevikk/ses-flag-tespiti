@@ -36,7 +36,7 @@ from prompts import (  # noqa: E402
     DIYALOG_SEMASI, DIYALOG_SISTEM, ETIKET_ORNEKLERI, TOPLU_ETIKET_SEMASI, TOPLU_ETIKET_SISTEM,
     diyalog_promptu, json_ayikla, toplu_etiket_promptu,
 )
-from senaryo import senaryo_uret  # noqa: E402
+from senaryo import giden_senaryo, senaryo_uret  # noqa: E402
 
 KOK = Path(__file__).parent.parent
 LLM = Callable[[str, list[dict], dict, str], dict]  # (sistem, mesajlar, şema, model) → JSON
@@ -305,6 +305,8 @@ def main() -> None:
     ap.add_argument("--kaliplar", default=str(KOK / "data/sozluk/hakaret_kaliplari.txt"))
     ap.add_argument("--kufur-ekleme-yok", action="store_true", help="hakaret kalıbı eklemeyi kapat")
     ap.add_argument("--tur", help="yalnız bu flag türünü içeren senaryolar (ör. IADE: yeni türe veri eklemek için)")
+    ap.add_argument("--giden", action="store_true",
+                    help="giden arama: şirket müşteriyi arar (anket, takip, kampanya, hatırlatma…); müşteri açar")
     ap.add_argument("--sikayet-cesitle", action="store_true",
                     help="ek sektörler + şikâyetin anlatılış biçimi (kalıp kelimesiz, sitem, tekrar arama, kıyas…)")
     ap.add_argument("--onek", default="dlg", help="kayıt kimliği öneki; ayrı dosyaya üretirken çakışmasın (ör. iade)")
@@ -321,7 +323,7 @@ def main() -> None:
     mevcut = sum(1 for _ in cikti.open(encoding="utf-8")) if cikti.exists() else 0
     def sec() -> dict:
         while True:
-            s = senaryo_uret(rng, args.sikayet_cesitle)
+            s = giden_senaryo(rng) if args.giden else senaryo_uret(rng, args.sikayet_cesitle)
             if not args.tur or args.tur in s["flagler"]:
                 return s
 

@@ -23,7 +23,8 @@ KURALLAR
 - Temsilci kibar ve profesyoneldir. Müşterinin tavrı senaryoda verilir.
 - Gerçek kişi, şirket veya marka adı kullanma. Kimlik no, telefon no, IBAN, kart no gibi uzun numaralar YAZMA;
   gerekirse "abone numaram elimde değil" gibi geç.
-- Konuşma TEMSILCI ile başlar; TEMSILCI ve MUSTERI sırayla konuşur.
+- Konuşma TEMSILCI ile başlar (senaryo GİDEN arama diyorsa MUSTERI telefonu açarak başlar); TEMSILCI ve MUSTERI
+  sırayla konuşur.
 - Senaryoda istenen davranışlar konuşmanın İÇİNDE, doğal bir yerde geçsin.
 
 ÇIKTI: sadece JSON: {"siralar": [{"konusmaci": "TEMSILCI", "metin": "..."}, {"konusmaci": "MUSTERI", "metin": "..."}]}
@@ -61,6 +62,10 @@ def diyalog_promptu(s: dict) -> str:
         davranis = "; ".join(_DAVRANIS[f] for f in s["flagler"]) + "."
         if s.get("sikayet_bicimi"):
             davranis += f" Şikâyetin biçimi: müşteri {s['sikayet_bicimi']}."
+    if s.get("yon") == "giden":
+        davranis += (" Arama yönü: GİDEN — şirket müşteriyi arıyor. Konuşmayı MUSTERI telefonu açarak başlatsın"
+                     " (ör. 'Alo?', 'Efendim?', 'Buyurun'); TEMSILCI kendini ve şirketi uydurma bir adla tanıtıp"
+                     " arama nedenini söylesin (ör. '…'tan arıyorum, … için aramıştık'). Konuşmayı temsilci kapatsın.")
     return (
         f"Sektör: {s['sektor']}\nKonu: {s['konu']}\nMüşterinin tavrı: {s['musteri_tipi']}\n"
         f"Konuşma tarzı: {s['konusma_tarzi']}\nYaklaşık {s['sira_sayisi']} konuşma sırası.\n"
