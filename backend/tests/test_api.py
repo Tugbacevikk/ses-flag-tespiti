@@ -128,6 +128,25 @@ def test_stereo_kanal_ayrimi_ve_flagler(istemci):
         assert c.get(f"/api/calls/{r.json()['cagri_id']}/audio").content == wav
 
 
+def test_stt_motoru_degisince_yeni_analiz_eskisi_kalir(istemci):
+    wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
+
+    class BaskaStt(SahteStt):
+        ad = "whisper:large-v3-turbo"
+
+    with istemci() as c:
+        r1 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        bekle(c, r1["is_id"])
+    with istemci(stt=BaskaStt()) as c:
+        r2 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert r2["tekrar"] is False and r2["cagri_id"] != r1["cagri_id"]
+        bekle(c, r2["is_id"])
+        assert c.get(f"/api/calls/{r2['cagri_id']}").json()["stt_motoru"] == "whisper:large-v3-turbo"
+        assert c.get(f"/api/calls/{r1['cagri_id']}").json()["stt_motoru"] == "sahte"
+        r3 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert r3["tekrar"] is True and r3["cagri_id"] == r2["cagri_id"]
+
+
 def test_ayni_dosya_tekrar_islenmez(istemci):
     wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)
     with istemci() as c:

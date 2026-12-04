@@ -91,6 +91,11 @@ class SatirIstegi(BaseModel):
     inceleyen: str | None = Field(None, max_length=64)
 
 
+def _motor_turu(stt_ad: str) -> str:
+    """Kayıttaki STT adı ("whisper:large-v3-turbo", "mihu-turkish-stt-66m-v2") → ayardaki motor adı."""
+    return stt_ad.split(":")[0].split("-")[0]
+
+
 def _cagri_ozet(c: Cagri, sayilar: dict[str, int] | None = None) -> dict:
     return {"id": c.id, "dosya": c.dosya_adi, "durum": c.durum, "hata": c.hata, "sure": c.sure,
             "kanal_sayisi": c.kanal_sayisi, "stt_motoru": c.stt_motoru, "model_surumu": c.model_surumu,
@@ -128,6 +133,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz),
                             flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
         kuyruk.bagla(isleyici.isle, isleyici.birak)
+    simdiki_motor = _motor_turu(isleyici.stt.ad) if isleyici is not None else a.stt
 
     @asynccontextmanager
     async def yasam(_app):
@@ -208,13 +214,20 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             raise HTTPException(422, "dosya boş")
         sha = ozet.hexdigest()
         with Oturum() as s:
-            eski = s.scalars(select(Cagri).where(Cagri.sha256 == sha, Cagri.durum != "hata")).first()
-            if eski is not None:  # aynı dosya daha önce yüklenmiş: yeniden işleme
+            # aynı dosya AYNI STT motoruyla işlendiyse yeniden işleme; motor değiştiyse (ör. mihu → whisper) yeni
+            # analiz açılır, eskisi (ve üzerindeki inceleme/düzeltmeler) olduğu gibi kalır
+            adaylar = s.scalars(select(Cagri).where(Cagri.sha256 == sha, Cagri.durum != "hata")
+                                .order_by(Cagri.id.desc())).all()
+            eski = next((c for c in adaylar if c.stt_motoru is None or _motor_turu(c.stt_motoru) == simdiki_motor), None)
+            if eski is not None:
                 Path(gecici.name).unlink(missing_ok=True)
                 is_ = s.scalars(select(Is).where(Is.cagri_id == eski.id).order_by(Is.olusturma.desc())).first()
                 return {"cagri_id": eski.id, "is_id": is_.id if is_ else None, "durum": eski.durum, "tekrar": True}
             hedef = a.depo / f"{sha}{uz}"
-            shutil.move(gecici.name, hedef)
+            if hedef.exists():  # aynı ses başka motorla işlenmişti: dosya zaten depoda
+                Path(gecici.name).unlink(missing_ok=True)
+            else:
+                shutil.move(gecici.name, hedef)
             c = Cagri(dosya_adi=Path(dosya.filename).name[:255], sha256=sha, yol=str(hedef), ek_bilgi=ek)
             s.add(c)
             s.flush()
