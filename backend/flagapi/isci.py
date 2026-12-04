@@ -27,7 +27,8 @@ def main() -> None:
     if not a.redis_url:
         raise SystemExit("REDIS_URL tanımlı değil. Redis'siz modda worker gerekmez: API işleri kendisi yapar.")
     _, Oturum = baglan(a.db_url)
-    isleyici = Isleyici(a, Oturum, stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz),
+    isleyici = Isleyici(a, Oturum, stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz,
+                                                        a.whisper_is_parcacigi, a.whisper_isin),
                         flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
     tuketici = RedisTuketici(redis.Redis.from_url(a.redis_url), isleyici.isle, isleyici.birak, a.max_deneme)
     signal.signal(signal.SIGINT, lambda *_: tuketici.durdur())

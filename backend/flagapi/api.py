@@ -130,7 +130,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         return flag_isleyici["i"]
 
     if isinstance(kuyruk, ThreadKuyruk):  # yerel mod: modeller bu süreçte yüklenir
-        isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz),
+        isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz,
+                                                        a.whisper_is_parcacigi, a.whisper_isin),
                             flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
         kuyruk.bagla(isleyici.isle, isleyici.birak)
     simdiki_motor = _motor_turu(isleyici.stt.ad) if isleyici is not None else a.stt

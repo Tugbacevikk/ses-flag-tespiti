@@ -177,7 +177,7 @@ def test_whisper_olc_tablo(monkeypatch, capsys):
     o = [{"ses": _wav_bayt(_sinus(0.3), SR), "metin": f"kelime {i}"} for i in range(4)]
     monkeypatch.setattr(whisper_olc, "cv_indir", lambda b: b)
     monkeypatch.setattr(whisper_olc, "cv_oku", lambda yol: o)
-    monkeypatch.setattr(whisper_olc, "tanimlayici", lambda ad, cihaz: (lambda x: "kelime 1"))
+    monkeypatch.setattr(whisper_olc, "tanimlayici", lambda ad, cihaz, isin=5: (lambda x: "kelime 1"))
     monkeypatch.setattr(sys, "argv", ["x", "sahte", "--adet", "4", "--ornek", "0"])
     whisper_olc.main()
     cikti = capsys.readouterr().out
