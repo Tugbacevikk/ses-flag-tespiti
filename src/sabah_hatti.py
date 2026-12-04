@@ -17,6 +17,7 @@ son satırları özete yazılır. Backend'e dokunmaz; yeni modelleri sisteme alm
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -65,11 +66,16 @@ def main() -> None:
         gunluk = klasor / f"{no}_{ad.replace(' ', '_')}.txt"
         t0 = time.time()
         with gunluk.open("w", encoding="utf-8") as f:
-            p = subprocess.Popen([sys.executable, "-u", *komut], cwd=KOK, stdout=subprocess.PIPE,
+            # çıktı boruya gidince Windows cp1254 kullanır ve "→", "·" gibi karakterlerde çöker: UTF-8'e zorla
+            ortam = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+            p = subprocess.Popen([sys.executable, "-u", *komut], cwd=KOK, stdout=subprocess.PIPE, env=ortam,
                                  stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
             son: list[str] = []
             for satir in p.stdout:
-                sys.stdout.write(satir)
+                try:
+                    sys.stdout.write(satir)
+                except UnicodeEncodeError:  # bu pencere de UTF-8 değilse
+                    sys.stdout.write(satir.encode("ascii", "replace").decode())
                 f.write(satir)
                 if "it/s]" not in satir and satir.strip():
                     son = (son + [satir.rstrip()])[-40:]
