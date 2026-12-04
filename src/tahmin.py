@@ -23,13 +23,22 @@ from toparla import toparla  # noqa: E402
 
 class FlagModeli:
     def __init__(self, klasor: str, onnx: str | None = None, max_uzunluk: int = 128, cpu_is_parcacigi: int = 0,
-                 toparla: bool = True, toparla_bosluk: int = 2, cihaz: str = "cpu"):
+                 toparla: bool = True, toparla_bosluk: int = 2, cihaz: str = "cpu", esikler: dict | None = None):
+        """esikler: tür → logit artışı (ör. {"SIKAYET": 0.75}); o türün etiketleri "flag yok"a karşı bu kadar
+        öne geçer (kaçırma azalır, yanlış alarm artabilir). Verilmezse klasördeki esikler.json okunur
+        (src/esik_ayarla.py doğrulama verisinde seçer); {} = eşiksiz."""
         from transformers import AutoConfig, AutoTokenizer
 
         self.klasor = Path(klasor)
         self.tokenizer = AutoTokenizer.from_pretrained(klasor)
         self.id2etiket = {int(k): v for k, v in AutoConfig.from_pretrained(klasor).id2label.items()}
         self.max_uzunluk = max_uzunluk
+        if esikler is None:
+            e = self.klasor / "esikler.json"
+            esikler = json.loads(e.read_text(encoding="utf-8")) if e.exists() else {}
+        self.esikler = esikler
+        self._artis = np.array([esikler.get(self.id2etiket[i].split("-", 1)[-1], 0.0) if self.id2etiket[i] != "O"
+                                else 0.0 for i in range(len(self.id2etiket))], dtype=np.float32)
         self.toparla_bosluk = toparla_bosluk
         self.toparla = toparla  # bölünen flag'leri birleştir, dolgu kırıntılarını at (src/toparla.py)
         self.oturum = None
@@ -59,6 +68,38 @@ class FlagModeli:
             return self.model(**{k: self.torch.tensor(v, device=self.cihaz) for k, v in kod.items()}
                               ).logits.float().cpu().numpy()
 
+    def kelime_olasiliklari(self, cumleler: list[list[str]]) -> list[np.ndarray]:
+        """Her cümle için (kelime sayısı, etiket sayısı) olasılık (kelimenin ilk parçası). Kırpılan son: O."""
+        kod = self.tokenizer(cumleler, is_split_into_words=True, truncation=True,
+                             max_length=self.max_uzunluk, padding=True)
+        logits = self._logits(dict(kod))
+        e = np.exp(logits - logits.max(-1, keepdims=True))
+        p = e / e.sum(-1, keepdims=True)
+        o = next(i for i, x in self.id2etiket.items() if x == "O")
+        out = []
+        for i, kelimeler in enumerate(cumleler):
+            q = np.zeros((len(kelimeler), len(self.id2etiket)), dtype=np.float32)
+            q[:, o] = 1.0
+            onceki = None
+            for j, w in enumerate(kod.word_ids(i)):
+                if w is not None and w != onceki:
+                    q[w] = p[i][j]
+                onceki = w
+            out.append(q)
+        return out
+
+    def coz(self, cumleler: list[list[str]], olasiliklar: list[np.ndarray], esikler: dict | None = None) -> list[list[str]]:
+        """Kelime olasılıklarından etiket: tür eşikleri (log-olasılığa ekleme) + argmax + toparla."""
+        artis = self._artis if esikler is None else np.array(
+            [esikler.get(self.id2etiket[i].split("-", 1)[-1], 0.0) if self.id2etiket[i] != "O" else 0.0
+             for i in range(len(self.id2etiket))], dtype=np.float32)
+        sonuc = []
+        for kelimeler, q in zip(cumleler, olasiliklar):
+            k = (np.log(np.maximum(q, 1e-9)) + artis).argmax(-1)
+            et = [self.id2etiket[int(x)] for x in k]
+            sonuc.append(toparla(kelimeler, et, self.toparla_bosluk) if self.toparla else et)
+        return sonuc
+
     def etiketle(self, cumleler: list[list[str]], guven: bool = False):
         """Kelime listeleri → kelime başına BILOU etiketi (toplu işler).
         guven=True: (etiketler, güven) çiftleri döner; güven = cümlede modelin EN EMİN OLMADIĞI kelimedeki olasılık
@@ -68,7 +109,7 @@ class FlagModeli:
         kod = self.tokenizer(cumleler, is_split_into_words=True, truncation=True,
                              max_length=self.max_uzunluk, padding=True)
         logits = self._logits(dict(kod))
-        tahmin = logits.argmax(-1)
+        tahmin = (logits + self._artis).argmax(-1)  # tür eşikleri (yoksa sıfır)
         if guven:
             e = np.exp(logits - logits.max(-1, keepdims=True))
             olasilik = (e / e.sum(-1, keepdims=True)).max(-1)
@@ -98,6 +139,38 @@ class FlagModeli:
             s["bas_kar"], s["bit_kar"] = parcalar[s["bas"]][1], parcalar[s["bit"]][2]
             s["metin"] = metin[s["bas_kar"]: s["bit_kar"]]
         return spanlar
+
+
+def topluluk_adi(klasorler: list[str]) -> str:
+    return "+".join(Path(x).name for x in klasorler)
+
+
+class Topluluk:
+    """Birden çok flag modelinin (aynı etiket listesi) kelime olasılıklarının ortalaması. Eşikler ilk modelin
+    klasöründeki toplu_esikler.json'dan (yoksa eşiksiz)."""
+
+    def __init__(self, klasorler: list[str], onnx: str | None = None, esikler: dict | None = None, **k):
+        self.modeller = [FlagModeli(x, onnx=onnx, esikler={}, **k) for x in klasorler]
+        ilk = self.modeller[0]
+        if esikler is None:
+            e = ilk.klasor / "toplu_esikler.json"
+            esikler = json.loads(e.read_text(encoding="utf-8")).get(topluluk_adi(klasorler), {}) if e.exists() else {}
+        self.esikler = esikler
+
+    def kelime_olasiliklari(self, cumleler):
+        hepsi = [m.kelime_olasiliklari(cumleler) for m in self.modeller]
+        return [sum(x) / len(x) for x in zip(*hepsi)]
+
+    def coz(self, cumleler, olasiliklar, esikler=None):
+        return self.modeller[0].coz(cumleler, olasiliklar, self.esikler if esikler is None else esikler)
+
+    def etiketle(self, cumleler):
+        return self.coz(cumleler, self.kelime_olasiliklari(cumleler))
+
+
+def model_ac(ad: str, onnx: str | None = None, **k):
+    """"a+b" → Topluluk, tek klasör → FlagModeli."""
+    return Topluluk(ad.split("+"), onnx=onnx, **k) if "+" in ad else FlagModeli(ad, onnx=onnx, **k)
 
 
 def main() -> None:

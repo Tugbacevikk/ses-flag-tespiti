@@ -45,22 +45,23 @@ def skorla(satirlar: list[dict], tahminler: list[list[str]]) -> dict:
 
 
 def main() -> None:
-    from tahmin import FlagModeli
+    from tahmin import model_ac
 
     ap = argparse.ArgumentParser()
     ap.add_argument("modeller", nargs="+")
     ap.add_argument("--veri", nargs="+", required=True)
     ap.add_argument("--onnx", default="model-int8.onnx", help="boş bırakmak için --onnx ''")
+    ap.add_argument("--esiksiz", action="store_true", help="esikler.json'u yok say (eşiksiz karşılaştır)")
     a = ap.parse_args()
 
-    bolum = json.loads((Path(a.modeller[0]) / "bolum.json").read_text(encoding="utf-8"))
+    bolum = json.loads((Path(a.modeller[0].split("+")[0]) / "bolum.json").read_text(encoding="utf-8"))
     satirlar = [s for y in a.veri for s in oku(y)]
     satirlar = [s for s in satirlar if bolum.get(diyalog_id(s["id"])) == "test"
                 and s.get("konusmaci", "MUSTERI") == "MUSTERI"]
     satirlar = [x for x in (satiri_cevir(s) for s in satirlar) if x["tokenler"]]
     if not satirlar:
         sys.exit("test cümlesi yok (bolum.json bu veriyle mi üretildi?)")
-    for m in a.modeller[1:]:
+    for m in [x for y in a.modeller[1:] for x in y.split("+")]:
         b = Path(m) / "bolum.json"
         if b.exists():
             diger = json.loads(b.read_text(encoding="utf-8"))
@@ -70,7 +71,7 @@ def main() -> None:
 
     sonuc = {}
     for m in a.modeller:
-        model = FlagModeli(m, onnx=a.onnx or None)
+        model = model_ac(m, onnx=a.onnx or None, **({"esikler": {}} if a.esiksiz else {}))
         t0 = time.perf_counter()
         tahmin = []
         for i in range(0, len(satirlar), 32):
@@ -78,7 +79,8 @@ def main() -> None:
         ms = 1000 * (time.perf_counter() - t0) / len(satirlar)
         sonuc[m] = {**skorla(satirlar, tahmin), "ms": ms}
 
-    adlar = [Path(m).name for m in a.modeller]
+    adlar = ["+".join(Path(x).name for x in m.split("+")) + ("*" if (Path(m.split("+")[0]) / (
+        "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "") for m in a.modeller]
     gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
           + ", ".join(f"{t} {sonuc[a.modeller[0]]['gercek'][t]}" for t in TURLER))
@@ -93,6 +95,8 @@ def main() -> None:
     satir("yanlış alarm", [str(sonuc[m]["yanlis"]) for m in a.modeller])
     satir("kaçırılan", [str(sonuc[m]["kacan"]) for m in a.modeller])
     satir("ms / cümle (CPU)", ["%.1f" % sonuc[m]["ms"] for m in a.modeller])
+    if any(x.endswith("*") for x in adlar):
+        print("* tür eşikleriyle (esikler.json / toplu_esikler.json); eşiksiz görmek için --esiksiz")
 
 if __name__ == "__main__":
     sys.exit(main())

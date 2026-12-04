@@ -173,3 +173,27 @@ def test_konusmaci_metin_egitimi(tmp_path: Path) -> None:
     for onnx in ("model-int8.onnx", None):
         p = KonusmaciMetinModeli(str(cikti), onnx=onnx, pencere=40, adim=20).olasiliklar(kel)
         assert p.shape == (len(kel), 3) and abs(p.sum(1) - 1).max() < 1e-4
+
+
+def test_esik_ayarla_ve_topluluk(tmp_path: Path) -> None:
+    """Tür eşikleri doğrulamada seçilir, esikler.json'a yazılır, karşılaştırma ve iki modelin ortalaması çalışır."""
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    m = tmp_path / "m"
+    _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(m),
+              "--epok", "2", "--batch", "8", "--ogrenme-orani", "1e-3")
+    c = _calistir(str(SRC / "esik_ayarla.py"), str(m), "--veri", str(veri), "--onnx", "")
+    assert "seçilen eşikler" in c and (m / "esikler.json").exists()
+    t = _calistir(str(SRC / "karsilastir.py"), str(m), f"{m}+{m}", "--veri", str(veri), "--onnx", "")
+    assert "m*" in t and "m+m" in t
+    t2 = _calistir(str(SRC / "karsilastir.py"), str(m), "--veri", str(veri), "--onnx", "", "--esiksiz")
+    assert "*" not in t2.split("cümlesi")[-1].splitlines()[1]
+    sys.path.insert(0, str(SRC))
+    from tahmin import FlagModeli
+
+    f = FlagModeli(str(m))
+    assert set(f.esikler) == {"SIKAYET", "IPTAL", "KUFUR", "IADE"}
+    cumle = [["faturam", "yine", "fazla", "geldi"]]
+    assert f.coz(cumle, f.kelime_olasiliklari(cumle), {}) == FlagModeli(str(m), esikler={}).etiketle(cumle)
