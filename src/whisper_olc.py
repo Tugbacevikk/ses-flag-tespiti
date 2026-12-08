@@ -44,6 +44,10 @@ def tanimlayici(ad: str, cihaz: str, isin: int = 5):
             cihaz = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
         except Exception:  # noqa: BLE001
             cihaz = "cpu"
+    if Path(ad).is_dir():
+        from flagapi.stt import ct2_klasor_tamamla
+
+        ct2_klasor_tamamla(Path(ad))
     if cihaz == "cuda":
         from flagapi.stt import cuda_dll_yukle
 
@@ -117,11 +121,16 @@ def main() -> None:
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
     for ad in a.modeller:
         print(f"\n=== {ad} ===", flush=True)
-        yaz = tanimlayici(ad, a.cihaz, a.isin)
-        sonuc[ad] = {}
-        for kosul, sesler in kosullar.items():
-            print(f"  {kosul} ({len(sesler)} ses)", flush=True)
-            sonuc[ad][kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0)
+        try:
+            yaz = tanimlayici(ad, a.cihaz, a.isin)
+            s = {}
+            for kosul, sesler in kosullar.items():
+                print(f"  {kosul} ({len(sesler)} ses)", flush=True)
+                s[kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0)
+                print(f"    → WER %{s[kosul][0]:.1f} · {s[kosul][1]:.1f} sn/ses", flush=True)
+            sonuc[ad] = s
+        except Exception as e:  # noqa: BLE001 — bir model bozuksa diğerlerinin sonucu kaybolmasın
+            print(f"  HATA, bu model atlandı: {e}", flush=True)
     print("\nWER % (düşük = iyi) · sn/ses")
     ust = "".join(f"{k:>18}" for k in kosullar)
     print(f"{'model':<34}{ust}")

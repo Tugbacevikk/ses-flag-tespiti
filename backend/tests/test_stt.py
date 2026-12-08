@@ -82,3 +82,18 @@ def test_mihu_gibi_motorda_bolut_bolut():
     b = Basit()
     sonuc = bolutleri_yaz(b, np.zeros(SR * 3, np.float32), [(0, 1), (1.5, 2)])
     assert b.n == 2 and [s[0].metin for s in sonuc] == [str(SR), str(SR // 2)]
+
+
+def test_ct2_klasor_tamamla(tmp_path):
+    import json
+
+    from flagapi.stt import ct2_klasor_tamamla
+
+    d = tmp_path / "whisper-tel-ct2"
+    d.mkdir()
+    (d / "model.bin").write_bytes(b"0")
+    ct2_klasor_tamamla(d)
+    assert json.loads((d / "preprocessor_config.json").read_text())["feature_size"] == 128
+    (d / "preprocessor_config.json").write_text('{"feature_size": 80}')
+    ct2_klasor_tamamla(d)  # varsa dokunmaz
+    assert json.loads((d / "preprocessor_config.json").read_text())["feature_size"] == 80

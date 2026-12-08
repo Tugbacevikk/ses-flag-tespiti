@@ -118,6 +118,28 @@ class MihuStt:
                 for k in parcalari_birlestir(list(r.tokens), zamanlar, sure)]
 
 
+ONISLEYICI_128 = {  # Whisper large-v3 / turbo ses özellikleri (128 mel); v1-v2/small/medium 80 mel
+    "chunk_length": 30, "feature_extractor_type": "WhisperFeatureExtractor", "feature_size": 128,
+    "hop_length": 160, "n_fft": 400, "n_samples": 480000, "nb_max_frames": 3000, "padding_side": "right",
+    "padding_value": 0.0, "processor_class": "WhisperProcessor", "return_attention_mask": False,
+    "sampling_rate": 16000}
+
+
+def ct2_klasor_tamamla(klasor: Path) -> None:
+    """Kendi ince ayarımızın CTranslate2 klasöründe preprocessor_config.json yoksa faster-whisper 80 mel varsayar ve
+    large-v3 tabanlı modelde "expected (1, 128, 3000)" hatası verir. Eksikse 128 mel ayarını yazar."""
+    import json
+
+    yol = klasor / "preprocessor_config.json"
+    if (klasor / "model.bin").exists() and not yol.exists():
+        mel = 128
+        hf = klasor.parent / klasor.name.removesuffix("-ct2") / "config.json"  # birleşik HF modeli yanındaysa
+        if hf.exists():
+            mel = json.loads(hf.read_text(encoding="utf-8")).get("num_mel_bins", 128)
+        yol.write_text(json.dumps({**ONISLEYICI_128, "feature_size": mel}, indent=2), encoding="utf-8")
+        log.info("preprocessor_config.json eklendi (%d mel): %s", mel, klasor)
+
+
 def cuda_dll_yukle() -> None:
     """Windows: CTranslate2 cuBLAS/cuDNN DLL'lerini kendisi bulamıyor ("cublas64_12.dll is not found").
     PyTorch'un CUDA paketi aynı DLL'leri taşır; torch'u içe aktarmak onları sürece yükler."""
@@ -150,6 +172,8 @@ class WhisperStt:
     def _yukle(model: str, cihaz: str, is_parcacigi: int):
         from faster_whisper import WhisperModel
 
+        if Path(model).is_dir():
+            ct2_klasor_tamamla(Path(model))
         if cihaz == "auto":
             try:
                 import ctranslate2

@@ -198,6 +198,10 @@ def ct2_cevir(klasor: Path, nicem: str = "int8_float16") -> Path:
     hedef = klasor.parent / (klasor.name + "-ct2")
     kopya = [f for f in ("tokenizer.json", "preprocessor_config.json") if (klasor / f).exists()]
     TransformersConverter(str(klasor), copy_files=kopya).convert(str(hedef), quantization=nicem, force=True)
+    if not (hedef / "preprocessor_config.json").exists():  # yoksa faster-whisper 80 mel sanar (turbo 128 ister)
+        from transformers import WhisperFeatureExtractor
+
+        WhisperFeatureExtractor.from_pretrained(str(klasor)).save_pretrained(str(hedef))
     print(f"CTranslate2 → {hedef}")
     return hedef
 
