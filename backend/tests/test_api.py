@@ -146,6 +146,14 @@ def test_stt_motoru_degisince_yeni_analiz_eskisi_kalir(istemci):
         r3 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
         assert r3["tekrar"] is True and r3["cagri_id"] == r2["cagri_id"]
 
+    class InceAyarli(SahteStt):
+        ad = "whisper:whisper-tel-ct2"
+
+    with istemci(stt=InceAyarli()) as c:  # aynı motor türü, başka model → yine yeni analiz
+        r4 = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert r4["tekrar"] is False and r4["cagri_id"] not in (r1["cagri_id"], r2["cagri_id"])
+        bekle(c, r4["is_id"])
+
 
 def test_ayni_dosya_tekrar_islenmez(istemci):
     wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)

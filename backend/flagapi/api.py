@@ -134,7 +134,12 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                                         a.whisper_is_parcacigi, a.whisper_isin),
                             flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
         kuyruk.bagla(isleyici.isle, isleyici.birak)
-    simdiki_motor = _motor_turu(isleyici.stt.ad) if isleyici is not None else a.stt
+    simdiki_stt = isleyici.stt.ad if isleyici is not None else None  # tam ad: "whisper:whisper-tel-ct2"
+
+    def ayni_stt(kayit: str | None) -> bool:
+        if kayit is None:
+            return True
+        return kayit == simdiki_stt if simdiki_stt else _motor_turu(kayit) == a.stt
 
     @asynccontextmanager
     async def yasam(_app):
@@ -215,11 +220,11 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             raise HTTPException(422, "dosya boş")
         sha = ozet.hexdigest()
         with Oturum() as s:
-            # aynı dosya AYNI STT motoruyla işlendiyse yeniden işleme; motor değiştiyse (ör. mihu → whisper) yeni
+            # aynı dosya AYNI STT modeliyle işlendiyse yeniden işleme; model değiştiyse (mihu → whisper, turbo → whisper-tel) yeni
             # analiz açılır, eskisi (ve üzerindeki inceleme/düzeltmeler) olduğu gibi kalır
             adaylar = s.scalars(select(Cagri).where(Cagri.sha256 == sha, Cagri.durum != "hata")
                                 .order_by(Cagri.id.desc())).all()
-            eski = next((c for c in adaylar if c.stt_motoru is None or _motor_turu(c.stt_motoru) == simdiki_motor), None)
+            eski = next((c for c in adaylar if ayni_stt(c.stt_motoru)), None)
             if eski is not None:
                 Path(gecici.name).unlink(missing_ok=True)
                 is_ = s.scalars(select(Is).where(Is.cagri_id == eski.id).order_by(Is.olusturma.desc())).first()
