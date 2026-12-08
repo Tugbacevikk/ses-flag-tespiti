@@ -105,10 +105,14 @@ HALK_AGZI_SIKAYET = [
 
 
 def halk_agzi_yap(s: dict, rng: random.Random) -> dict:
-    """Senaryoyu halk ağzıyla konuşan müşteriye çevirir; şikâyet içermiyorsa şikâyet de ekler (asıl hedef o)."""
+    """Senaryoyu halk ağzıyla konuşan müşteriye çevirir; şikâyet içermiyorsa şikâyet de ekler (asıl hedef o).
+    Flag'siz ve TUZAK senaryolar olduğu gibi kalır (halk ağzıyla ama şikâyetsiz): yanlış alarmı önlemek için."""
+    tip, tarz = rng.choice(HALK_AGZI_TIPLERI), rng.choice(HALK_AGZI_TARZLARI)
+    if not s["flagler"] or s["flagler"] == ["TUZAK"]:
+        return {**s, "musteri_tipi": tip, "konusma_tarzi": tarz, "sikayet_bicimi": None, "halk_agzi": True}
     flagler = s["flagler"] if "SIKAYET" in s["flagler"] else ["SIKAYET", *s["flagler"]]
-    return {**s, "musteri_tipi": rng.choice(HALK_AGZI_TIPLERI), "konusma_tarzi": rng.choice(HALK_AGZI_TARZLARI),
-            "flagler": flagler, "sikayet_bicimi": rng.choice(HALK_AGZI_SIKAYET), "halk_agzi": True}
+    return {**s, "musteri_tipi": tip, "konusma_tarzi": tarz, "flagler": flagler,
+            "sikayet_bicimi": rng.choice(HALK_AGZI_SIKAYET), "halk_agzi": True}
 
 
 def giden_senaryo(rng: random.Random) -> dict:
