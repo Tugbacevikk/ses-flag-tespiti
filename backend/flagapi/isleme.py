@@ -269,7 +269,9 @@ class Isleyici:
         from .konusmaci import (birlestir, kelimelerden_siralar, metinle_birlestir, parcalara_bol, rolleri_ata,
                                 rolleri_karar, sira_birlestir)
 
+        t = time.perf_counter()
         ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)
+        self._ayirma_sn = round(time.perf_counter() - t, 3)
         birlesik = []
         bolutler = birlestir(ham_bol)
         for b, kelimeler in zip(bolutler, bolutleri_yaz(self.stt, ornekler, [(b.bas, b.bit) for b in bolutler])):
@@ -306,6 +308,7 @@ class Isleyici:
 
         # her kanalda konuşma bölütleri → STT; bölüt = konuşma sırası
         ham = []
+        self._ayirma_sn = 0.0
         kanal_sayisi, ayrildi = len(kanallar), False
         if not stereo and self.ayirici is not None:
             ham = self._mono_ayirarak(kanallar[0][2])
@@ -324,7 +327,8 @@ class Isleyici:
 
         siralar, flagler = self.flag_asamasi(ham)
         t3 = time.perf_counter()
-        sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3), "flag_sn": round(t3 - t2, 3),
+        sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3),
+                   "konusmaci_ayirma_sn": self._ayirma_sn, "flag_sn": round(t3 - t2, 3),
                    "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,
                    "stereo": stereo, "konusmaci_ayirma": ayrildi, "maskelenen_kelime": maskelenen}
         return siralar, flagler, sure, kanal_sayisi, sureler
