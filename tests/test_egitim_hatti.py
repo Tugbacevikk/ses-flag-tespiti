@@ -197,3 +197,45 @@ def test_esik_ayarla_ve_topluluk(tmp_path: Path) -> None:
     assert set(f.esikler) == {"SIKAYET", "IPTAL", "KUFUR", "IADE"}
     cumle = [["faturam", "yine", "fazla", "geldi"]]
     assert f.coz(cumle, f.kelime_olasiliklari(cumle), {}) == FlagModeli(str(m), esikler={}).etiketle(cumle)
+
+
+def test_baglamli_model(tmp_path: Path) -> None:
+    """--baglam: önceki sıra da okunur; ONNX'te de çalışır; karsilastir bağlamı verir; arka uç motoru da."""
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    model = tmp_path / "model"
+    _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(model),
+              "--epok", "2", "--batch", "8", "--ogrenme-orani", "1e-3", "--baglam", "15")
+    assert json.loads((model / "baglam.json").read_text(encoding="utf-8")) == {"kelime": 15}
+    _calistir(str(SRC / "onnx_cevir.py"), str(model))
+
+    sys.path.insert(0, str(SRC))
+    from baglam import baglam_ekle, sira_kimligi
+    from tahmin import FlagModeli
+
+    assert sira_kimligi("dlg_00003_07-stt") == ("dlg_00003", 7) and sira_kimligi("tekil") is None
+    satirlar = [{"id": "d_1_00", "tokenler": ["Memnun", "kaldınız", "mı", "?"]}, {"id": "d_1_01", "tokenler": ["yok"]},
+                {"id": "d_1_01-stt", "tokenler": ["yok"]}]
+    baglam_ekle(satirlar, 15)
+    assert satirlar[0]["baglam"] == [] and satirlar[1]["baglam"] == ["memnun", "kaldınız", "mı"]
+    assert satirlar[2]["baglam"] == ["memnun", "kaldınız", "mı"]
+
+    for onnx in (None, "model-int8.onnx"):
+        m = FlagModeli(str(model), onnx=onnx)
+        assert m.baglam_kelime == 15
+        et = m.etiketle([["aboneliğimi", "iptal", "edin"], ["faturam"]], baglamlar=[["iyi", "günler"], []])
+        assert [len(x) for x in et] == [3, 1]
+        assert isinstance(m.flagler("iptal edin", onceki="size nasıl yardımcı olabilirim"), list)
+
+    cikti = _calistir(str(SRC / "karsilastir.py"), str(model), "--veri", str(veri), "--onnx", "", "--esiksiz")
+    assert "esnek F1" in cikti
+
+    sys.path.insert(0, str(KOK / "backend"))
+    from flagapi.flag import ModelFlagMotoru
+
+    motor = ModelFlagMotoru(str(model), "model-int8.onnx")
+    uzun = ["aboneliğimi", "iptal", "edin"] * 20
+    et = motor.etiketle([["iyi", "günler"], uzun], baglamlar=[[], ["iyi", "günler"]])
+    assert [len(x) for x in et] == [2, 60]

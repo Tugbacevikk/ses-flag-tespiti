@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_to_spans  # noqa: E402
 from degerlendir import TURLER, karsilastir, oran  # noqa: E402
 from egit import diyalog_id, oku  # noqa: E402
+from baglam import baglam_ekle  # noqa: E402
 from stt_bicimi import satiri_cevir  # noqa: E402
 
 
@@ -52,11 +53,16 @@ def main() -> None:
     ap.add_argument("--veri", nargs="+", required=True)
     ap.add_argument("--onnx", default="model-int8.onnx", help="boş bırakmak için --onnx ''")
     ap.add_argument("--esiksiz", action="store_true", help="esikler.json'u yok say (eşiksiz karşılaştır)")
+    ap.add_argument("--baglam-veri", nargs="*",
+                    help="bağlamlı modeller için önceki sıraların aranacağı dosyalar (varsayılan: --veri). Gürültülü "
+                         "test dosyasında temsilci sıraları yok: asıl diyalog dosyalarını ver.")
     a = ap.parse_args()
 
     bolum = json.loads((Path(a.modeller[0].split("+")[0]) / "bolum.json").read_text(encoding="utf-8"))
-    satirlar = [s for y in a.veri for s in oku(y)]
-    satirlar = [s for s in satirlar if bolum.get(diyalog_id(s["id"])) == "test"
+    tum = [s for y in a.veri for s in oku(y)]
+    kaynak = [s for y in a.baglam_veri for s in oku(y)] if a.baglam_veri else tum
+    baglam_ekle(tum, 30, kaynak=kaynak)  # her model kendi bağlam uzunluğunu keser; bağlamsız model kullanmaz
+    satirlar = [s for s in tum if bolum.get(diyalog_id(s["id"])) == "test"
                 and s.get("konusmaci", "MUSTERI") == "MUSTERI"]
     satirlar = [x for x in (satiri_cevir(s) for s in satirlar) if x["tokenler"]]
     if not satirlar:
@@ -75,7 +81,8 @@ def main() -> None:
         t0 = time.perf_counter()
         tahmin = []
         for i in range(0, len(satirlar), 32):
-            tahmin += model.etiketle([s["tokenler"] for s in satirlar[i: i + 32]])
+            parca = satirlar[i: i + 32]
+            tahmin += model.etiketle([s["tokenler"] for s in parca], baglamlar=[s["baglam"] for s in parca])
         ms = 1000 * (time.perf_counter() - t0) / len(satirlar)
         sonuc[m] = {**skorla(satirlar, tahmin), "ms": ms}
 

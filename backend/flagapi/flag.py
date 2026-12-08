@@ -20,13 +20,13 @@ sys.path.insert(0, str(KOK / "src"))
 class FlagMotoru(Protocol):
     surum: str
 
-    def etiketle(self, cumleler: list[list[str]]) -> list[list[str]]: ...
+    def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]: ...
 
 
 class BosFlagMotoru:
     surum = "yok"
 
-    def etiketle(self, cumleler: list[list[str]]) -> list[list[str]]:
+    def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]:
         return [["O"] * len(c) for c in cumleler]
 
 
@@ -43,18 +43,27 @@ class ModelFlagMotoru:
         ozet = hashlib.sha256(agirlik.read_bytes()).hexdigest()[:10]
         self.surum = f"{k.name}:{onnx or 'pytorch'}:{ozet}"
 
-    def etiketle(self, cumleler: list[list[str]]) -> list[list[str]]:
-        return pencereli_etiketle(self.model.etiketle, cumleler)
+    def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]:
+        """baglamlar: her sıradan ÖNCEKİ sıranın kelimeleri (bağlamlı model kullanır; diğerleri yok sayar)."""
+        if not self.model.baglam_kelime:
+            return pencereli_etiketle(lambda c, b: self.model.etiketle(c), cumleler)
+        from baglam import normal_kelimeler
+
+        b = [normal_kelimeler(x, self.model.baglam_kelime) for x in (baglamlar or [[] for _ in cumleler])]
+        # bağlam ~15 kelime yer kaplar: pencere daralır ki 128 alt-kelimeye sığsın
+        return pencereli_etiketle(lambda c, bb: self.model.etiketle(c, baglamlar=bb), cumleler, b,
+                                  pencere=PENCERE - 10, adim=ADIM - 5)
 
 
 PENCERE, ADIM = 40, 20  # kelime: model en çok 128 alt-kelime görür (~45–55 Türkçe kelime)
 
 
-def pencereli_etiketle(etiketle, cumleler: list[list[str]], pencere: int = PENCERE, adim: int = ADIM,
-                       toplu: int = 32) -> list[list[str]]:
+def pencereli_etiketle(etiketle, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None,
+                       pencere: int = PENCERE, adim: int = ADIM, toplu: int = 32) -> list[list[str]]:
     """Uzun sıraları (Whisper bir sırayı 60–100 kelime yazabiliyor) örtüşen pencerelere böler; modelin 128
     alt-kelime sınırı yüzünden sonları kırpılıp hiç etiketlenmiyordu. Her kelimenin etiketi, onu pencerenin
-    ortasına en yakın gördüğü pencereden alınır (iki yanında bağlam olan tahmin); sonra öbekler onarılır."""
+    ortasına en yakın gördüğü pencereden alınır (iki yanında bağlam olan tahmin); sonra öbekler onarılır.
+    etiketle(cumleler, baglamlar): ilk pencerenin bağlamı önceki sıra, sonrakilerinki aynı sıranın önceki kelimeleri."""
     from .isleme import bilou_onar
 
     parcalar: list[tuple[int, int, int]] = []  # (cümle, başlangıç, bitiş)
@@ -68,9 +77,15 @@ def pencereli_etiketle(etiketle, cumleler: list[list[str]], pencere: int = PENCE
             if bas + pencere >= len(k):
                 break
             bas += adim
+    def baglam(c: int, b: int) -> list[str]:
+        if b > 0:
+            return list(cumleler[c][max(0, b - 15): b])
+        return list(baglamlar[c]) if baglamlar else []
+
     tahmin: list[list[str]] = []
     for i in range(0, len(parcalar), toplu):
-        tahmin += etiketle([cumleler[c][b:e] for c, b, e in parcalar[i: i + toplu]])
+        grup = parcalar[i: i + toplu]
+        tahmin += etiketle([cumleler[c][b:e] for c, b, e in grup], [baglam(c, b) for c, b, _ in grup])
     sonuc = [["O"] * len(k) for k in cumleler]
     uzaklik = [[float("inf")] * len(k) for k in cumleler]
     for (c, b, e), et in zip(parcalar, tahmin):

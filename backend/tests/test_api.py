@@ -46,7 +46,7 @@ class SahteFlag:
     KALIP = {("aboneliğimi", "iptal", "edin"): "IPTAL", ("iptal", "talebinizi"): "IPTAL",
              ("üç", "gündür", "internetim", "çekmiyor"): "SIKAYET"}
 
-    def etiketle(self, cumleler):
+    def etiketle(self, cumleler, baglamlar=None):
         sonuc = []
         for c in cumleler:
             et = ["O"] * len(c)

@@ -104,7 +104,7 @@ def test_uzun_sira_pencereli_etiketlenir():
 
     gorulen = []
 
-    def sahte(cumleler):  # 128 alt-kelime sınırı gibi: ilk 45 kelimeden sonrasını göremez
+    def sahte(cumleler, baglamlar=None):  # 128 alt-kelime sınırı gibi: ilk 45 kelimeden sonrasını göremez
         gorulen.extend(len(c) for c in cumleler)
         return [["U-KUFUR" if w == "ulan" and j < 45 else "O" for j, w in enumerate(c)] for c in cumleler]
 
@@ -119,9 +119,26 @@ def test_uzun_sira_pencereli_etiketlenir():
 def test_pencere_birlesimi_obek_bozmaz():
     from flagapi.flag import pencereli_etiketle
 
-    def sahte(cumleler):
+    def sahte(cumleler, baglamlar=None):
         return [["B-SIKAYET" if j == 0 else "I-SIKAYET" if j < len(c) - 1 else "L-SIKAYET" for j in range(len(c))]
                 for c in cumleler]
 
     sonuc = pencereli_etiketle(sahte, [["a"] * 70])[0]
     assert sonuc[0] == "B-SIKAYET" and sonuc[-1] == "L-SIKAYET" and all(e == "I-SIKAYET" for e in sonuc[1:-1])
+
+
+def test_pencere_baglami_onceki_sira_ve_ayni_siranin_oncesi():
+    from flagapi.flag import pencereli_etiketle
+
+    goruldu = []
+
+    def sahte(cumleler, baglamlar):
+        goruldu.extend(zip([c[0] for c in cumleler], baglamlar))
+        return [["O"] * len(c) for c in cumleler]
+
+    uzun = [f"k{i}" for i in range(50)]
+    pencereli_etiketle(sahte, [["memnun", "mı"], ["yok", "kalmadım"], uzun],
+                       [[], ["memnun", "mı"], ["yok", "kalmadım"]], pencere=30, adim=15)
+    d = dict(goruldu)
+    assert d["memnun"] == [] and d["yok"] == ["memnun", "mı"] and d["k0"] == ["yok", "kalmadım"]
+    assert d["k15"] == [f"k{i}" for i in range(0, 15)]  # 2. pencere: aynı sıranın önceki kelimeleri

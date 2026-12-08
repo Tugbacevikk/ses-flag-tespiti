@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_to_spans, tokenize  # noqa: E402
 from toparla import toparla  # noqa: E402
+from baglam import baglam_ayari, kodla  # noqa: E402
 
 
 class FlagModeli:
@@ -39,6 +40,7 @@ class FlagModeli:
         self.esikler = esikler
         self._artis = np.array([esikler.get(self.id2etiket[i].split("-", 1)[-1], 0.0) if self.id2etiket[i] != "O"
                                 else 0.0 for i in range(len(self.id2etiket))], dtype=np.float32)
+        self.baglam_kelime = baglam_ayari(klasor)  # >0: bağlamlı model (src/baglam.py)
         self.toparla_bosluk = toparla_bosluk
         self.toparla = toparla  # bölünen flag'leri birleştir, dolgu kırıntılarını at (src/toparla.py)
         self.oturum = None
@@ -68,10 +70,18 @@ class FlagModeli:
             return self.model(**{k: self.torch.tensor(v, device=self.cihaz) for k, v in kod.items()}
                               ).logits.float().cpu().numpy()
 
-    def kelime_olasiliklari(self, cumleler: list[list[str]]) -> list[np.ndarray]:
+    def _kodla(self, cumleler, baglamlar):
+        if self.baglam_kelime:
+            b = baglamlar if baglamlar is not None else [[] for _ in cumleler]
+            b = [list(x)[-self.baglam_kelime:] for x in b]
+        else:
+            b = None
+        return kodla(self.tokenizer, cumleler, b, self.max_uzunluk, padding=True)
+
+    def kelime_olasiliklari(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None
+                            ) -> list[np.ndarray]:
         """Her cümle için (kelime sayısı, etiket sayısı) olasılık (kelimenin ilk parçası). Kırpılan son: O."""
-        kod = self.tokenizer(cumleler, is_split_into_words=True, truncation=True,
-                             max_length=self.max_uzunluk, padding=True)
+        kod, kelime_no = self._kodla(cumleler, baglamlar)
         logits = self._logits(dict(kod))
         e = np.exp(logits - logits.max(-1, keepdims=True))
         p = e / e.sum(-1, keepdims=True)
@@ -81,7 +91,7 @@ class FlagModeli:
             q = np.zeros((len(kelimeler), len(self.id2etiket)), dtype=np.float32)
             q[:, o] = 1.0
             onceki = None
-            for j, w in enumerate(kod.word_ids(i)):
+            for j, w in enumerate(kelime_no[i]):
                 if w is not None and w != onceki:
                     q[w] = p[i][j]
                 onceki = w
@@ -100,14 +110,13 @@ class FlagModeli:
             sonuc.append(toparla(kelimeler, et, self.toparla_bosluk) if self.toparla else et)
         return sonuc
 
-    def etiketle(self, cumleler: list[list[str]], guven: bool = False):
+    def etiketle(self, cumleler: list[list[str]], guven: bool = False, baglamlar: list[list[str]] | None = None):
         """Kelime listeleri → kelime başına BILOU etiketi (toplu işler).
         guven=True: (etiketler, güven) çiftleri döner; güven = cümlede modelin EN EMİN OLMADIĞI kelimedeki olasılık
         (0–1). Damıtmada öğretmenin kararsız kaldığı cümleleri elemek için."""
         if not cumleler:
             return []
-        kod = self.tokenizer(cumleler, is_split_into_words=True, truncation=True,
-                             max_length=self.max_uzunluk, padding=True)
+        kod, kelime_no = self._kodla(cumleler, baglamlar)
         logits = self._logits(dict(kod))
         tahmin = (logits + self._artis).argmax(-1)  # tür eşikleri (yoksa sıfır)
         if guven:
@@ -118,7 +127,7 @@ class FlagModeli:
             et = ["O"] * len(kelimeler)  # kırpılan uzun cümlenin sonu O kalır
             en_az = 1.0
             onceki = None
-            for j, w in enumerate(kod.word_ids(i)):
+            for j, w in enumerate(kelime_no[i]):
                 if w is not None and w != onceki:
                     et[w] = self.id2etiket[int(tahmin[i][j])]
                     if guven:
@@ -128,13 +137,19 @@ class FlagModeli:
             sonuc.append((et, en_az) if guven else et)
         return sonuc
 
-    def flagler(self, metin: str) -> list[dict]:
-        """Ham metin → flag listesi (tür, metin, kelime aralığı, karakter aralığı)."""
+    def flagler(self, metin: str, onceki: str | None = None) -> list[dict]:
+        """Ham metin → flag listesi (tür, metin, kelime aralığı, karakter aralığı). onceki: bağlamlı modelde
+        önceki konuşma sırası."""
         parcalar = tokenize(metin)
         if not parcalar:
             return []
         kelimeler = [p[0] for p in parcalar]
-        spanlar = bilou_to_spans(kelimeler, self.etiketle([kelimeler])[0])
+        baglam = None
+        if onceki and self.baglam_kelime:
+            from baglam import normal_kelimeler
+
+            baglam = [normal_kelimeler([p[0] for p in tokenize(onceki)], self.baglam_kelime)]
+        spanlar = bilou_to_spans(kelimeler, self.etiketle([kelimeler], baglamlar=baglam)[0])
         for s in spanlar:
             s["bas_kar"], s["bit_kar"] = parcalar[s["bas"]][1], parcalar[s["bit"]][2]
             s["metin"] = metin[s["bas_kar"]: s["bit_kar"]]
@@ -157,15 +172,15 @@ class Topluluk:
             esikler = json.loads(e.read_text(encoding="utf-8")).get(topluluk_adi(klasorler), {}) if e.exists() else {}
         self.esikler = esikler
 
-    def kelime_olasiliklari(self, cumleler):
-        hepsi = [m.kelime_olasiliklari(cumleler) for m in self.modeller]
+    def kelime_olasiliklari(self, cumleler, baglamlar=None):
+        hepsi = [m.kelime_olasiliklari(cumleler, baglamlar) for m in self.modeller]
         return [sum(x) / len(x) for x in zip(*hepsi)]
 
     def coz(self, cumleler, olasiliklar, esikler=None):
         return self.modeller[0].coz(cumleler, olasiliklar, self.esikler if esikler is None else esikler)
 
-    def etiketle(self, cumleler):
-        return self.coz(cumleler, self.kelime_olasiliklari(cumleler))
+    def etiketle(self, cumleler, baglamlar=None):
+        return self.coz(cumleler, self.kelime_olasiliklari(cumleler, baglamlar))
 
 
 def model_ac(ad: str, onnx: str | None = None, **k):
@@ -178,10 +193,11 @@ def main() -> None:
     ap.add_argument("klasor")
     ap.add_argument("metin", nargs="+")
     ap.add_argument("--onnx", help="ör. model-int8.onnx (klasöre göre)")
+    ap.add_argument("--onceki", help="bağlamlı model için önceki konuşma sırası (ör. \"memnun kaldınız mı\")")
     a = ap.parse_args()
     m = FlagModeli(a.klasor, onnx=a.onnx)
     for t in a.metin:
-        print(json.dumps({"metin": t, "flagler": m.flagler(t)}, ensure_ascii=False, indent=1))
+        print(json.dumps({"metin": t, "flagler": m.flagler(t, onceki=a.onceki)}, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

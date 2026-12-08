@@ -214,7 +214,8 @@ class Isleyici:
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:
         """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
-        etiketler = self.flag.etiketle([[k["metin"] for k in h["kelimeler"]] for h in ham])
+        cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
+        etiketler = self.flag.etiketle(cumleler, baglamlar=[[]] + cumleler[:-1])  # bağlam: bir önceki sıra
         siralar, flagler = [], []
         for no, (h, et) in enumerate(zip(ham, etiketler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"])

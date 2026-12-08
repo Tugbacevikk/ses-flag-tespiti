@@ -34,6 +34,7 @@ from transformers import (
 sys.path.insert(0, str(Path(__file__).parent))
 from etiketler import ETIKET2ID, ETIKET_LISTESI, ID2ETIKET  # noqa: E402
 from stt_bicimi import satiri_cevir  # noqa: E402
+from baglam import baglam_ekle, baglam_yaz, kodla  # noqa: E402
 
 VARSAYILAN_MODEL = "dbmdz/bert-base-turkish-cased"
 
@@ -74,16 +75,18 @@ class KelimeVeriSeti(torch.utils.data.Dataset):
     """Kelime etiketlerini alt-kelime (subword) tokenlerine hizalar.
     Bir kelimenin sadece ilk parçası etiket alır; diğer parçalar -100 (kayıpta yok sayılır)."""
 
-    def __init__(self, satirlar: list[dict], tokenizer, max_uzunluk: int):
+    def __init__(self, satirlar: list[dict], tokenizer, max_uzunluk: int, baglamli: bool = False):
         self.ornekler = []
         for s in satirlar:
-            kod = tokenizer(s["tokenler"], is_split_into_words=True, truncation=True, max_length=max_uzunluk)
+            kod, kelimeler = kodla(tokenizer, [s["tokenler"]], [s.get("baglam", [])] if baglamli else None,
+                                   max_uzunluk)
+            kod = {k: v[0] for k, v in kod.items()}
             etiket, onceki = [], None
-            for w in kod.word_ids():
+            for w in kelimeler[0]:
                 etiket.append(-100 if w is None or w == onceki else ETIKET2ID[s["etiketler"][w]])
                 onceki = w
             kod["labels"] = etiket
-            self.ornekler.append(dict(kod))
+            self.ornekler.append(kod)
 
     def __len__(self):
         return len(self.ornekler)
@@ -153,6 +156,8 @@ def main() -> None:
                     help="ikisi: eğitimde hem orijinal hem STT biçimi (küçük harf, noktalamasız); doğrulama/test "
                          "STT biçiminde (sistem mihu çıktısı görür). stt: hep STT biçimi. orijinal: dönüştürme yok")
     ap.add_argument("--tohum", type=int, default=42)
+    ap.add_argument("--baglam", type=int, default=0,
+                    help="bağlamlı model: önceki konuşma sırasının son N kelimesi de okunur (öneri 15; 0 = kapalı)")
     ap.add_argument("--sadece-musteri", action="store_true",
                     help="temsilci sıralarını eğitime alma (varsayılan: alınır, hepsi O; mono kayıtlar için faydalı)")
     args = ap.parse_args()
@@ -169,6 +174,8 @@ def main() -> None:
     kimlikler = [s["id"] for s in satirlar]
     if len(kimlikler) != len(set(kimlikler)):
         sys.exit("Aynı kimlik birden çok dosyada var (ör. bir dosya ve onun _kontrollu kopyası birlikte verilmiş).")
+    if args.baglam:  # bağlam, temsilci sıraları elenmeden ÖNCE: müşteri cevabının bağlamı genelde temsilcinin sorusu
+        baglam_ekle(satirlar, args.baglam)
     if args.sadece_musteri:
         satirlar = [s for s in satirlar if s.get("konusmaci", "MUSTERI") == "MUSTERI"]
 
@@ -191,6 +198,8 @@ def main() -> None:
         kumeler = {k: [s for s in v if s["tokenler"]] for k, v in kumeler.items()}  # sadece noktalamalı satır kalmasın
     for yol in args.ek_egitim:
         ek = oku(yol)
+        if args.baglam:  # "-stt" kopyalarının bağlamı asıl diyalogdan
+            baglam_ekle(ek, args.baglam, kaynak=satirlar)
         print(f"+ {yol}: {len(ek)} sıra yalnız eğitime eklendi")
         kumeler["egitim"] += [s for s in ek if s["tokenler"]]
     for k, v in kumeler.items():
@@ -204,7 +213,8 @@ def main() -> None:
         args.model, num_labels=len(ETIKET_LISTESI), id2label=ID2ETIKET, label2id=ETIKET2ID,
         ignore_mismatched_sizes=True,
     )
-    veri = {k: KelimeVeriSeti(v, tokenizer, args.max_uzunluk) for k, v in kumeler.items() if v}
+    veri = {k: KelimeVeriSeti(v, tokenizer, args.max_uzunluk, baglamli=bool(args.baglam))
+            for k, v in kumeler.items() if v}
 
     adim = math.ceil(len(veri["egitim"]) / args.batch) * args.epok
     egitim_args = TrainingArguments(
@@ -238,6 +248,8 @@ def main() -> None:
     trainer.train()
     trainer.save_model(str(cikti))
     tokenizer.save_pretrained(str(cikti))
+    if args.baglam:
+        baglam_yaz(cikti, args.baglam)
 
     sonuc: dict = {"temel_model": args.model, "veri": args.veri,
                    "sira_sayisi": {k: len(v) for k, v in kumeler.items()}}
