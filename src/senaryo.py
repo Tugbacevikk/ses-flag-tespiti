@@ -74,6 +74,43 @@ GIDEN_KONULAR = ["memnuniyet anketi", "kurulum / servis sonrası takip", "kampan
                  "arıza kaydı sonrası geri dönüş", "kimlik / adres bilgisi güncelleme", "anket sonrası şikâyet takibi"]
 
 
+# --halk-agzi: gerçek çağrıda kaçan şikâyetler (08.12, YouTube anket çağrısı): şiveli, hikâye anlatır gibi, yemin
+# eden ("vallahi"), ürünü argo sıfatla kötüleyen ("dandik" küfür DEĞİL), daha önce şikâyet ettiğini anlatan,
+# anket sorusuna kısa olumsuz cevap veren ("yok, kalmadım") müşteriler. Modelimiz bu dili hiç görmemişti.
+HALK_AGZI_TIPLERI = [
+    "Anadolu'dan yaşlı bir amca; şiveli, yöresel kelimelerle konuşuyor ('hele', 'bacım', 'evladım', 'gardaş')",
+    "köyden arayan orta yaşlı bir teyze; olayı baştan sona uzun uzun anlatıyor, konudan konuya geçiyor",
+    "eğitimi az, cümleleri devrik ve uzun, sık sık 'vallahi', 'billahi', 'Allah razı olsun' diyen bir adam",
+    "sinirli bir esnaf; sokak ağzıyla, 'kardeşim', 'abi' diye hitap ederek, beddua edip ('Allah belanı versin') "
+    "ama küfür etmeden konuşuyor",
+    "yaşlı bir kadın; telefonu zor duyuyor, aynı şeyi birkaç kez tekrarlıyor, şikâyetini dert yanar gibi anlatıyor",
+]
+HALK_AGZI_TARZLARI = [
+    "hikâye anlatır gibi, uzun ve devrik cümlelerle; 'bak şimdi', 'neyse', 'ondan sonra' diye bağlayarak",
+    "yöresel ağızla, kelimeleri kısaltarak ve yutarak (ör. 'gelmeyo', 'diyolar', 'n'apıcaz')",
+    "kısa kesik cevaplar, arada uzun bir dert yanma",
+]
+HALK_AGZI_SIKAYET = [
+    "ürünü ya da hizmeti argo ve gündelik sıfatlarla kötülesin (ör. 'dandik', 'çürük', 'zırt pırt bozuluyor', "
+    "'iki paralık') — bunlar KÜFÜR DEĞİL, ŞİKÂYETTİR",
+    "daha önce şikâyet ettiğini anlatsın (ör. 'şikâyette bulundum', 'tüketiciye yazdım', 'kaç kere aradım "
+    "dinleyen yok')",
+    "temsilcinin 'memnun kaldınız mı' sorusuna önce kısaca olumsuz cevap versin ('yok, kalmadım', 'hiç memnun "
+    "değilim'), sonra uzun uzun nedenini anlatsın",
+    "sorunu yemin ederek ve hayatından örneklerle anlatsın (ör. 'vallahi iki gecedir uyuyamıyoruz', 'karı koca "
+    "yatakta duramıyoruz')",
+    "servis çalışanının ona söylediklerini aktararak sitem etsin (ör. 'adam geldi, siz yanlış kurmuşsunuz dedi, "
+    "ben mi kurdum!')",
+]
+
+
+def halk_agzi_yap(s: dict, rng: random.Random) -> dict:
+    """Senaryoyu halk ağzıyla konuşan müşteriye çevirir; şikâyet içermiyorsa şikâyet de ekler (asıl hedef o)."""
+    flagler = s["flagler"] if "SIKAYET" in s["flagler"] else ["SIKAYET", *s["flagler"]]
+    return {**s, "musteri_tipi": rng.choice(HALK_AGZI_TIPLERI), "konusma_tarzi": rng.choice(HALK_AGZI_TARZLARI),
+            "flagler": flagler, "sikayet_bicimi": rng.choice(HALK_AGZI_SIKAYET), "halk_agzi": True}
+
+
 def giden_senaryo(rng: random.Random) -> dict:
     tum = {**SEKTORLER, **EK_SEKTORLER}
     flagler = rng.choices([k for k, _ in FLAG_KOMBINASYONLARI], weights=[w for _, w in FLAG_KOMBINASYONLARI])[0]

@@ -36,7 +36,7 @@ from prompts import (  # noqa: E402
     DIYALOG_SEMASI, DIYALOG_SISTEM, ETIKET_ORNEKLERI, TOPLU_ETIKET_SEMASI, TOPLU_ETIKET_SISTEM,
     diyalog_promptu, json_ayikla, toplu_etiket_promptu,
 )
-from senaryo import giden_senaryo, senaryo_uret  # noqa: E402
+from senaryo import giden_senaryo, halk_agzi_yap, senaryo_uret  # noqa: E402
 
 KOK = Path(__file__).parent.parent
 LLM = Callable[[str, list[dict], dict, str], dict]  # (sistem, mesajlar, şema, model) → JSON
@@ -309,6 +309,9 @@ def main() -> None:
                     help="giden arama: şirket müşteriyi arar (anket, takip, kampanya, hatırlatma…); müşteri açar")
     ap.add_argument("--sikayet-cesitle", action="store_true",
                     help="ek sektörler + şikâyetin anlatılış biçimi (kalıp kelimesiz, sitem, tekrar arama, kıyas…)")
+    ap.add_argument("--halk-agzi", action="store_true",
+                    help="şiveli, hikâye anlatan, 'dandik' gibi argo sıfatlarla şikâyet eden müşteriler "
+                         "(--giden ile birlikte: anket aramasında 'yok, kalmadım' cevapları)")
     ap.add_argument("--onek", default="dlg", help="kayıt kimliği öneki; ayrı dosyaya üretirken çakışmasın (ör. iade)")
     args = ap.parse_args()
 
@@ -324,6 +327,8 @@ def main() -> None:
     def sec() -> dict:
         while True:
             s = giden_senaryo(rng) if args.giden else senaryo_uret(rng, args.sikayet_cesitle)
+            if args.halk_agzi:
+                s = halk_agzi_yap(s, rng)
             if not args.tur or args.tur in s["flagler"]:
                 return s
 

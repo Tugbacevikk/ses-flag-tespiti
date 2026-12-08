@@ -113,7 +113,9 @@ TÜRLER
   HEDEF FARK ETMEZ: temsilciye, şirkete, bir gruba ya da genel söylenmiş olsun, küfür/hakaret her zaman KUFUR'dur.
   Kişiyi ya da grubu aşağılayan söz SIKAYET değil KUFUR'dur ("bizim insanımız kadar pis insan yok" → KUFUR).
   Kaba küfürleri sansürleme, yumuşatma ya da atlama: bu veri küfür tespit eden bir modeli eğitmek için.
-  HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?").
+  HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?");
+  ÜRÜNÜ kötüleyen argo sıfatlar ("dandik", "çürük", "iki paralık yatak" → SIKAYET); beddua ("Allah belanı versin")
+  tek başına KUFUR değildir, şikâyetin parçasıdır.
 - IADE: Müşterinin PARA ya da ÜRÜN iadesi TALEBİ veya niyeti (geri ödeme, ücret iadesi, ürünü geri gönderme isteği).
   EVET: "paramı iade edin", "ürünü iade etmek istiyorum", "fazla çekilen ücreti geri istiyorum",
   "kesilen ücretin iadesini talep ediyorum", "iade edersem param ne zaman yatar".
