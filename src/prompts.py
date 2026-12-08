@@ -103,7 +103,11 @@ Görevin: aşağıdaki türlerdeki ifadeleri bulup başlangıç ve bitiş kelime
 TÜRLER
 - SIKAYET: Ürün, hizmet veya personelden memnuniyetsizlik ya da yaşanan somut bir sorun.
   EVET: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse geri dönmedi", "hep aynı şeyi söylüyorsunuz",
-  gecikmeye sitem ("siparişim 10 gün oldu", "bir haftadır bekliyorum"), hizmeti kötüleme ("berbat bir hizmet", "kötü hizmet veriyorsunuz").
+  gecikmeye sitem ("siparişim 10 gün oldu", "bir haftadır bekliyorum"), hizmeti kötüleme ("berbat bir hizmet", "kötü hizmet veriyorsunuz"),
+  daha önce şikâyet ettiğini söyleme ("şikâyette bulundum", "tüketiciye yazdım").
+  BAĞLAMA BAK: önceki temsilci cümlesi memnuniyet sorusuysa ("memnun kaldınız mı?", "sorununuz çözüldü mü?"),
+  olumsuz kısa cevap da SIKAYET'tir: "yok kalmadım", "hiç memnun değilim", "çözülmedi", "olmadı" → SIKAYET
+  ("yok" dahil). Olumlu cevap ("evet memnunum") flag değildir.
   HAYIR: bilgi soruları ("faturam ne zaman gelir?"), sorunsuz işlem talepleri, dolgu sözcükleri ("işte", "yani"),
   tek başına anlamsız parçalar ("10 gün!").
 - IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
@@ -181,6 +185,9 @@ _ORNEKLER = [
      "Ürün kırık geldi, üyeliğimi de iptal edin, paramı da hemen iade edin. Geçen seferki iadem hala yatmadı!",
      [("SIKAYET", "Ürün kırık geldi"), ("IPTAL", "üyeliğimi de iptal edin"),
       ("IADE", "paramı da hemen iade edin"), ("SIKAYET", "Geçen seferki iadem hala yatmadı")]),
+    ("Servisten ve elemanlardan memnun kaldınız mı?",
+     "Yok kalmadım. Vallahi yatak yere yapışıyor, öyle dandik bir yatak.",
+     [("SIKAYET", "Yok kalmadım"), ("SIKAYET", "yatak yere yapışıyor öyle dandik bir yatak")]),
 ]
 
 
