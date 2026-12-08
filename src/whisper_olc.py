@@ -44,6 +44,10 @@ def tanimlayici(ad: str, cihaz: str, isin: int = 5):
             cihaz = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
         except Exception:  # noqa: BLE001
             cihaz = "cpu"
+    if cihaz == "cuda":
+        from flagapi.stt import cuda_dll_yukle
+
+        cuda_dll_yukle()
     m = WhisperModel(ad, device=cihaz, compute_type="int8_float16" if cihaz == "cuda" else "int8")
 
     def yaz(x: np.ndarray) -> str:

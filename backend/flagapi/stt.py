@@ -118,6 +118,18 @@ class MihuStt:
                 for k in parcalari_birlestir(list(r.tokens), zamanlar, sure)]
 
 
+def cuda_dll_yukle() -> None:
+    """Windows: CTranslate2 cuBLAS/cuDNN DLL'lerini kendisi bulamıyor ("cublas64_12.dll is not found").
+    PyTorch'un CUDA paketi aynı DLL'leri taşır; torch'u içe aktarmak onları sürece yükler."""
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.zeros(1, device="cuda")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class WhisperStt:
     """faster-whisper (CTranslate2). Model: hazır ad ("large-v3-turbo") ya da kendi ince ayarımız
     (src/whisper_egit.py --ct2 → modeller/whisper-tel-ct2). Whisper MIT lisanslı.
@@ -145,6 +157,8 @@ class WhisperStt:
                 cihaz = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
             except Exception:  # noqa: BLE001
                 cihaz = "cpu"
+        if cihaz == "cuda":
+            cuda_dll_yukle()
         tur = "int8_float16" if cihaz == "cuda" else "int8"
         log.info("whisper yükleniyor: %s (%s, %s)", model, cihaz, tur)
         return WhisperModel(model, device=cihaz, compute_type=tur, cpu_threads=is_parcacigi or (os.cpu_count() or 4))
