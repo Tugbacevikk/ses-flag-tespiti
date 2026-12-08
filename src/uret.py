@@ -118,6 +118,9 @@ def diyalog_yaz(llm: LLM, model: str, s: dict) -> list[dict]:
     siralar = [x for x in siralar if x["metin"] and x["konusmaci"] in ("TEMSILCI", "MUSTERI")]
     if sum(x["konusmaci"] == "MUSTERI" for x in siralar) < 2:
         raise ValueError("diyalogda yeterli müşteri sırası yok")
+    if s.get("halk_agzi"):  # dert yanarken duraksama doğal; STT'de "..." olmaz → virgüle çevir, reddetme
+        for x in siralar:
+            x["metin"] = re.sub(r"\s*(\.\.\.|…)\s*", ", ", x["metin"]).strip(", ") or x["metin"]
     kekeleme_hatasi(siralar)
     return siralar
 

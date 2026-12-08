@@ -62,6 +62,9 @@ def diyalog_promptu(s: dict) -> str:
         davranis = "; ".join(_DAVRANIS[f] for f in s["flagler"]) + "."
         if s.get("sikayet_bicimi"):
             davranis += f" Şikâyetin biçimi: müşteri {s['sikayet_bicimi']}."
+        if s.get("halk_agzi"):
+            davranis += (" Müşteri halk ağzıyla konuşsun ama yazım okunur olsun: duraksamaları '...' ile DEĞİL virgülle "
+                         "yaz, kelimeleri harf harf bölme. Uzun sıralar olabilir.")
     if s.get("yon") == "giden":
         davranis += (" Arama yönü: GİDEN — şirket müşteriyi arıyor. Konuşmayı MUSTERI telefonu açarak başlatsın"
                      " (ör. 'Alo?', 'Efendim?', 'Buyurun'); TEMSILCI kendini ve şirketi uydurma bir adla tanıtıp"
