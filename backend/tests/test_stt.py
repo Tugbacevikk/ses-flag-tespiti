@@ -97,3 +97,31 @@ def test_ct2_klasor_tamamla(tmp_path):
     (d / "preprocessor_config.json").write_text('{"feature_size": 80}')
     ct2_klasor_tamamla(d)  # varsa dokunmaz
     assert json.loads((d / "preprocessor_config.json").read_text())["feature_size"] == 80
+
+
+def test_uzun_sira_pencereli_etiketlenir():
+    from flagapi.flag import pencereli_etiketle
+
+    gorulen = []
+
+    def sahte(cumleler):  # 128 alt-kelime sınırı gibi: ilk 45 kelimeden sonrasını göremez
+        gorulen.extend(len(c) for c in cumleler)
+        return [["U-KUFUR" if w == "ulan" and j < 45 else "O" for j, w in enumerate(c)] for c in cumleler]
+
+    uzun = ["kelime"] * 90 + ["ulan"] + ["kelime"] * 9
+    kisa = ["ulan", "dedi"]
+    sonuc = pencereli_etiketle(sahte, [uzun, kisa])
+    assert sonuc[0][90] == "U-KUFUR" and sonuc[0].count("O") == 99  # sonda da bulundu
+    assert sonuc[1] == ["U-KUFUR", "O"]
+    assert max(gorulen) <= 40
+
+
+def test_pencere_birlesimi_obek_bozmaz():
+    from flagapi.flag import pencereli_etiketle
+
+    def sahte(cumleler):
+        return [["B-SIKAYET" if j == 0 else "I-SIKAYET" if j < len(c) - 1 else "L-SIKAYET" for j in range(len(c))]
+                for c in cumleler]
+
+    sonuc = pencereli_etiketle(sahte, [["a"] * 70])[0]
+    assert sonuc[0] == "B-SIKAYET" and sonuc[-1] == "L-SIKAYET" and all(e == "I-SIKAYET" for e in sonuc[1:-1])

@@ -83,7 +83,7 @@ def test_hangi_sozde_hangi_flag():
 
     assert aranan_turler("SISTEM", None) == set()
     assert aranan_turler("TEMSILCI", 1) == {"KUFUR"}      # stereo: kanal kesin, temsilcide yalnız küfür
-    assert aranan_turler("TEMSILCI", None) is None         # mono: rol tahmin, hepsi aranır
+    assert aranan_turler("TEMSILCI", None) == {"KUFUR"}    # mono da: anket sorusu şikâyet olmasın
     assert aranan_turler("MUSTERI", 0) is None
     s = {"konusmaci": "MUSTERI", "kanal": 1, "kelimeler": [{"metin": "iptal", "etiket": "U-IPTAL"},
                                                           {"metin": "lan", "etiket": "U-KUFUR"}]}

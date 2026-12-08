@@ -23,10 +23,10 @@ log = logging.getLogger(__name__)
 
 # Hangi sözde hangi flag aranır:
 #  - SISTEM (IVR anonsu): hiçbiri (STT anonsu bozunca sahte küfür çıkıyordu).
-#  - TEMSİLCİ, kanal BİLİNİYORSA (stereo santral kaydı): yalnız KÜFÜR. "İptal talebinizi aldım" flag değildir,
-#    ama temsilcinin küfrü önemlidir.
-#  - TEMSİLCİ, konuşmacı ayırmayla TAHMİN EDİLMİŞSE (mono, kanal yok): hepsi. Ayırma müşteriyi temsilci
-#    sanabiliyor; o zaman müşterinin küfrü/şikâyeti kayboluyordu.
+#  - TEMSİLCİ: yalnız KÜFÜR (stereo ya da mono). "İptal talebinizi aldım", anket sorusu "memnun kaldınız mı"
+#    flag değildir; temsilcinin küfrü önemlidir. (08.12: Whisper'la roller ve metin iyileşince mono'da da; önce
+#    mono'da hepsi aranıyordu ve anket soruları şikâyet çıkıyordu.) Ayırma bir müşteri sırasını temsilci sanırsa
+#    modelin bulduğu flag'ler kaybolmaz: "model_etiket"te saklanır, arayüzde rol Müşteri yapılınca geri gelir.
 #  - MÜŞTERİ / bilinmiyor: hepsi.
 # Flag'in kimden geldiği "konusmaci" alanında; arayüz temsilci flag'ini ayrıca gösterir.
 FLAGSIZ_ROLLER = ("SISTEM",)
@@ -36,7 +36,7 @@ def aranan_turler(konusmaci: str, kanal: int | None) -> set[str] | None:
     """Bu sözde görünür olacak flag türleri; None = hepsi."""
     if konusmaci in FLAGSIZ_ROLLER:
         return set()
-    if konusmaci == "TEMSILCI" and kanal is not None:
+    if konusmaci == "TEMSILCI":
         return {"KUFUR"}
     return None
 

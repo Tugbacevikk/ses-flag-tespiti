@@ -44,10 +44,42 @@ class ModelFlagMotoru:
         self.surum = f"{k.name}:{onnx or 'pytorch'}:{ozet}"
 
     def etiketle(self, cumleler: list[list[str]]) -> list[list[str]]:
-        sonuc = []
-        for i in range(0, len(cumleler), 32):
-            sonuc += self.model.etiketle(cumleler[i: i + 32])
-        return sonuc
+        return pencereli_etiketle(self.model.etiketle, cumleler)
+
+
+PENCERE, ADIM = 40, 20  # kelime: model en çok 128 alt-kelime görür (~45–55 Türkçe kelime)
+
+
+def pencereli_etiketle(etiketle, cumleler: list[list[str]], pencere: int = PENCERE, adim: int = ADIM,
+                       toplu: int = 32) -> list[list[str]]:
+    """Uzun sıraları (Whisper bir sırayı 60–100 kelime yazabiliyor) örtüşen pencerelere böler; modelin 128
+    alt-kelime sınırı yüzünden sonları kırpılıp hiç etiketlenmiyordu. Her kelimenin etiketi, onu pencerenin
+    ortasına en yakın gördüğü pencereden alınır (iki yanında bağlam olan tahmin); sonra öbekler onarılır."""
+    from .isleme import bilou_onar
+
+    parcalar: list[tuple[int, int, int]] = []  # (cümle, başlangıç, bitiş)
+    for c, k in enumerate(cumleler):
+        if len(k) <= pencere:
+            parcalar.append((c, 0, len(k)))
+            continue
+        bas = 0
+        while True:
+            parcalar.append((c, bas, min(bas + pencere, len(k))))
+            if bas + pencere >= len(k):
+                break
+            bas += adim
+    tahmin: list[list[str]] = []
+    for i in range(0, len(parcalar), toplu):
+        tahmin += etiketle([cumleler[c][b:e] for c, b, e in parcalar[i: i + toplu]])
+    sonuc = [["O"] * len(k) for k in cumleler]
+    uzaklik = [[float("inf")] * len(k) for k in cumleler]
+    for (c, b, e), et in zip(parcalar, tahmin):
+        orta = (b + e - 1) / 2
+        for j, etiket in enumerate(et):
+            u = abs(b + j - orta)
+            if u < uzaklik[c][b + j]:
+                uzaklik[c][b + j], sonuc[c][b + j] = u, etiket
+    return [bilou_onar(et) if len(k) > pencere else et for k, et in zip(cumleler, sonuc)]
 
 
 def flag_motoru_kur(klasor: str, onnx: str | None) -> FlagMotoru:
