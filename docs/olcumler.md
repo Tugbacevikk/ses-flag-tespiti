@@ -115,3 +115,22 @@ konuşmacı değişimi tam yerinde %88,7, ±1 kelime %93,8. İlyas bey çağrıs
 kelimelik zikzaklar düzeldi, ama bazı uzun müşteri parçaları temsilciye geçti → gerçek çağrıda ölçülene kadar kapalı.
 Ayrıca karşılamadan sonra yalnız kesin IVR ifadesi anons sayılıyor (temsilcinin "kayıt altına alınmaktadır" sözü
 anons sanılıyordu).
+
+## Ses tanıma (STT) karşılaştırması — 08.12.2026
+
+`python src/whisper_olc.py mihu small large-v3-turbo modeller/whisper-tel-ct2 --adet 50 --cihaz cpu` (Common Voice
+Türkçe TEST, 50 ses; "telefon" = aynı sesler `telefon_boz` zor: G.711, SNR 0–12 dB, kırpılma, uğultu, arka konuşma;
+dizüstü i5-11400H, int8, beam 5; sn/ses kısa kliplerde — Whisper her çağrıda 30 sn pencere işlediği için kısa klipte
+pahalı, uzun çağrıda tek seferde çözüldüğünden oransal olarak daha ucuz).
+
+| Model | WER temiz | WER telefon | sn/ses |
+|---|---|---|---|
+| mihu (önceki STT) | 12,7 | 58,1 | 0,2 |
+| Whisper small (hazır) | 30,6 | 77,3 | 1,7–3,2 |
+| Whisper large-v3-turbo (hazır) | 20,3 | 63,9 | 6,4 |
+| **whisper-tel (kendi telefon ince ayarımız)** | **13,1** | **43,3** | 6,2 |
+
+- İnce ayar telefon sesinde hatayı **%63,9 → %43,3** indirdi (göreli %32); temizde de %20,3 → %13,1.
+- Telefon sesinde mihu'dan %15 puan iyi. mihu'nun temizdeki iyi sonucu dikkatle okunmalı: mihu büyük olasılıkla
+  Common Voice ile eğitildi (aynı tür ses); gerçek çağrılarda (YouTube, 04.12) mihu belirgin kötüydü.
+- small hem yavaş hem kötü → elendi. Hız işi: beam, toplu çözme, akıllı ayırma (yalnız gereken parçalar Whisper'a).
