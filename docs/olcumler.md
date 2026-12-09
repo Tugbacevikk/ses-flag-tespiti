@@ -134,3 +134,36 @@ pahalı, uzun çağrıda tek seferde çözüldüğünden oransal olarak daha ucu
 - Telefon sesinde mihu'dan %15 puan iyi. mihu'nun temizdeki iyi sonucu dikkatle okunmalı: mihu büyük olasılıkla
   Common Voice ile eğitildi (aynı tür ses); gerçek çağrılarda (YouTube, 04.12) mihu belirgin kötüydü.
 - small hem yavaş hem kötü → elendi. Hız işi: beam, toplu çözme, akıllı ayırma (yalnız gereken parçalar Whisper'a).
+
+## Bağlamlı flag modeli (kendi-v4b) — 08.12.2026
+
+v4b = kendi-v3a verisi (6 dosya, STT verisi yok) + `--baglam 15` (önceki konuşma sırasının son 15 kelimesi de okunur).
+Esnek F1; ms/cümle o anda arka planda üretim varken ölçüldü (göreli karşılaştırma için).
+
+Temiz test (498 müşteri cümlesi):
+
+| | kendi-v2 | kendi-v3a | **kendi-v4b** | BERTurk v3 |
+|---|---|---|---|---|
+| ŞİKAYET | 0,70 | 0,72 | 0,68 | 0,75 |
+| İPTAL | 0,84 | 0,77 | **0,91** | 0,86 |
+| KÜFÜR | 0,91 | 0,89 | **0,94** | 0,94 |
+| İADE | 0,90 | 0,89 | **0,95** | 0,91 |
+| cümle düzeyi doğru | %80 | %79 | %82 | %85 |
+| yanlış alarm | 79 | 84 | 67 | 58 |
+| kaçırılan | 55 | 58 | 57 | 48 |
+
+Whisper'dan geçmiş test (516 cümle; bağlam asıl diyalogdan):
+
+| | kendi-v2 | kendi-v3a | **kendi-v4b** | BERTurk v3 |
+|---|---|---|---|---|
+| ŞİKAYET | 0,72 | 0,72 | 0,72 | 0,75 |
+| İPTAL | 0,85 | 0,82 | 0,85 | 0,86 |
+| KÜFÜR | 0,74 | 0,76 | 0,78 | 0,79 |
+| İADE | 0,82 | 0,85 | **0,86** | 0,79 |
+| yanlış alarm | 76 | 76 | **67** | 59 |
+| kaçırılan | 97 | 95 | 95 | 90 |
+
+- Bağlam yanlış alarmı belirgin azalttı (79 → 67, 76 → 67); İPTAL ve İADE'de öğretmeni (BERTurk, 2× büyük) geçti.
+- ŞİKAYET değişmedi: eğitim verisinde bağlama dayalı şikâyet kalıbı ("memnun kaldınız mı?" → "yok, kalmadım")
+  yoktu; etiket kuralı 08.12'de eklendi, halk ağzı verisiyle v4'te.
+- Karar: arka uçta kendi-v2 → **kendi-v4b**.
