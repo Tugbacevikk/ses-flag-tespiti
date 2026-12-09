@@ -16,12 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from degerlendir import TURLER  # noqa: E402
+from baglam import baglam_ekle  # noqa: E402
 from egit import diyalog_id, oku  # noqa: E402
 from karsilastir import skorla  # noqa: E402
 from stt_bicimi import satiri_cevir  # noqa: E402
 from tahmin import Topluluk, model_ac, topluluk_adi  # noqa: E402
 
-IZGARA = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
+IZGARA = [-3.0, -2.0, -1.5, -1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]  # eksi: daha temkinli
 
 
 def ozet(s: dict) -> str:
@@ -38,16 +39,19 @@ def main() -> None:
 
     klasorler = a.model.split("+")
     bolum = json.loads((Path(klasorler[0]) / "bolum.json").read_text(encoding="utf-8"))
-    satirlar = [s for y in a.veri for s in oku(y) if bolum.get(diyalog_id(s["id"])) == "dogrulama"
+    tum = [s for y in a.veri for s in oku(y)]
+    baglam_ekle(tum, 30)  # bağlamlı model önceki sırayı görsün (bağlamsız model kullanmaz)
+    satirlar = [s for s in tum if bolum.get(diyalog_id(s["id"])) == "dogrulama"
                 and s.get("konusmaci", "MUSTERI") == "MUSTERI"]
     satirlar = [x for x in (satiri_cevir(s) for s in satirlar) if x["tokenler"]]
     if not satirlar:
         sys.exit("doğrulama cümlesi yok (bolum.json bu veriyle mi üretildi?)")
     model = model_ac(a.model, onnx=a.onnx or None, esikler={})
     cumleler = [s["tokenler"] for s in satirlar]
+    baglamlar = [s.get("baglam", []) for s in satirlar]
     olas = []
     for i in range(0, len(cumleler), 32):
-        olas += model.kelime_olasiliklari(cumleler[i: i + 32])
+        olas += model.kelime_olasiliklari(cumleler[i: i + 32], baglamlar[i: i + 32])
     once = skorla(satirlar, model.coz(cumleler, olas, {}))
     print(f"{len(satirlar)} doğrulama cümlesi\neşiksiz:  {ozet(once)}")
 
