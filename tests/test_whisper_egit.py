@@ -154,7 +154,7 @@ def test_main_kucuk_model_iki_adim(tmp_path, monkeypatch):
         def save_pretrained(self, d):
             Path(d, "islemci.ok").write_text("1")
 
-    def hazirla(model_adi, yontem, lora_r, cuda):
+    def hazirla(model_adi, yontem, lora_r, cuda, katman=0):
         cfg = WhisperConfig(vocab_size=60, num_mel_bins=8, d_model=16, encoder_layers=1, decoder_layers=1,
                             encoder_attention_heads=2, decoder_attention_heads=2, encoder_ffn_dim=32,
                             decoder_ffn_dim=32, max_source_positions=10, max_target_positions=20,
@@ -182,3 +182,86 @@ def test_whisper_olc_tablo(monkeypatch, capsys):
     whisper_olc.main()
     cikti = capsys.readouterr().out
     assert "temiz" in cikti and "telefon" in cikti and "sahte" in cikti
+
+
+def _minik_whisper(katman=4):
+    from transformers import WhisperConfig, WhisperForConditionalGeneration
+
+    cfg = WhisperConfig(vocab_size=60, num_mel_bins=8, d_model=16, encoder_layers=katman, decoder_layers=1,
+                        encoder_attention_heads=2, decoder_attention_heads=2, encoder_ffn_dim=32, decoder_ffn_dim=32,
+                        max_source_positions=10, max_target_positions=20, decoder_start_token_id=1,
+                        pad_token_id=0, eos_token_id=2, bos_token_id=1)
+    return WhisperForConditionalGeneration(cfg)
+
+
+def test_encoder_buda_ilk_son_korunur():
+    pytest.importorskip("torch")
+    from whisper_egit import encoder_buda
+
+    m = _minik_whisper(8)
+    ilk, son = m.model.encoder.layers[0], m.model.encoder.layers[7]
+    assert encoder_buda(m, 4) == [0, 2, 5, 7]
+    assert len(m.model.encoder.layers) == 4 and m.config.encoder_layers == 4
+    assert m.model.encoder.layers[0] is ilk and m.model.encoder.layers[-1] is son
+    b = topla([{"input_features": np.random.rand(8, 20), "labels": [1, 5, 2]}], baslangic_id=1)
+    assert m(**b).loss is not None  # budanmış model çalışır
+
+
+def test_kd_kaybi():
+    torch = pytest.importorskip("torch")
+    from whisper_egit import kd_kaybi
+
+    t = torch.randn(2, 3, 10)
+    et = torch.tensor([[5, 6, -100], [7, -100, -100]])
+    assert kd_kaybi(t.clone(), t, et).abs().item() < 1e-5      # aynı dağılım: kayıp 0
+    assert kd_kaybi(torch.randn(2, 3, 10), t, et).item() > 0
+    assert kd_kaybi(torch.randn(2, 3, 12), t, et).item() > 0     # sözlük farkı: ortak kısım
+    assert kd_kaybi(t, t, torch.full((2, 3), -100)).item() == 0
+
+
+def test_damitma_main_iki_adim(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    import transformers
+    import whisper_egit
+
+    ogretmen = tmp_path / "ogretmen"
+    _minik_whisper(4).save_pretrained(ogretmen)
+    o = [{"ses": _wav_bayt(_sinus(0.3), SR), "metin": "bir iki"} for _ in range(6)]
+    monkeypatch.setattr(whisper_egit, "cv_indir", lambda bolum: bolum)
+    monkeypatch.setattr(whisper_egit, "cv_oku", lambda yol, en_cok=0, **k: o[: en_cok or None])
+
+    class Islemci(_SahteIslemci):
+        def __init__(self):
+            super().__init__()
+
+            class FE:
+                def __call__(self, x, sampling_rate):
+                    class R:
+                        input_features = [np.random.rand(8, 20).astype(np.float32)]
+                    return R()
+
+            self.feature_extractor = FE()
+
+            class Tok:
+                def __call__(self, metin):
+                    class R:
+                        input_ids = [1, 5, 6, 2]
+                    return R()
+
+                def set_prefix_tokens(self, **k):
+                    pass
+
+            self.tokenizer = Tok()
+
+        def save_pretrained(self, d):
+            Path(d, "islemci.ok").write_text("1")
+
+    monkeypatch.setattr(transformers.WhisperProcessor, "from_pretrained", classmethod(lambda cls, *a, **k: Islemci()))
+    cikti = tmp_path / "ogrenci"
+    monkeypatch.setattr(sys, "argv", ["x", "--model", str(ogretmen), "--ogretmen", str(ogretmen), "--ogrenci-katman", "2",
+                                      "--yontem", "tam", "--cikti", str(cikti), "--adim", "2", "--batch", "2",
+                                      "--birikim", "1", "--kontrol", "1", "--isci", "0", "--dogrulama-adet", "2"])
+    whisper_egit.main()
+    import json as _j
+
+    assert _j.loads((cikti / "config.json").read_text())["encoder_layers"] == 2

@@ -18,6 +18,10 @@ Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek
     # yerelde 4 GB:  --batch 1 --birikim 16
     # kesilirse aynı komut + --devam
 
+DAMITMA (hız): kodlayıcının yarısını at, öğretmen whisper-tel'den öğret (işlemcide Whisper ~2 kat hızlı hedefi):
+    python -u src/whisper_egit.py --model <whisper-tel> --ogretmen <whisper-tel> --ogrenci-katman 16 --yontem tam \
+        --ogrenme-orani 3e-5 --optim adamw_bnb_8bit --batch 4 --birikim 4 --adim 1500 --cikti modeller/whisper-tel16 --ct2
+
 Çıktı: modeller/whisper-tel (transformers) ve --ct2 ile modeller/whisper-tel-ct2 (faster-whisper ile kullanılır).
 Ölçüm: python src/whisper_olc.py large-v3-turbo modeller/whisper-tel-ct2 mihu
 """
@@ -147,7 +151,35 @@ def topla(ornekler: list[dict], baslangic_id: int) -> dict:
 
 # ---------------------------------------------------------------- model
 
-def model_hazirla(model_adi: str, yontem: str, lora_r: int, cuda: bool):
+def encoder_buda(model, katman: int) -> list[int]:
+    """Kodlayıcıdan (encoder: işlemcideki sürenin çoğu) eşit aralıklı `katman` tanesini bırakır; ilk ve son
+    katman korunur. Whisper'ın kod çözücüsü (decoder) turbo'da zaten 4 katman. Bırakılan katman numaraları döner."""
+    import numpy as np
+    import torch.nn as nn
+
+    hepsi = model.model.encoder.layers
+    if not katman or katman >= len(hepsi):
+        return list(range(len(hepsi)))
+    secilen = sorted({int(round(x)) for x in np.linspace(0, len(hepsi) - 1, katman)})
+    model.model.encoder.layers = nn.ModuleList([hepsi[i] for i in secilen])
+    model.config.encoder_layers = len(secilen)
+    return secilen
+
+
+def kd_kaybi(ogrenci_logits, ogretmen_logits, etiketler, sicaklik: float = 2.0):
+    """Damıtma kaybı: öğretmenin yumuşak dağılımına (sıcaklık) KL; yalnız etiketli konumlar. ×sıcaklık²."""
+    import torch.nn.functional as F
+
+    maske = etiketler != -100
+    if not maske.any():
+        return ogrenci_logits.sum() * 0.0
+    v = min(ogrenci_logits.shape[-1], ogretmen_logits.shape[-1])
+    s = ogrenci_logits[..., :v][maske].float() / sicaklik
+    t = ogretmen_logits[..., :v][maske].float() / sicaklik
+    return F.kl_div(F.log_softmax(s, -1), F.log_softmax(t, -1), log_target=True, reduction="batchmean") * sicaklik ** 2
+
+
+def model_hazirla(model_adi: str, yontem: str, lora_r: int, cuda: bool, katman: int = 0):
     import torch
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
@@ -158,6 +190,8 @@ def model_hazirla(model_adi: str, yontem: str, lora_r: int, cuda: bool):
         model = WhisperForConditionalGeneration.from_pretrained(model_adi, dtype=tur)
     except TypeError:  # eski transformers (Kaggle/Colab'da önceden kurulu olabilir)
         model = WhisperForConditionalGeneration.from_pretrained(model_adi, torch_dtype=tur)
+    if katman:
+        print(f"kodlayıcı budandı: {len(encoder_buda(model, katman))} katman kaldı", flush=True)
     model.config.forced_decoder_ids = None
     model.config.use_cache = False
     model.generation_config.language = "turkish"
@@ -226,6 +260,13 @@ def main() -> None:
     ap.add_argument("--isci", type=int, default=2, help="veri hazırlayan işlem sayısı (Windows'ta 0 daha güvenli)")
     ap.add_argument("--devam", action="store_true", help="son ara kayıttan sürdür")
     ap.add_argument("--ct2", action="store_true", help="sonunda faster-whisper biçimine de çevir")
+    ap.add_argument("--ogrenci-katman", type=int, default=0,
+                    help="DAMITMA/HIZ: kodlayıcıda bırakılacak katman (turbo 32 → 16 ≈ 2 kat hızlı kodlayıcı); 0 = hepsi")
+    ap.add_argument("--ogretmen", help="DAMITMA: öğretmen modelin (ör. birleşik whisper-tel) klasörü; verilirse kayıp = "
+                                       "(1-a)·doğru metin + a·öğretmenin yumuşak dağılımı")
+    ap.add_argument("--kd-agirlik", type=float, default=0.5)
+    ap.add_argument("--kd-sicaklik", type=float, default=2.0)
+    ap.add_argument("--optim", default="adamw_torch", help="bellek azsa: adamw_bnb_8bit (bitsandbytes)")
     ap.add_argument("--tohum", type=int, default=7)
     a = ap.parse_args()
 
@@ -238,7 +279,17 @@ def main() -> None:
     dogrulama = cv_oku(cv_indir("validation"), en_cok=a.dogrulama_adet)
     print(f"eğitim {len(egitim)} · doğrulama {len(dogrulama)} örnek", flush=True)
 
-    model, islemci = model_hazirla(a.model, a.yontem, a.lora_r, cuda)
+    model, islemci = model_hazirla(a.model, a.yontem, a.lora_r, cuda, katman=a.ogrenci_katman)
+    ogretmen = None
+    if a.ogretmen:
+        from transformers import WhisperForConditionalGeneration
+
+        ogretmen = WhisperForConditionalGeneration.from_pretrained(
+            a.ogretmen, **({"dtype": torch.float16} if cuda else {})).eval()
+        ogretmen.requires_grad_(False)
+        if cuda:
+            ogretmen.to("cuda")
+        print(f"öğretmen: {a.ogretmen} · kd ağırlığı {a.kd_agirlik} · sıcaklık {a.kd_sicaklik}", flush=True)
     baslangic = model.config.decoder_start_token_id
     cikti = KOK / a.cikti if not Path(a.cikti).is_absolute() else Path(a.cikti)
     lr = a.ogrenme_orani or (1e-4 if a.yontem == "lora" else 1e-5)
@@ -247,9 +298,24 @@ def main() -> None:
         gradient_accumulation_steps=a.birikim, learning_rate=lr, warmup_steps=min(300, a.adim // 10),
         max_steps=a.adim, fp16=cuda, logging_steps=25, eval_strategy="steps", eval_steps=a.kontrol,
         save_steps=a.kontrol, save_total_limit=2, remove_unused_columns=False, label_names=["labels"],
-        dataloader_num_workers=a.isci, report_to=[], seed=a.tohum, lr_scheduler_type="linear",
+        dataloader_num_workers=a.isci, report_to=[], seed=a.tohum, lr_scheduler_type="linear", optim=a.optim,
     )
-    trainer = Trainer(
+
+    class DamitmaTrainer(Trainer):
+        def compute_loss(self, model, inputs, return_outputs=False, **kw):
+            cikti = model(**inputs)
+            kayip = cikti.loss
+            if ogretmen is not None and model.training:
+                import torch as _t
+
+                with _t.no_grad():
+                    t_logits = ogretmen(input_features=inputs["input_features"].to(ogretmen.dtype),
+                                        labels=inputs["labels"]).logits
+                kayip = (1 - a.kd_agirlik) * kayip + a.kd_agirlik * kd_kaybi(
+                    cikti.logits, t_logits, inputs["labels"], a.kd_sicaklik)
+            return (kayip, cikti) if return_outputs else kayip
+
+    trainer = DamitmaTrainer(
         model=model, args=args,
         train_dataset=TelefonVeri(egitim, islemci, a.temiz_orani, tohum=a.tohum),
         eval_dataset=TelefonVeri(dogrulama, islemci, 0.0, sabit=True, tohum=a.tohum),
