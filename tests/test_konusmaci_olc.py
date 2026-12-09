@@ -20,3 +20,13 @@ def test_kelimeler_yeni_bolutlere_dagitilip_rol_bulunur():
     assert r[:5] == ["TEMSILCI"] * 5 and r[5:9] == ["MUSTERI"] * 4 and r[-2:] == ["MUSTERI"] * 2
     # hiçbir bölüte düşmeyen kelime: None
     assert tahmin_rolleri([KonusmaBolutu(0, 1, 0)], _k("uzak kelime", 30)) == [None, None]
+
+
+def test_zamandan_roller():
+    from konusmaci_olc import zamandan_roller
+
+    siralar = [{"konusmaci": "TEMSILCI", "bas": 0.5, "bit": 3.0},
+               {"konusmaci": "MUSTERI", "bas": 3.6, "bit": 6.0}]
+    kel = [{"bas": 0.6, "bit": 0.9}, {"bas": 2.8, "bit": 3.1}, {"bas": 3.7, "bit": 4.0},
+           {"bas": 8.0, "bit": 8.5}]
+    assert zamandan_roller(kel, siralar) == ["TEMSILCI", "TEMSILCI", "MUSTERI", None]
