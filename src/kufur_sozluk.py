@@ -17,6 +17,8 @@ KOKLER = {
     "serefsiz", "haysiyetsiz", "ahlaksiz", "pislik", "rezil", "geber", "defol", "avanak", "anani", "ananin",
     "manyak", "ahmak", "hiyar", "hayvan herif", "it oglu", "kopek oglu",
     "ulan", "lan",  # argo hitap; etiket kuralında KÜFÜR (09.12: halk ağzı verisinde etiketsiz kaldı, model unuttu)
+    # beddua = hakaret (09.12 kararı, K-017); STT "belasında" gibi yazabiliyor
+    "belani versin", "belasini versin", "belasinda versin", "belanizi versin", "belalarini versin", "kahretsin",
 }
 _UZUN = tuple(k for k in KOKLER if len(k) >= 5 and " " not in k)   # ek alabilir: "salaksınız", "orospunun"
 _KISA = {k for k in KOKLER if len(k) < 5}                            # tam kelime: "amk", "pic", "got"

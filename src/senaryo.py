@@ -81,8 +81,8 @@ HALK_AGZI_TIPLERI = [
     "Anadolu'dan yaşlı bir amca; şiveli, yöresel kelimelerle konuşuyor ('hele', 'bacım', 'evladım', 'gardaş')",
     "köyden arayan orta yaşlı bir teyze; olayı baştan sona uzun uzun anlatıyor, konudan konuya geçiyor",
     "eğitimi az, cümleleri devrik ve uzun, sık sık 'vallahi', 'billahi', 'Allah razı olsun' diyen bir adam",
-    "sinirli bir esnaf; sokak ağzıyla, 'kardeşim', 'abi' diye hitap ederek, beddua edip ('Allah belanı versin') "
-    "ama küfür etmeden konuşuyor",
+    "sinirli bir esnaf; sokak ağzıyla, 'kardeşim', 'abi' diye hitap ederek, arada beddua edip ('Allah belanı "
+    "versin') konuşuyor",
     "yaşlı bir kadın; telefonu zor duyuyor, aynı şeyi birkaç kez tekrarlıyor, şikâyetini dert yanar gibi anlatıyor",
 ]
 HALK_AGZI_TARZLARI = [

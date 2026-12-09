@@ -130,3 +130,9 @@ mihu çıktıları ses modeli eğitiminde KULLANILMAZ (mihu lisansı yasaklar); 
 `whisper_olc.py`: mihu / hazır Whisper / ince ayarlı Whisper aynı seslerde WER. 04.12.2026: hazır Whisper bile
 gerçek çağrılarda mihu'dan belirgin iyi çıktı → backend varsayılanı `STT_MOTORU=whisper` (ince ayarlı model
 `modeller/whisper-tel-ct2` varsa o, yoksa large-v3-turbo); mihu `STT_MOTORU=mihu` ile yedek. Artısı: mihu'nun ticari kullanım sınırı kalkar. Flag modeli yine kendi modelimiz.
+
+## K-017 Beddua = KÜFÜR (09.12.2026)
+
+"Allah belanı versin", "belasını versin", "Allah kahretsin" firmaya/temsilciye yöneldiğinde hakarettir; işaretlenmeli
+(proje sahibi kararı). Etiket kuralı değişti (önce "beddua tek başına küfür değil"), kufur_sozluk'e eklendi; mevcut veri
+`kufur_tamamla.py` ile güncellenir. Model (v4d+v4f) bunları zaten çoğunlukla KÜFÜR buluyordu.
