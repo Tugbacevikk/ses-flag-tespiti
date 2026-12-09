@@ -442,7 +442,10 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
               ) : (
                 <>
                   <span className="secim-metin">“{sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')}”</span>
-                  {FLAG_TURLERI.map((t) => (
+                  {sonuc.siralar[secim.sira].konusmaci === 'TEMSILCI' && (
+                    <span className="soluk kucuk">Temsilci sözüne yalnız Küfür eklenir; söz müşterinin ise önce satırın konuşmacısını Müşteri yap.</span>
+                  )}
+                  {FLAG_TURLERI.filter((t) => sonuc.siralar[secim.sira].konusmaci !== 'TEMSILCI' || t === 'KUFUR').map((t) => (
                     <button key={t} className="mini" style={{ '--renk': FLAG_BILGI[t].renk } as React.CSSProperties}
                       disabled={calisiyor} onClick={() => flagEkle(t)}>{FLAG_BILGI[t].ad}</button>
                   ))}

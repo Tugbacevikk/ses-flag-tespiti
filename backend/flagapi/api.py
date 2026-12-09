@@ -391,7 +391,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             izinli = aranan_turler(d["konusmaci"], d["kanal"])
             if istek.islem in ("flag_ekle", "flag_tur") and izinli is not None and istek.tur not in izinli:
                 raise HTTPException(422, "anons sözüne flag eklenmez; önce konuşmacıyı düzelt" if not izinli else
-                                    "stereo kayıtta temsilci sözünde yalnız küfür flag'lenir")
+                                    "temsilci sözünde yalnız küfür flag'lenir; söz müşteriye aitse önce konuşmacıyı Müşteri yap")
             try:
                 duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci)
             except ValueError as e:
