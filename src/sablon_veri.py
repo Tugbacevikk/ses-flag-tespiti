@@ -49,11 +49,14 @@ SONEK = ["", "vallahi", "efendim", "kardeşim", "bacım"]
 
 URUNLER = ["yatak", "ürün", "makine", "telefon", "koltuk", "cihaz", "kombi", "buzdolabı", "baza", "televizyon"]
 SIFATLAR = ["dandik", "çürük", "iki paralık", "kalitesiz", "zırt pırt bozulan", "derme çatma", "berbat"]
-KALIPLAR = ["öyle {s} bir {u}", "bu {u} çok {s}", "{u} {s} çıktı", "sizin {u} {s}", "aldığım {u} {s} çıktı"]
+KALIPLAR = ["öyle {s} bir {u}", "bu {u} çok {s}", "{u} {s} çıktı", "sizin {u} {s}", "aldığım {u} {s} çıktı",
+            "{u} {r} öyle {s} bir {u}", "{u} {r} çok {s}"]
 GENEL_BAGLAM = ["Anladım, dinliyorum.", "Evet efendim, buyurun.", "Nasıl yardımcı olabilirim?",
                 "Peki, devam edin lütfen.", "Hangi ürünle ilgili?"]
 SIKAYET_ETTIM = ["şikâyette bulundum", "şikâyet ettim", "tüketiciye şikâyet ettim", "kaç kere şikâyet ettim",
-                 "şikâyet yazdım", "şikâyetlerde bulundum"]
+                 "şikâyet yazdım", "şikâyetlerde bulundum", "şikâyet ettim ama dönen olmadı", "şikâyete yazdım"]
+SORUNLAR = ["yere yapışıyor", "iki günde bozuldu", "hep ses yapıyor", "çalışmıyor", "üstünde duramıyoruz",
+            "bir haftada çöktü"]
 SIKAYET_ONCE = ["ben telefonu açtım", "daha önce", "geçen hafta", "", "ben aradım"]
 
 
@@ -93,11 +96,14 @@ def uret(adet: int, tohum: int) -> list[dict]:
         diyalog(r.choice(MEMNUN_SORU + COZUM_SORU), r.choice(ONEK), r.choice(OLUMLU), r.choice(SONEK), None)
     for _ in range(int(adet * 0.25)):  # argo sıfatla kötüleme → şikâyet (küfür değil)
         u, s = r.choice(URUNLER), r.choice(SIFATLAR)
-        diyalog(r.choice(GENEL_BAGLAM), r.choice(ONEK), r.choice(KALIPLAR).format(u=u, s=s), r.choice(SONEK),
-                "SIKAYET")
+        diyalog(r.choice(GENEL_BAGLAM), r.choice(ONEK), r.choice(KALIPLAR).format(u=u, s=s, r=r.choice(SORUNLAR)),
+                r.choice(SONEK), "SIKAYET")
     for _ in range(adet - int(adet * 0.35) - int(adet * 0.25) * 2):  # şikâyet ettim → şikâyet
         diyalog(r.choice(GENEL_BAGLAM), r.choice(SIKAYET_ONCE), r.choice(SIKAYET_ETTIM), r.choice(SONEK),
                 "SIKAYET")
+    for x in out:
+        if r.random() < 0.6:
+            x["tokenler"] = [t.replace("â", "a").replace("î", "i").replace("û", "u") for t in x["tokenler"]]
     return out
 
 

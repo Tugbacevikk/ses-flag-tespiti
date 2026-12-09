@@ -199,7 +199,7 @@ def main() -> None:
     for yol in args.ek_egitim:
         ek = oku(yol)
         if args.baglam:  # "-stt" kopyalarının bağlamı asıl diyalogdan
-            baglam_ekle(ek, args.baglam, kaynak=satirlar)
+            baglam_ekle(ek, args.baglam, kaynak=satirlar + ek)  # şablon gibi kendi diyaloğu olan ek veri de
         print(f"+ {yol}: {len(ek)} sıra yalnız eğitime eklendi")
         kumeler["egitim"] += [s for s in ek if s["tokenler"]]
     for k, v in kumeler.items():
