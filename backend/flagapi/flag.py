@@ -32,16 +32,18 @@ class BosFlagMotoru:
 
 class ModelFlagMotoru:
     def __init__(self, klasor: str, onnx: str | None):
-        from tahmin import FlagModeli  # src/tahmin.py
+        from tahmin import model_ac  # src/tahmin.py
 
-        k = Path(klasor)
-        if onnx and not (k / onnx).exists():
-            log.warning("%s yok, PyTorch ile çalışılacak (önce: python src/onnx_cevir.py %s)", k / onnx, k)
+        parcalar = [Path(x) for x in klasor.split("+")]  # "a+b": iki modelin olasılık ortalaması (topluluk)
+        if onnx and not all((k / onnx).exists() for k in parcalar):
+            log.warning("%s yok, PyTorch ile çalışılacak (önce: python src/onnx_cevir.py ...)", onnx)
             onnx = None
-        self.model = FlagModeli(str(k), onnx=onnx)
-        agirlik = k / onnx if onnx else next(iter(sorted(k.glob("*.safetensors"))), k / "config.json")
-        ozet = hashlib.sha256(agirlik.read_bytes()).hexdigest()[:10]
-        self.surum = f"{k.name}:{onnx or 'pytorch'}:{ozet}"
+        self.model = model_ac("+".join(str(k) for k in parcalar), onnx=onnx)
+        ozetler = []
+        for k in parcalar:
+            agirlik = k / onnx if onnx else next(iter(sorted(k.glob("*.safetensors"))), k / "config.json")
+            ozetler.append(hashlib.sha256(agirlik.read_bytes()).hexdigest()[:10])
+        self.surum = f"{'+'.join(k.name for k in parcalar)}:{onnx or 'pytorch'}:{'+'.join(ozetler)}"
 
     def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]:
         """baglamlar: her sıradan ÖNCEKİ sıranın kelimeleri (bağlamlı model kullanır; diğerleri yok sayar)."""
@@ -98,7 +100,7 @@ def pencereli_etiketle(etiketle, cumleler: list[list[str]], baglamlar: list[list
 
 
 def flag_motoru_kur(klasor: str, onnx: str | None) -> FlagMotoru:
-    if not (Path(klasor) / "config.json").exists():
+    if not all((Path(x) / "config.json").exists() for x in klasor.split("+")):
         log.warning("flag modeli bulunamadı (%s): flag üretilmeyecek", klasor)
         return BosFlagMotoru()
     return ModelFlagMotoru(klasor, onnx)

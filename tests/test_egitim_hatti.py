@@ -239,3 +239,24 @@ def test_baglamli_model(tmp_path: Path) -> None:
     uzun = ["aboneliğimi", "iptal", "edin"] * 20
     et = motor.etiketle([["iyi", "günler"], uzun], baglamlar=[[], ["iyi", "günler"]])
     assert [len(x) for x in et] == [2, 60]
+
+
+def test_baglamli_topluluk_ve_arka_uc(tmp_path: Path) -> None:
+    veri = tmp_path / "veri.jsonl"
+    _veri(veri)
+    temel = tmp_path / "minik-bert"
+    _minik_bert(temel, veri)
+    a, b = tmp_path / "a", tmp_path / "b"
+    for m, tohum in ((a, "1"), (b, "2")):
+        _calistir(str(SRC / "egit.py"), "--veri", str(veri), "--model", str(temel), "--cikti", str(m),
+                  "--epok", "1", "--batch", "8", "--ogrenme-orani", "1e-3", "--baglam", "15", "--tohum", tohum)
+    sys.path.insert(0, str(SRC))
+    sys.path.insert(0, str(KOK / "backend"))
+    from flagapi.flag import flag_motoru_kur
+    from tahmin import model_ac
+
+    t = model_ac(f"{a}+{b}")
+    assert t.baglam_kelime == 15 and isinstance(t.flagler("iptal edin", onceki="buyurun"), list)
+    motor = flag_motoru_kur(f"{a}+{b}", None)
+    assert motor.surum.startswith("a+b:pytorch:")
+    assert [len(x) for x in motor.etiketle([["iyi"], ["iptal", "edin"]], baglamlar=[[], ["iyi"]])] == [1, 2]

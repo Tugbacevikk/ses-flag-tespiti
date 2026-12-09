@@ -171,6 +171,9 @@ class Topluluk:
             e = ilk.klasor / "toplu_esikler.json"
             esikler = json.loads(e.read_text(encoding="utf-8-sig")).get(topluluk_adi(klasorler), {}) if e.exists() else {}
         self.esikler = esikler
+        self.baglam_kelime = max(m.baglam_kelime for m in self.modeller)
+
+    flagler = FlagModeli.flagler  # ham metin → flag listesi (etiketle + baglam_kelime ile çalışır)
 
     def kelime_olasiliklari(self, cumleler, baglamlar=None):
         hepsi = [m.kelime_olasiliklari(cumleler, baglamlar) for m in self.modeller]
@@ -195,7 +198,7 @@ def main() -> None:
     ap.add_argument("--onnx", help="ör. model-int8.onnx (klasöre göre)")
     ap.add_argument("--onceki", help="bağlamlı model için önceki konuşma sırası (ör. \"memnun kaldınız mı\")")
     a = ap.parse_args()
-    m = FlagModeli(a.klasor, onnx=a.onnx)
+    m = model_ac(a.klasor, onnx=a.onnx)  # "a+b": iki modelin ortalaması
     for t in a.metin:
         print(json.dumps({"metin": t, "flagler": m.flagler(t, onceki=a.onceki)}, ensure_ascii=False, indent=1))
 
