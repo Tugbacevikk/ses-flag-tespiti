@@ -193,3 +193,26 @@ Gerçek çağrıdan ve şablonda olmayan 8 cümle (v4b → v4d*): "yok kalmadım
 
 Karar: arka uç **kendi-v4d (eşikli)**. Test kümelerinde v4b ile başa baş (Whisper: KÜFÜR +3, İADE −6, yanlış alarm +5);
 gerçek çağrı dilinde açık ara iyi. İADE testinde örnek az (21/32), oynak.
+
+## Küfür tamamlama (v4f) ve topluluk v4d+v4f — 09.12.2026
+
+v4d "ulan"ı unutmuştu (KÜFÜR olasılığı v4b %98 → v4d %30): halk ağzı verisinde Gemini "ulan"ları etiketlememişti.
+`kufur_tamamla.py` (sözlüğe "ulan", "lan" eklendi) tüm dosyalarda etiketsiz açık küfürleri işaretledi (YODAS'ta 40
+"lan/ulan"; test dosyaları da) → v4f ("ulan" %99,99). Topluluk = v4d ve v4f kelime olasılıklarının ortalaması,
+eşikler toplu_esikler.json (ŞİK +0,25 · İPT −0,25 · KÜF 0 · İADE −1).
+
+| Temiz (498) | v4b | v4d* | v4f* | **v4d+v4f*** | BERTurk |
+|---|---|---|---|---|---|
+| ŞİK / İPT | 0,68 / 0,91 | 0,65 / 0,90 | 0,67 / 0,90 | 0,68 / 0,89 | 0,75 / 0,86 |
+| KÜF / İADE | 0,92 / 0,95 | 0,93 / 0,85 | 0,94 / 0,85 | 0,93 / 0,90 | 0,92 / 0,91 |
+| yanlış alarm / kaçırılan | 67 / 61 | 79 / 66 | 68 / 64 | 77 / **59** | 57 / 52 |
+
+| Whisper (648) | v4b | v4d* | v4f* | **v4d+v4f*** | BERTurk |
+|---|---|---|---|---|---|
+| ŞİK / İPT | 0,76 / 0,83 | 0,75 / 0,84 | 0,72 / 0,78 | 0,74 / 0,81 | 0,77 / 0,84 |
+| KÜF / İADE | 0,77 / 0,85 | 0,78 / 0,79 | 0,79 / 0,83 | **0,81** / 0,82 | 0,81 / 0,84 |
+| yanlış alarm / kaçırılan | 75 / 121 | 83 / 123 | 93 / 133 | 93 / **120** | 61 / 121 |
+
+Gerçek çağrı cümleleri (7): v4b 2 · v4d 6 · v4f 7 · **topluluk 7**. Süre: topluluk cümle başına ~10–12 ms (çağrı başına
+<1 sn). Karar: arka uç **v4d+v4f** (K-016 güncellendi): gerçek çağrı dilinde tam, kaçırılan en az, küfürde öğretmen düzeyi;
+bedeli Whisper testinde yanlış alarm (75 → 93), arayüzde düzeltilebilir.
