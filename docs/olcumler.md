@@ -167,3 +167,29 @@ Whisper'dan geçmiş test (516 cümle; bağlam asıl diyalogdan):
 - ŞİKAYET değişmedi: eğitim verisinde bağlama dayalı şikâyet kalıbı ("memnun kaldınız mı?" → "yok, kalmadım")
   yoktu; etiket kuralı 08.12'de eklendi, halk ağzı verisiyle v4'te.
 - Karar: arka uçta kendi-v2 → **kendi-v4b**.
+
+## Halk ağzı, şablon verisi ve eşik — kendi-v4d (09.12.2026)
+
+v4 = v4b + halk ağzı (öğretmen takviyeli, 80 diyalog) + Groq (24); v4c = v4 + şablon (600, normal veri gibi — bir kısmı
+doğrulamaya girdi, eğitim erken durdu); **v4d** = v4 + şablon yalnız eğitimde (`--ek-egitim`), düz yazım ve
+"sorun + argo sıfat" kalıpları; v4e = v4d'nin yarım şablonlusu. `*` = esik_ayarla ile tür eşiği (doğrulamada seçildi;
+v4d: ŞİK −0,25 · İPT −3 · KÜF −0,5 · İADE −1,5). Test kümeleri v4b'nin bölümüyle (Whisper testi 648 cümle).
+
+| Temiz (498) | v4b | v4c | v4d | v4d* | v4e* | BERTurk |
+|---|---|---|---|---|---|---|
+| ŞİK / İPT | 0,68 / 0,91 | 0,69 / 0,77 | 0,64 / 0,86 | 0,65 / 0,90 | 0,69 / 0,79 | 0,75 / 0,86 |
+| KÜF / İADE | 0,94 / 0,95 | 0,91 / 0,86 | 0,92 / 0,88 | 0,93 / 0,85 | 0,91 / 0,89 | 0,94 / 0,91 |
+| yanlış alarm / kaçırılan | 67 / 57 | 65 / 74 | 95 / 61 | 78 / 67 | 71 / 73 | 58 / 48 |
+
+| Whisper (648) | v4b | v4d* | v4e* | BERTurk |
+|---|---|---|---|---|
+| ŞİK / İPT | 0,76 / 0,83 | 0,75 / 0,84 | 0,72 / 0,73 | 0,77 / 0,84 |
+| KÜF / İADE | 0,77 / 0,85 | 0,80 / 0,79 | 0,76 / 0,72 | 0,79 / 0,84 |
+| yanlış alarm / kaçırılan | 76 / 119 | 81 / 120 | 118 / 132 | 64 / 120 |
+
+Gerçek çağrıdan ve şablonda olmayan 8 cümle (v4b → v4d*): "yok kalmadım" ✗→✓, "olmadı abi hiç olmadı" ✗→✓,
+"yatak yere yapışıyor öyle dandik bir yatak" KÜFÜR→ŞİKAYET ✓, "şikayetlerde bulundum" ✗→✓ (kısmi),
+"evet kaldım sağ olun" flag'siz ✓→✓, "hurda çıktı" ✗→✗, "beceriksiz insanlarsınız" KÜFÜR ✓→✓.
+
+Karar: arka uç **kendi-v4d (eşikli)**. Test kümelerinde v4b ile başa baş (Whisper: KÜFÜR +3, İADE −6, yanlış alarm +5);
+gerçek çağrı dilinde açık ara iyi. İADE testinde örnek az (21/32), oynak.
