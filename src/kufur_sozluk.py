@@ -16,6 +16,7 @@ KOKLER = {
     "kahpe", "kaltak", "pust", "gavat", "dangalak", "gerizekali", "salak", "aptal", "embesil", "beyinsiz",
     "serefsiz", "haysiyetsiz", "ahlaksiz", "pislik", "rezil", "geber", "defol", "avanak", "anani", "ananin",
     "manyak", "ahmak", "hiyar", "hayvan herif", "it oglu", "kopek oglu",
+    "ulan", "lan",  # argo hitap; etiket kuralında KÜFÜR (09.12: halk ağzı verisinde etiketsiz kaldı, model unuttu)
 }
 _UZUN = tuple(k for k in KOKLER if len(k) >= 5 and " " not in k)   # ek alabilir: "salaksınız", "orospunun"
 _KISA = {k for k in KOKLER if len(k) < 5}                            # tam kelime: "amk", "pic", "got"
