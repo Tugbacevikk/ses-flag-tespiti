@@ -36,7 +36,7 @@ class FlagModeli:
         self.max_uzunluk = max_uzunluk
         if esikler is None:
             e = self.klasor / "esikler.json"
-            esikler = json.loads(e.read_text(encoding="utf-8")) if e.exists() else {}
+            esikler = json.loads(e.read_text(encoding="utf-8-sig")) if e.exists() else {}
         self.esikler = esikler
         self._artis = np.array([esikler.get(self.id2etiket[i].split("-", 1)[-1], 0.0) if self.id2etiket[i] != "O"
                                 else 0.0 for i in range(len(self.id2etiket))], dtype=np.float32)
@@ -169,7 +169,7 @@ class Topluluk:
         ilk = self.modeller[0]
         if esikler is None:
             e = ilk.klasor / "toplu_esikler.json"
-            esikler = json.loads(e.read_text(encoding="utf-8")).get(topluluk_adi(klasorler), {}) if e.exists() else {}
+            esikler = json.loads(e.read_text(encoding="utf-8-sig")).get(topluluk_adi(klasorler), {}) if e.exists() else {}
         self.esikler = esikler
 
     def kelime_olasiliklari(self, cumleler, baglamlar=None):

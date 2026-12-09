@@ -51,7 +51,7 @@ def baglam_ekle(satirlar: list[dict], en_cok: int, kaynak: list[dict] | None = N
 def baglam_ayari(klasor: str | Path) -> int:
     """Model bağlamlıysa önceki sıradan kaç kelime aldığı; değilse 0."""
     yol = Path(klasor) / DOSYA
-    return int(json.loads(yol.read_text(encoding="utf-8")).get("kelime", 0)) if yol.exists() else 0
+    return int(json.loads(yol.read_text(encoding="utf-8-sig")).get("kelime", 0)) if yol.exists() else 0
 
 
 def baglam_yaz(klasor: str | Path, en_cok: int) -> None:
