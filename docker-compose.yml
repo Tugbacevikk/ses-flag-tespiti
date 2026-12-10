@@ -2,7 +2,7 @@
 #   1) .env.docker.ornek dosyasını .env olarak kopyala, yolları ve anahtarları doldur
 #   2) docker compose up -d --build
 #   3) arayüz: http://localhost:8080   (işçi sayısı: docker compose up -d --scale isci=4)
-# Mimari: web (nginx) → api (FastAPI) → Redis Streams kuyruğu → isci × N (Whisper STT + konuşmacı ayırma + flag modeli)
+# Mimari: alici (klasör izler) / web (nginx) → api (FastAPI) → Redis Streams kuyruğu → isci × N (Whisper STT + konuşmacı ayırma + flag modeli)
 #          → PostgreSQL. Modeller imaja girmez: MODELLER_DIR salt okunur olarak /modeller'e bağlanır.
 
 services:
@@ -49,7 +49,7 @@ services:
       API_ANAHTARI: ${API_ANAHTARI:-}   # boşsa API açık çalışır; başkaları erişecekse mutlaka tanımla
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
       STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-4}             # konuşmacı ayırma çekirdeği
-      SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-30}
+      SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-0}             # 0 = ses dosyaları silinmez
       METIN_SAKLAMA_GUN: ${METIN_SAKLAMA_GUN:-365}
       MASKELEME: ${MASKELEME:-1}
       KANAL_ROLLERI: ${KANAL_ROLLERI:-MUSTERI,TEMSILCI}
@@ -77,6 +77,21 @@ services:
     healthcheck: {disable: true}
     depends_on:
       api: {condition: service_started}   # tabloları API oluşturur
+
+  # gelen kayıtlar klasörünü izler, yeni sesleri API'ye yükler (santral/SFTP buraya bırakır); işlenen islendi/'ye taşınır
+  alici:
+    image: ses-flag-backend
+    command: ["python", "-m", "flagapi.alici"]
+    environment:
+      GELEN_DIR: /gelen
+      ALICI_API: http://api:8001
+      ALICI_ARALIK: ${ALICI_ARALIK:-10}
+      API_ANAHTARI: ${API_ANAHTARI:-}
+    volumes:
+      - ${GELEN_DIR_HOST:-./gelen}:/gelen
+    depends_on:
+      api: {condition: service_started}
+    restart: unless-stopped
 
   web:
     build: {context: ., dockerfile: docker/web.Dockerfile}

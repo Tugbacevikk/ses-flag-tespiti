@@ -127,6 +127,18 @@ def test_stereo_kanal_ayrimi_ve_flagler(istemci):
         assert c.get("/api/calls", params={"flag": "KUFUR"}).json()["toplam"] == 0
         assert c.get(f"/api/calls/{r.json()['cagri_id']}/audio").content == wav
 
+        # flag arama: tür, metin, dosya, tarih süzgeçleri
+        a = c.get("/api/ara", params={"tur": ["IPTAL", "KUFUR"]}).json()
+        assert a["toplam"] == 1 and a["ozet"] == {"IPTAL": 1} and a["cagri_sayisi"] == 1
+        assert a["sonuclar"][0]["metin"] == "aboneliğimi iptal edin" and a["sonuclar"][0]["dosya"] == "cagri.wav"
+        assert c.get("/api/ara", params={"q": "İNTERNETİM"}).json()["toplam"] == 1  # Türkçe küçültme
+        assert c.get("/api/ara", params={"q": "internetim"}).json()["toplam"] == 1
+        assert c.get("/api/ara", params={"dosya": "yok"}).json()["toplam"] == 0
+        assert c.get("/api/ara", params={"bas_tarih": "2999-01-01"}).json()["toplam"] == 0
+        assert c.get("/api/ara").json()["ozet"] == {"IPTAL": 1, "SIKAYET": 1}
+        assert c.get("/api/ara", params={"tur": "XYZ"}).status_code == 422
+        assert c.get("/api/ara", params={"bas_tarih": "dün"}).status_code == 422
+
 
 def test_stt_motoru_degisince_yeni_analiz_eskisi_kalir(istemci):
     wav = ses_uret([(0, 1.0, 1.0)], sure=3, kanal=1)

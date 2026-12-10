@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { saglikKontrol, type Saglik } from './api'
 import Analiz from './pages/Analiz'
+import FlagArama from './pages/FlagArama'
 import VeriInceleme from './pages/VeriInceleme'
 
-type Sayfa = 'analiz' | 'veri'
+type Sayfa = 'analiz' | 'ara' | 'veri'
 
 export default function App() {
   const [sayfa, setSayfa] = useState<Sayfa>('analiz')
+  const [acilacak, setAcilacak] = useState<{ id: string; dosya: string; n: number } | null>(null)
   const [saglik, setSaglik] = useState<Saglik | null | undefined>(undefined)
   useEffect(() => {
     const kontrol = () => saglikKontrol().then(setSaglik)
@@ -34,6 +36,7 @@ export default function App() {
         </div>
         <nav className="sekmeler" aria-label="Sayfalar">
           <button className={sayfa === 'analiz' ? 'aktif' : ''} onClick={() => setSayfa('analiz')}>Ses Analizi</button>
+          <button className={sayfa === 'ara' ? 'aktif' : ''} onClick={() => setSayfa('ara')}>Flag Arama</button>
           <button className={sayfa === 'veri' ? 'aktif' : ''} onClick={() => setSayfa('veri')}>Veri İnceleme</button>
         </nav>
         <div className={`baglanti ${baglanti}`} title={saglik ? `STT: ${saglik.stt_motoru ?? '?'} · model: ${saglik.model_surumu ?? '?'}` : undefined}>
@@ -42,7 +45,10 @@ export default function App() {
       </header>
       <main className="icerik">
         {/* İki sayfa da bağlı kalır; sekme değişince yüklenen veri kaybolmaz */}
-        <div hidden={sayfa !== 'analiz'}><Analiz /></div>
+        <div hidden={sayfa !== 'analiz'}><Analiz acilacak={acilacak} /></div>
+        <div hidden={sayfa !== 'ara'}>
+          <FlagArama cagriAc={(id, dosya) => { setAcilacak((x) => ({ id, dosya, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />
+        </div>
         <div hidden={sayfa !== 'veri'}><VeriInceleme /></div>
       </main>
       <footer className="alt-bilgi">

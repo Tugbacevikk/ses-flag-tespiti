@@ -51,7 +51,7 @@ Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `
 
 ## Docker ile kurulum (sunucu)
 
-web (nginx) → API → Redis Streams kuyruğu → işçi × N → PostgreSQL. Modeller imaja girmez; `MODELLER_DIR` klasörü
+alıcı (klasör izler) / web (nginx) → API → Redis Streams kuyruğu → işçi × N → PostgreSQL. Modeller imaja girmez; `MODELLER_DIR` klasörü
 salt okunur bağlanır. Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat (aynı port).
 
 ```
@@ -68,10 +68,15 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
   işaretlenir, kaçan flag "Eksik flag ekle" ile eklenir, satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
   yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar.
+- **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar;
+  satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
+- **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
+  kendiliğinden yükler, işlenenleri `islendi/<tarih>/` altına taşır. Yerelde:
+  `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
 - **Toplu işleme:** `python src/toplu_isle.py D:\kayitlar` → klasördeki bütün sesleri işler, sonuçlar veritabanında ve
   `D:\kayitlar\flag_sonuclari\cagrilar.csv` + `flagler.csv` (Excel'de açılır).
 - **API:** `POST /api/calls` (yükle) · `GET /api/calls/{id}` · `/transcript` · `/flags` · `POST /api/calls/{id}/flagle`
-  (yeni modelle yeniden flagle) · `POST /api/reviews` · `GET /api/reports/summary` · `GET /api/saglik`.
+  (yeni modelle yeniden flagle) · `GET /api/ara` (flag arama) · `POST /api/reviews` · `GET /api/reports/summary` · `GET /api/saglik`.
 
 Desteklenen ses: wav, mp3, flac, ogg, opus, m4a, aac, amr, webm, wma, 3gp, mp4 (en çok 200 MB). Stereo kayıtta varsayılan
 sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin kopyasıysa mono sayılır.

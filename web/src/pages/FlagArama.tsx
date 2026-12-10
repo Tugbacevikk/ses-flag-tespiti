@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react'
+import { flagAra, type AramaCevabi } from '../api'
+import { FLAG_BILGI, indir, sureYaz } from '../lib/flagler'
+import { FLAG_TURLERI, type FlagTuru } from '../types'
+
+/** Bütün çağrılarda flag arama: tür, sözde geçen metin, dosya adı, konuşmacı, tarih. Satıra tıklayınca çağrı açılır. */
+export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: string) => void }) {
+  const [turler, setTurler] = useState<FlagTuru[]>([])
+  const [q, setQ] = useState('')
+  const [dosya, setDosya] = useState('')
+  const [konusmaci, setKonusmaci] = useState('')
+  const [basTarih, setBasTarih] = useState('')
+  const [bitTarih, setBitTarih] = useState('')
+  const [sayfa, setSayfa] = useState(1)
+  const [cevap, setCevap] = useState<AramaCevabi | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  const [yukleniyor, setYukleniyor] = useState(false)
+
+  async function ara(s = 1) {
+    setHata(null)
+    setYukleniyor(true)
+    try {
+      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s }))
+      setSayfa(s)
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : String(e))
+    } finally {
+      setYukleniyor(false)
+    }
+  }
+
+  useEffect(() => { void ara(1) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function turDegistir(t: FlagTuru) {
+    setTurler((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]))
+  }
+
+  function csvIndir() {
+    if (!cevap) return
+    const satirlar = [['tarih', 'dosya', 'tür', 'konuşmacı', 'saniye', 'söz'],
+      ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, FLAG_BILGI[r.tur].ad, r.konusmaci,
+        sureYaz(r.bas), r.metin])]
+    const csv = satirlar.map((s) => s.map((h) => `"${String(h).replaceAll('"', '""')}"`).join(';')).join('\n')
+    indir('flag_arama.csv', '﻿' + csv, 'text/csv')
+  }
+
+  const sayfaSayisi = cevap ? Math.max(1, Math.ceil(cevap.toplam / 50)) : 1
+  return (
+    <div className="arama">
+      <form className="arama-suzgec" onSubmit={(e) => { e.preventDefault(); void ara(1) }}>
+        <div className="dugmeler">
+          {FLAG_TURLERI.map((t) => (
+            <button type="button" key={t} className={`dugme ikincil${turler.includes(t) ? ' etkin' : ''}`}
+              style={{ color: FLAG_BILGI[t].renk }} onClick={() => turDegistir(t)} aria-pressed={turler.includes(t)}>
+              {FLAG_BILGI[t].ad}
+            </button>
+          ))}
+          <span className="soluk kucuk">{turler.length ? '' : 'tür seçilmezse hepsi'}</span>
+        </div>
+        <div className="arama-alanlar">
+          <label>Sözde geçen<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ör. fatura, iptal" /></label>
+          <label>Dosya adı<input value={dosya} onChange={(e) => setDosya(e.target.value)} placeholder="ör. 2026-12" /></label>
+          <label>Konuşmacı
+            <select value={konusmaci} onChange={(e) => setKonusmaci(e.target.value)}>
+              <option value="">hepsi</option><option value="MUSTERI">Müşteri</option><option value="TEMSILCI">Temsilci</option>
+            </select>
+          </label>
+          <label>Başlangıç<input type="date" value={basTarih} onChange={(e) => setBasTarih(e.target.value)} /></label>
+          <label>Bitiş<input type="date" value={bitTarih} onChange={(e) => setBitTarih(e.target.value)} /></label>
+          <button className="dugme" type="submit" disabled={yukleniyor}>{yukleniyor ? 'Aranıyor…' : 'Ara'}</button>
+        </div>
+      </form>
+      {hata && <div className="hata">{hata}</div>}
+      {cevap && (
+        <>
+          <div className="arama-ozet">
+            <strong>{cevap.toplam}</strong> flag · <strong>{cevap.cagri_sayisi}</strong> çağrıda
+            {FLAG_TURLERI.filter((t) => cevap.ozet[t]).map((t) => (
+              <span key={t} className="rozet" style={{ ['--renk' as string]: FLAG_BILGI[t].renk }}>
+                {FLAG_BILGI[t].kisa} {cevap.ozet[t]}
+              </span>
+            ))}
+            {cevap.sonuclar.length > 0 && <button className="dugme metin" onClick={csvIndir}>CSV indir (bu sayfa)</button>}
+          </div>
+          {cevap.sonuclar.length === 0 ? (
+            <p className="soluk">Bu süzgece uyan flag yok.</p>
+          ) : (
+            <table className="arama-tablo">
+              <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Kim</th><th>Saniye</th><th>Söz</th></tr></thead>
+              <tbody>
+                {cevap.sonuclar.map((r) => (
+                  <tr key={r.flag_id} onClick={() => cagriAc(r.cagri_id, r.dosya)} title="Çağrıyı aç">
+                    <td className="kucuk soluk">{r.tarih.slice(0, 16).replace('T', ' ')}</td>
+                    <td>{r.dosya}</td>
+                    <td><span className="rozet" style={{ ['--renk' as string]: FLAG_BILGI[r.tur].renk }}>{FLAG_BILGI[r.tur].kisa}</span></td>
+                    <td className="kucuk">{r.konusmaci === 'MUSTERI' ? 'Müşteri' : r.konusmaci === 'TEMSILCI' ? 'Temsilci' : r.konusmaci}</td>
+                    <td className="kucuk">{sureYaz(r.bas)}</td>
+                    <td>{r.metin}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {sayfaSayisi > 1 && (
+            <div className="dugmeler">
+              <button className="dugme ikincil" disabled={sayfa <= 1 || yukleniyor} onClick={() => void ara(sayfa - 1)}>← Önceki</button>
+              <span className="kucuk soluk">{sayfa} / {sayfaSayisi}</span>
+              <button className="dugme ikincil" disabled={sayfa >= sayfaSayisi || yukleniyor} onClick={() => void ara(sayfa + 1)}>Sonraki →</button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

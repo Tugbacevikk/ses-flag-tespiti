@@ -9,7 +9,7 @@ const KONUSMACI: Record<string, string> = { MUSTERI: 'Müşteri', TEMSILCI: 'Tem
 const ROLLER = ['MUSTERI', 'TEMSILCI', 'SISTEM', 'BILINMIYOR'] as const
 const rolSinifi = (k: string) => (k === 'SISTEM' ? 'temsilci sistem' : k === 'TEMSILCI' ? 'temsilci' : 'musteri')
 
-export default function Analiz() {
+export default function Analiz({ acilacak }: { acilacak?: { id: string; dosya: string; n: number } | null } = {}) {
   const [dosya, setDosya] = useState<File | null>(null)
   const [sesUrl, setSesUrl] = useState<string | null>(null)
   const [sonuc, setSonuc] = useState<AnalizSonucu | null>(null)
@@ -52,6 +52,11 @@ export default function Analiz() {
       setYukleniyor(false)
     }
   }
+
+  // Flag Arama'dan bir çağrı seçilince aç (n: aynı çağrı ikinci kez seçilse de tetiklensin)
+  useEffect(() => {
+    if (acilacak) void kayitliAc(acilacak.id, acilacak.dosya)
+  }, [acilacak?.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function sifirla() {
     setKayitliSes(null)

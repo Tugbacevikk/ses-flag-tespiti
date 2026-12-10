@@ -210,3 +210,40 @@ export async function satirDuzenle(cagriId: string, govde: { islem: 'bol' | 'bir
   })
   return { ...sonuc, cagriId }
 }
+
+export interface AramaSonucu {
+  flag_id: number
+  cagri_id: string
+  dosya: string
+  tarih: string
+  tur: FlagTuru
+  metin: string
+  konusmaci: string
+  bas: number
+  bit: number
+  sira_no: number
+}
+
+export interface AramaCevabi {
+  toplam: number
+  sayfa: number
+  ozet: Partial<Record<FlagTuru, number>>
+  cagri_sayisi: number
+  sonuclar: AramaSonucu[]
+}
+
+/** Bütün çağrılarda flag arama (GET /api/ara). */
+export async function flagAra(suzgec: {
+  turler: FlagTuru[]; q?: string; dosya?: string; konusmaci?: string; basTarih?: string; bitTarih?: string; sayfa?: number
+}): Promise<AramaCevabi> {
+  const p = new URLSearchParams()
+  suzgec.turler.forEach((t) => p.append('tur', t))
+  if (suzgec.q) p.set('q', suzgec.q)
+  if (suzgec.dosya) p.set('dosya', suzgec.dosya)
+  if (suzgec.konusmaci) p.set('konusmaci', suzgec.konusmaci)
+  if (suzgec.basTarih) p.set('bas_tarih', suzgec.basTarih)
+  if (suzgec.bitTarih) p.set('bit_tarih', suzgec.bitTarih)
+  p.set('sayfa', String(suzgec.sayfa ?? 1))
+  p.set('boyut', '50')
+  return istek<AramaCevabi>(`/api/ara?${p.toString()}`)
+}

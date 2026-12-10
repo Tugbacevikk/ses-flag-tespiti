@@ -489,6 +489,57 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             s.commit()
             return {"id": kayit.id}
 
+    @app.get("/api/ara")
+    def flag_ara(tur: list[str] = Query(default=[], description="SIKAYET / IPTAL / KUFUR / IADE (birden çok olabilir)"),
+                 q: str | None = Query(None, description="flag'li sözde geçen metin (büyük/küçük harf duyarsız)"),
+                 dosya: str | None = Query(None, description="dosya adında geçen metin"),
+                 konusmaci: str | None = Query(None, description="MUSTERI / TEMSILCI"),
+                 bas_tarih: str | None = Query(None, description="yükleme tarihi en erken (YYYY-AA-GG)"),
+                 bit_tarih: str | None = Query(None, description="yükleme tarihi en geç (YYYY-AA-GG, dahil)"),
+                 sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
+        """Bütün çağrılarda flag arama: hangi çağrıda, hangi saniyede, kim, ne dedi. Sonuçlar en yeni çağrı önce;
+        özet = süzgece uyan flag'lerin tür başına sayısı ve kaç ayrı çağrıda geçtiği."""
+        from datetime import datetime, timedelta
+
+        def tarih(x: str, ad: str) -> datetime:
+            try:
+                return datetime.fromisoformat(x)
+            except ValueError:
+                raise HTTPException(422, f"{ad} YYYY-AA-GG biçiminde olmalı") from None
+
+        kosul = [Cagri.durum == "bitti"]
+        turler = [t.upper() for t in tur if t]
+        if bad := [t for t in turler if t not in ("SIKAYET", "IPTAL", "KUFUR", "IADE")]:
+            raise HTTPException(422, f"bilinmeyen tür: {bad}")
+        if turler:
+            kosul.append(Flag.tur.in_(turler))
+        if q:
+            from .stt import tr_kucuk  # metin küçük harfle saklanır (STT çıktısı); İ/I için Türkçe küçültme
+
+            kosul.append(Flag.metin.contains(tr_kucuk(q.strip())))
+        if dosya:
+            kosul.append(func.lower(Cagri.dosya_adi).contains(dosya.strip().lower()))
+        if konusmaci:
+            kosul.append(Flag.konusmaci == konusmaci.upper())
+        if bas_tarih:
+            kosul.append(Cagri.olusturma >= tarih(bas_tarih, "bas_tarih"))
+        if bit_tarih:
+            kosul.append(Cagri.olusturma < tarih(bit_tarih, "bit_tarih") + timedelta(days=1))
+        with Oturum() as s:
+            taban = select(Flag, Cagri).join(Cagri, Flag.cagri_id == Cagri.id).where(*kosul)
+            toplam = s.scalar(select(func.count()).select_from(taban.subquery()))
+            ozet = {t: n for t, n in s.execute(select(Flag.tur, func.count()).join(Cagri, Flag.cagri_id == Cagri.id)
+                                                .where(*kosul).group_by(Flag.tur))}
+            cagri_sayisi = s.scalar(select(func.count(func.distinct(Flag.cagri_id)))
+                                    .join(Cagri, Flag.cagri_id == Cagri.id).where(*kosul))
+            satirlar = s.execute(taban.order_by(Cagri.olusturma.desc(), Flag.bas)
+                                 .offset((sayfa - 1) * boyut).limit(boyut)).all()
+            return {"toplam": toplam, "sayfa": sayfa, "ozet": ozet, "cagri_sayisi": cagri_sayisi,
+                    "sonuclar": [{"flag_id": f.id, "cagri_id": c.id, "dosya": c.dosya_adi,
+                                  "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
+                                  "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
+                                  "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
+
     @app.get("/api/reports/summary")
     def ozet():
         with Oturum() as s:

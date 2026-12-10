@@ -391,3 +391,18 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .bol-mod .kelime:hover { box-shadow: -2px 0 0 var(--iptal); }
 .mini.birlestir { padding: 0 0.4rem; margin-top: 0.15rem; font-size: 0.8rem; line-height: 1.4; opacity: 0.6; }
 .mini.birlestir:hover:not(:disabled) { opacity: 1; }
+
+/* Flag arama */
+.arama { display: flex; flex-direction: column; gap: 1rem; }
+.arama-suzgec { display: flex; flex-direction: column; gap: 0.75rem; background: var(--yuzey); border: 1px solid var(--cizgi);
+  border-radius: var(--yaricap); padding: 1rem; }
+.arama-alanlar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.arama-alanlar label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--soluk); }
+.arama-alanlar input, .arama-alanlar select { font: inherit; color: var(--metin); background: var(--yuzey); border: 1px solid var(--cizgi);
+  border-radius: 8px; padding: 0.4rem 0.55rem; min-width: 9rem; }
+.arama-ozet { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.arama-tablo { width: 100%; border-collapse: collapse; background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--yaricap); overflow: hidden; }
+.arama-tablo th { text-align: left; font-size: 0.75rem; color: var(--soluk); font-weight: 600; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--cizgi); }
+.arama-tablo td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
+.arama-tablo tbody tr { cursor: pointer; }
+.arama-tablo tbody tr:hover { background: var(--yuzey-2); }
