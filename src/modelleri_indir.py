@@ -1,17 +1,17 @@
 """Çalışmak için gereken bütün modelleri indirir → modeller/
 
     python src/modelleri_indir.py                  # hepsi (eksik olanlar)
-    python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v4d
+    python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v6
 
-1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki etiket, varsayılan modeller-v1);
+1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki etiket, şu an modeller-v2);
    indirilen zip'in sha256'sı listeyle doğrulanır. Repo gizliyse `gh` (GitHub CLI) girişiyle indirilir.
-   flag-model-kendi-v4d + v4f (flag topluluğu), whisper-tel-ct2 (telefon sesine ince ayarlı Whisper),
+   flag-model-kendi-v6 + v4f (flag topluluğu), whisper-tel-ct2 (telefon sesine ince ayarlı Whisper),
    rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü).
 2) Hazır modeller, kendi kaynağından: konuşmacı ayırma (sherpa-onnx sürümleri) → modeller/diarizasyon/ (~33 MB).
    Lisans: pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0.
 
 Sonra backend/.env (yerel çalıştırma; Docker'da compose bu yolları kendisi verir):
-    FLAG_MODEL_DIR=flag-model-kendi-v4d+flag-model-kendi-v4f
+    FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f
     DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
     DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 """
@@ -123,7 +123,7 @@ def main() -> None:
     if not yalniz or "diarizasyon" in yalniz:
         diarizasyon_indir()
     print("\ntamam. Yerel çalıştırma için backend/.env:\n"
-          "FLAG_MODEL_DIR=flag-model-kendi-v4d+flag-model-kendi-v4f\n"
+          "FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f\n"
           f"DIARIZASYON_SEGMENT={MODELLER / 'diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx'}\n"
           f"DIARIZASYON_GOMME={MODELLER / 'diarizasyon/wespeaker_en_voxceleb_resnet34.onnx'}")
 
