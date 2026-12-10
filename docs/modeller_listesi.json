@@ -1,0 +1,85 @@
+{
+  "etiket": "modeller-v1",
+  "modeller": [
+    {
+      "ad": "flag-model-kendi-v4d",
+      "dosya": "flag-model-kendi-v4d.zip",
+      "boyut": 61348812,
+      "sha256": "69df4f4941eb773937b28903e3d6a4355c409dab5d8b097d15431bb117943be7",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx",
+        "esikler.json",
+        "toplu_esikler.json",
+        "baglam.json",
+        "bolum.json"
+      ]
+    },
+    {
+      "ad": "flag-model-kendi-v4f",
+      "dosya": "flag-model-kendi-v4f.zip",
+      "boyut": 61348538,
+      "sha256": "1e1b798e8e60704d6ab29a0b8ceede24caf44eb769110fbd446cceb6e23c90f0",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx",
+        "esikler.json",
+        "baglam.json",
+        "bolum.json"
+      ]
+    },
+    {
+      "ad": "rol-modeli",
+      "dosya": "rol-modeli.zip",
+      "boyut": 61661798,
+      "sha256": "b557568a2b6ed2e427c2905b1951d17867ef9bb8eab08837fef252e426d9687e",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx"
+      ]
+    },
+    {
+      "ad": "konusmaci-metin",
+      "dosya": "konusmaci-metin.zip",
+      "boyut": 61247721,
+      "sha256": "27def55df87bec639b94201c625ab66fb9b98ee67d457763992eb0cf03f9d88a",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx"
+      ]
+    },
+    {
+      "ad": "whisper-tel-ct2",
+      "dosya": "whisper-tel-ct2.zip",
+      "boyut": 819057349,
+      "sha256": "d940d0fb561a6181dc08a3fd7c782f0fb2fdaeb5fd41dfaaf0ed8db11944a7f6",
+      "icerik": [
+        "config.json",
+        "model.bin",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "vocabulary.json"
+      ]
+    },
+    {
+      "ad": "kendi-dil-modeli-v2-alan",
+      "dosya": "kendi-dil-modeli-v2-alan.zip",
+      "boyut": 242385991,
+      "sha256": "a7e30ea4c29fe95a0a76cd1741c00e680dfaa4bce6ea409a683f0d2ad0ea0bff",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model.safetensors"
+      ]
+    }
+  ]
+}
