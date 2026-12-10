@@ -587,10 +587,17 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     def saglik():
         with Oturum() as s:
             s.execute(text("SELECT 1"))
+            son = None if isleyici is not None else s.scalars(
+                select(Cagri).where(Cagri.durum == "bitti").order_by(Cagri.bitis.desc())).first()
         d = {"durum": "ok", "kuyruk": kuyruk.durum(),
              "kimlik": "anahtar" if (a.api_anahtari or a.okur_anahtari) else "kapali"}
         if isleyici is not None:
             d |= {"stt_motoru": isleyici.stt.ad, "model_surumu": isleyici.flag.surum}
+        else:  # Redis modu: modeller işçide; ayarı ve son biten analizin gerçekten kullandığı modelleri göster
+            d["ayar"] = {"stt_motoru": a.stt, "whisper_model": Path(a.whisper_model).name if a.whisper_model else None,
+                         "flag_modeli": "+".join(Path(x).name for x in a.flag_model_dir.split("+"))}
+            if son is not None:
+                d["son_analiz"] = {"stt_motoru": son.stt_motoru, "model_surumu": son.model_surumu}
         return d
 
     return app

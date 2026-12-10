@@ -52,3 +52,18 @@ def test_coken_iscinin_isi_devralinir():
     islenen = []
     t2 = RedisTuketici(r, islenen.append, lambda *_: None, claim_idle_ms=0, block_ms=10, tuketici="yedek")
     assert t2.bir_tur() == 1 and islenen == ["is-3"]
+
+
+def test_redis_modunda_saglik_ayar_ve_son_analiz(tmp_path):
+    import fakeredis
+    from fastapi.testclient import TestClient
+
+    from flagapi.api import uygulama_kur
+    from flagapi.ayarlar import Ayarlar
+    from flagapi.kuyruk import RedisKuyruk
+
+    a = Ayarlar()
+    a.db_url, a.depo = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler"
+    a.flag_model_dir = "/modeller/a+/modeller/b"
+    d = TestClient(uygulama_kur(a, kuyruk=RedisKuyruk(fakeredis.FakeRedis()))).get("/api/saglik").json()
+    assert d["durum"] == "ok" and d["ayar"]["flag_modeli"] == "a+b" and "son_analiz" not in d
