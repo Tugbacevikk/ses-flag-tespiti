@@ -265,3 +265,12 @@ def test_damitma_main_iki_adim(tmp_path, monkeypatch):
     import json as _j
 
     assert _j.loads((cikti / "config.json").read_text())["encoder_layers"] == 2
+
+
+def test_yodas_metinleri_test_videolari_ve_sarkilar_atilir():
+    from whisper_egit import yodas_metinleri
+
+    satirlar = ["AAAAAAAAAAA-00001 merhaba bu bir deneme cümlesi", "BBBBBBBBBBB-00001 bu video test kümesinde var",
+                "CCCCCCCCCCC-00002 ♪ şarkı sözü ♪ la la", "DDDDDDDDDDD-00003 kısa", "bozuk"]
+    m = yodas_metinleri(satirlar, {"BBBBBBBBBBB"})
+    assert m == {"AAAAAAAAAAA-00001": "merhaba bu bir deneme cümlesi"}

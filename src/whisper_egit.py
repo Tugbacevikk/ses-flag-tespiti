@@ -15,6 +15,8 @@ Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek
 
     pip install peft av            # + requirements-egitim.txt
     python -u src/whisper_egit.py --adim 3000 --ct2
+    # GERÇEK konuşma ekle (YODAS tr000, CC BY 3.0) ve whisper-tel'den devam et:
+    python -u src/whisper_egit.py --model <birleşik whisper-tel> --yodas-paket 4 --adim 1500 --cikti modeller/whisper-tel2 --ct2
     # yerelde 4 GB:  --batch 1 --birikim 16
     # kesilirse aynı komut + --devam
 
@@ -29,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import random
 import sys
 from pathlib import Path
@@ -96,6 +99,76 @@ def cv_oku(yol: Path, en_cok_sn: float = 29.0, en_cok: int = 0) -> list[dict]:
         out.append({"ses": s["bytes"], "metin": m})
         if en_cok and len(out) >= en_cok:
             break
+    return out
+
+
+YODAS_DEPO = "espnet/yodas"
+
+
+def yodas_metinleri(satirlar, dislanan_videolar: set[str], en_az_kelime: int = 3) -> dict[str, str]:
+    """YODAS altyazı dosyası satırları ("<utt_id> <metin>") → {utt_id: metin}. Test videoları (utt_id'nin ilk 11
+    karakteri = YouTube video kimliği) ve konuşma olmayan altyazılar (şarkı, etiket listesi) atılır."""
+    out = {}
+    for l in satirlar:
+        p = l.strip().split(maxsplit=1)
+        if len(p) != 2:
+            continue
+        utt, metin = p
+        k = metin.lower()
+        if utt[:11] in dislanan_videolar or "♪" in k or "[müzik]" in k or k.count(",") >= 6:
+            continue
+        if len(metin.split()) >= en_az_kelime:
+            out[utt] = " ".join(metin.split())
+    return out
+
+
+def dislanan_videolar(yol: Path = KOK / "data" / "yodas" / "bulunan.jsonl") -> set[str]:
+    """STT/flag testinde kullanılan YODAS videoları: eğitime girmez (aynı konuşmacı/kanal sızmasın)."""
+    import json
+
+    if not yol.exists():
+        return set()
+    return {json.loads(l).get("video", "") for l in yol.read_text(encoding="utf-8").splitlines() if l.strip()}
+
+
+def yodas_oku(paket_sayisi: int, alt_kume: str = "tr000", en_cok_sn: float = 29.0, en_az_sn: float = 1.0,
+              tohum: int = 7, dislanan: set[str] | None = None) -> list[dict]:
+    """YODAS (CC BY 3.0; elle altyazılı tr000) gerçek konuşma kesitleri: [{ses: bayt, metin}] (cv_oku ile aynı biçim).
+    Ses paketleri (~1 GB) akıştan okunur, diske yazılmaz. Paketler tohumla rastgele seçilir."""
+    import io as _io
+    import tarfile
+
+    import requests
+    import soundfile as sf
+    from huggingface_hub import HfApi, hf_hub_download, hf_hub_url
+
+    dislanan = dislanan if dislanan is not None else dislanan_videolar()
+    paketler = sorted(Path(f).stem.removesuffix(".tar") for f in HfApi().list_repo_files(YODAS_DEPO, repo_type="dataset")
+                      if f.startswith(f"data/{alt_kume}/audio/") and f.endswith(".tar.gz"))
+    random.Random(tohum).shuffle(paketler)
+    basliklar = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}"} if os.getenv("HF_TOKEN") else {}
+    out = []
+    for paket in paketler[:paket_sayisi]:
+        metinler = yodas_metinleri(open(hf_hub_download(YODAS_DEPO, f"data/{alt_kume}/text/{paket}.txt",
+                                                        repo_type="dataset"), encoding="utf-8"), dislanan)
+        url = hf_hub_url(YODAS_DEPO, f"data/{alt_kume}/audio/{paket}.tar.gz", repo_type="dataset")
+        once = len(out)
+        with requests.get(url, headers=basliklar, stream=True, timeout=60) as r:
+            r.raise_for_status()
+            with tarfile.open(fileobj=r.raw, mode="r|gz") as tar:
+                for uye in tar:
+                    utt = Path(uye.name).stem
+                    if not uye.isfile() or utt not in metinler:
+                        continue
+                    veri = tar.extractfile(uye).read()
+                    try:
+                        bilgi = sf.info(_io.BytesIO(veri))
+                        sure = bilgi.frames / bilgi.samplerate
+                    except Exception:  # noqa: BLE001 — süresi okunamayan kesit atlanır
+                        continue
+                    if en_az_sn <= sure <= en_cok_sn:
+                        out.append({"ses": veri, "metin": metinler[utt]})
+        print(f"  YODAS {paket}: {len(out) - once} kesit", flush=True)
     return out
 
 
@@ -267,6 +340,8 @@ def main() -> None:
     ap.add_argument("--kd-agirlik", type=float, default=0.5)
     ap.add_argument("--kd-sicaklik", type=float, default=2.0)
     ap.add_argument("--optim", default="adamw_torch", help="bellek azsa: adamw_bnb_8bit (bitsandbytes)")
+    ap.add_argument("--yodas-paket", type=int, default=0,
+                    help="GERÇEK konuşma: YODAS tr000'dan bu kadar ses paketi (~1 GB, birkaç bin kesit) ekle; 0 = yok")
     ap.add_argument("--tohum", type=int, default=7)
     a = ap.parse_args()
 
@@ -276,6 +351,10 @@ def main() -> None:
     cuda = torch.cuda.is_available()
     print(f"cihaz: {'cuda — ' + torch.cuda.get_device_name(0) if cuda else 'cpu (çok yavaş olur)'}", flush=True)
     egitim = cv_oku(cv_indir("train"), en_cok=a.en_cok_ornek)
+    if a.yodas_paket:
+        yodas = yodas_oku(a.yodas_paket, tohum=a.tohum)
+        print(f"YODAS gerçek konuşma: {len(yodas)} kesit (test videoları dışlandı)", flush=True)
+        egitim += yodas
     dogrulama = cv_oku(cv_indir("validation"), en_cok=a.dogrulama_adet)
     print(f"eğitim {len(egitim)} · doğrulama {len(dogrulama)} örnek", flush=True)
 
