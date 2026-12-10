@@ -27,8 +27,8 @@ BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "spe
                   "tokenizer.model",
                   "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json",
                   "egitim_komutu.json", "metrikler.json")
-MODELLER = {
-    "flag-model-kendi-v4d": BERT_DOSYALARI,
+MODELLER = {  # arka uçtaki topluluk: v6+v4f (K-024)
+    "flag-model-kendi-v6": BERT_DOSYALARI,
     "flag-model-kendi-v4f": BERT_DOSYALARI,
     "rol-modeli": BERT_DOSYALARI,
     "konusmaci-metin": BERT_DOSYALARI,
@@ -71,7 +71,7 @@ def main() -> None:
     ap.add_argument("--modeller", type=Path, default=KOK / "modeller")
     ap.add_argument("--cikti", type=Path, default=KOK / "dist" / "modeller")
     ap.add_argument("--liste", type=Path, default=KOK / "docs" / "modeller_listesi.json")
-    ap.add_argument("--etiket", default="modeller-v1", help="GitHub Release etiketi")
+    ap.add_argument("--etiket", default="modeller-v2", help="GitHub Release etiketi")
     ap.add_argument("--dil-modeli", action="store_true", help="temel Türkçe dil modelini de paketle")
     a = ap.parse_args()
 

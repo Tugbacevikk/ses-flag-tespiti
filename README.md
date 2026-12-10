@@ -12,7 +12,7 @@
 
 ```
 ses (wav/mp3/…) → whisper-tel (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol
-                → flag modeli (v4d+v4f topluluğu, önceki satırla bağlamlı) → veritabanı → arayüz / CSV / API
+                → flag modeli (v6+v4f topluluğu, önceki satırla bağlamlı) → veritabanı → arayüz / CSV / API
 ```
 
 Ölçümler: [docs/olcumler.md](docs/olcumler.md) · Kararlar ve gerekçeleri: [docs/kararlar.md](docs/kararlar.md) ·
@@ -32,7 +32,7 @@ python src/modelleri_indir.py                            # ~1,3 GB: kendi modell
 `backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
 
 ```
-FLAG_MODEL_DIR=flag-model-kendi-v4d+flag-model-kendi-v4f
+FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f
 DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
 DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 DIARIZASYON_KISI=2
@@ -46,7 +46,7 @@ cd backend && python -m uvicorn flagapi.api:app --port 8001     # API (8000'i ku
 cd web && npm install && npm run dev                            # arayüz: http://localhost:5173
 ```
 
-Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v4d+flag-model-kendi-v4f`,
+Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v6+flag-model-kendi-v4f`,
 `stt_motoru` `whisper:whisper-tel-ct2` olmalı.
 
 ## Docker ile kurulum (sunucu)
@@ -100,8 +100,8 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 
 | Ölçüm | Sonuç |
 |---|---|
-| Flag modeli, temiz metin (esnek F1) | ŞİKAYET 0,68 · İPTAL 0,89 · KÜFÜR 0,93 · İADE 0,90 |
-| Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,74 · İPTAL 0,81 · KÜFÜR 0,81 · İADE 0,82 |
+| Flag modeli, elle etiketli test (altın test2, esnek F1) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
+| Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
 | Hız (i5-11400H, ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 · stereo RTF 0,04 · flag modeli 0,15 sn/çağrı |
 
@@ -110,12 +110,12 @@ ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir. Ayrıntı ve tab
 
 ## Modeller
 
-Kendi modellerimiz GitHub Release'te ([modeller-v1](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v1));
+Kendi modellerimiz GitHub Release'te ([modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2));
 `src/modelleri_indir.py` indirir ve sha256 ile doğrular ([docs/modeller_listesi.json](docs/modeller_listesi.json)).
 
 | Model | Ne | Boyut |
 |---|---|---|
-| `flag-model-kendi-v4d`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
+| `flag-model-kendi-v6`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper (CTranslate2 int8) | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
 | `kendi-dil-modeli-v2-alan` | Sıfırdan eğitilmiş Türkçe dil modeli (yeni model eğitmek için) | 231 MB |
@@ -130,7 +130,8 @@ Yeni sürüm yayınlamak: `python src/modelleri_paketle.py --dil-modeli` → zip
 2. Veri: `src/uret.py` (LLM diyalog + etiket; `--halk-agzi`, `--tur IADE`…) → `src/tekillestir.py` →
    `src/kufur_tamamla.py` → `src/takviye.py` → `src/donustur.py` (BILOU); `src/sablon_veri.py` (yalnız eğitime);
    `src/ses_uret.py` + `src/stt_veri.py` (Whisper biçiminde metin).
-3. Flag modeli: `src/egit.py --baglam 15 --ek-egitim <şablon>` → `src/onnx_cevir.py` → `src/esik_ayarla.py`.
+3. Flag modeli: `src/kural_v4_duzelt.py` (kötüleme → ŞİKAYET) → `src/egit.py --baglam 15 --ek-egitim <şablon v6>`
+   (tam komut model klasöründe `egitim_komutu.json`) → `src/onnx_cevir.py` → `src/esik_ayarla.py`.
 4. Whisper: `src/whisper_egit.py --ct2` (Kaggle T4; `--yodas-paket` ile gerçek konuşma).
 5. Ölçüm: `src/karsilastir.py` (metin), `src/whisper_olc.py` (STT), `src/uctan_uca.py` (ses), `src/gercek_olc.py`
    (arayüzde incelenmiş gerçek çağrılar), `src/konusmaci_olc.py` (konuşmacı).

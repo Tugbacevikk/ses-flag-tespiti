@@ -37,7 +37,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       MODELLER_KOK: /modeller
       # flag modeli: "a+b" iki modelin topluluğu (adlar /modeller altında)
-      FLAG_MODEL_DIR: ${FLAG_MODEL:-flag-model-kendi-v4d+flag-model-kendi-v4f}
+      FLAG_MODEL_DIR: ${FLAG_MODEL:-flag-model-kendi-v6+flag-model-kendi-v4f}
       FLAG_ONNX: model-int8.onnx
       # STT: kendi ince ayarlı Whisper'ımız (CTranslate2), ekran kartsız
       STT_MOTORU: ${STT_MOTORU:-whisper}
