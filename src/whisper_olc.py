@@ -26,7 +26,7 @@ from uctan_uca import normal, wer  # noqa: E402
 from whisper_egit import cv_indir, cv_oku, ses_coz  # noqa: E402
 
 
-def tanimlayici(ad: str, cihaz: str, isin: int = 5):
+def tanimlayici(ad: str, cihaz: str, isin: int = 5, ipucu: str | None = None):
     """ses (16 kHz float32) → metin döndüren fonksiyon."""
     if ad == "mihu":
         from flagapi.ayarlar import Ayarlar
@@ -55,7 +55,8 @@ def tanimlayici(ad: str, cihaz: str, isin: int = 5):
     m = WhisperModel(ad, device=cihaz, compute_type="int8_float16" if cihaz == "cuda" else "int8")
 
     def yaz(x: np.ndarray) -> str:
-        parcalar, _ = m.transcribe(x, language="tr", beam_size=isin, condition_on_previous_text=False)
+        ek = {"hotwords": ipucu} if ipucu else {}
+        parcalar, _ = m.transcribe(x, language="tr", beam_size=isin, condition_on_previous_text=False, **ek)
         return " ".join(p.text.strip() for p in parcalar)
 
     return yaz
@@ -113,16 +114,20 @@ def main() -> None:
     ap.add_argument("--isin", type=int, default=5, help="Whisper beam (5 doğru, 1–2 hızlı)")
     ap.add_argument("--ornek", type=int, default=2, help="her koşulda kaç örnek metin yazdırılsın")
     ap.add_argument("--tohum", type=int, default=11)
+    ap.add_argument("--ipucu", help="alan kelimeleri ipucu (WHISPER_IPUCU ile aynı); her model bir de ipuçlu ölçülür")
     a = ap.parse_args()
 
     kosullar = test_sesleri(a.adet, a.tohum) if a.adet else {}
     if a.gercek:
         kosullar["gerçek"] = gercek_sesler(Path(a.gercek))
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
-    for ad in a.modeller:
+    denemeler = [(ad, None) for ad in a.modeller] + ([(ad, a.ipucu) for ad in a.modeller if ad != "mihu"]
+                                                     if a.ipucu else [])
+    for ad_, ipucu in denemeler:
+        ad = ad_ + (" +ipucu" if ipucu else "")
         print(f"\n=== {ad} ===", flush=True)
         try:
-            yaz = tanimlayici(ad, a.cihaz, a.isin)
+            yaz = tanimlayici(ad_, a.cihaz, a.isin, ipucu)
             s = {}
             for kosul, sesler in kosullar.items():
                 print(f"  {kosul} ({len(sesler)} ses)", flush=True)

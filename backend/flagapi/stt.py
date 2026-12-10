@@ -164,10 +164,13 @@ class WhisperStt:
     EN_KISA_SN = 0.25  # çok kısa bölütte Whisper uydurur ("Altyazı M.K." gibi)
 
     def __init__(self, model: str, cihaz: str = "auto", is_parcacigi: int = 0, esz_cozum: int = 1, tanimlayici=None,
-                 isin: int = 5):
-        """is_parcacigi 0: bütün çekirdekler. isin (beam): 5 en doğru; işlemcide 1–2 belirgin hızlı."""
+                 isin: int = 5, ipucu: str | None = None):
+        """is_parcacigi 0: bütün çekirdekler. isin (beam): 5 en doğru; işlemcide 1–2 belirgin hızlı.
+        ipucu: alan kelimeleri ("fatura, taahhüt, iptal, iade…"); her 30 sn pencereye ipucu olarak verilir
+        (faster-whisper hotwords). Yanlış duyulan alan kelimelerini düzeltebilir; uydurmayı da artırabilir: ölçmeden açma."""
         self.ad = "whisper:" + Path(model).name
         self.isin = max(1, isin)
+        self.ipucu = ipucu or None
         self.model = tanimlayici if tanimlayici is not None else self._yukle(model, cihaz, is_parcacigi)
         self._yuva = threading.Semaphore(max(1, esz_cozum))
 
@@ -200,8 +203,9 @@ class WhisperStt:
         x = np.ascontiguousarray(x, dtype=np.float32)
         sure = x.size / SR
         with self._yuva:
+            ek = {"hotwords": self.ipucu} if self.ipucu else {}
             bolutler, _ = self.model.transcribe(x, language="tr", beam_size=self.isin, word_timestamps=True,
-                                                condition_on_previous_text=False, vad_filter=vad)
+                                                condition_on_previous_text=False, vad_filter=vad, **ek)
             bolutler = list(bolutler)
         sonuc = []
         for seg in bolutler:
@@ -266,11 +270,12 @@ def whisper_modeli(istenen: str | None, kok: Path) -> str:
 
 
 def stt_kur(motor: str, model_dir: str, is_parcacigi: int, whisper_model: str | None = None,
-            whisper_cihaz: str = "auto", whisper_is_parcacigi: int = 0, whisper_isin: int = 5) -> Stt:
+            whisper_cihaz: str = "auto", whisper_is_parcacigi: int = 0, whisper_isin: int = 5,
+            whisper_ipucu: str | None = None) -> Stt:
     if motor == "whisper":
         try:
             return WhisperStt(whisper_modeli(whisper_model, Path(__file__).resolve().parents[2]), whisper_cihaz,
-                              whisper_is_parcacigi, isin=whisper_isin)
+                              whisper_is_parcacigi, isin=whisper_isin, ipucu=whisper_ipucu)
         except ImportError:
             log.warning("faster-whisper kurulu değil (pip install faster-whisper); mihu ile devam")
             return MihuStt(model_dir, is_parcacigi)

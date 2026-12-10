@@ -53,6 +53,8 @@ class Ayarlar:
     # işlemci çekirdeği (0 = hepsi) ve beam: 5 en doğru, işlemcide 2 hız/doğruluk dengesi (whisper_olc --isin ile ölç)
     whisper_is_parcacigi: int = field(default_factory=lambda: int(os.getenv("WHISPER_IS_PARCACIGI", "0")))
     whisper_isin: int = field(default_factory=lambda: int(os.getenv("WHISPER_ISIN", "2")))
+    # alan kelimeleri ipucu (virgülle; boş = kapalı). whisper_olc.py --ipucu ile ölçülmeden açılmaz.
+    whisper_ipucu: str | None = field(default_factory=lambda: os.getenv("WHISPER_IPUCU") or None)
     mihu_dir: str = field(default_factory=lambda: os.getenv("MIHU_DIR", str(KOK / "modeller" / "turkish-stt-66m-v2")))
     stt_is_parcacigi: int = field(default_factory=lambda: int(os.getenv("STT_IS_PARCACIGI", "2")))
     # Flag modeli (src/egit.py çıktısı). Yoksa sistem çalışır ama flag üretmez (model_surumu="yok").

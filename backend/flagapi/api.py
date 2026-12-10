@@ -131,7 +131,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
 
     if isinstance(kuyruk, ThreadKuyruk):  # yerel mod: modeller bu süreçte yüklenir
         isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz,
-                                                        a.whisper_is_parcacigi, a.whisper_isin),
+                                                        a.whisper_is_parcacigi, a.whisper_isin, a.whisper_ipucu),
                             flag or flag_motoru_kur(a.flag_model_dir, a.flag_onnx))
         kuyruk.bagla(isleyici.isle, isleyici.birak)
     simdiki_stt = isleyici.stt.ad if isleyici is not None else None  # tam ad: "whisper:whisper-tel-ct2"
