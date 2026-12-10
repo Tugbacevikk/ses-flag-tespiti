@@ -100,7 +100,9 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 
 | Ölçüm | Sonuç |
 |---|---|
-| Flag modeli, elle etiketli test (altın test2, esnek F1) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
+| Flag modeli, **son kör test** (altın test3, hiçbir ayarda kullanılmadı, esnek F1) | ŞİKAYET 0,64 · İPTAL 0,79 · KÜFÜR 0,92 · İADE 0,85 |
+| Flag modeli, elle etiketli geliştirme testi (altın test2, esnek F1) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
+| Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 |
 | Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
 | Hız (i5-11400H, ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 · stereo RTF 0,04 · flag modeli 0,15 sn/çağrı |
@@ -123,6 +125,19 @@ Kendi modellerimiz GitHub Release'te ([modeller-v2](https://github.com/Tugbacevi
 Hazır modeller kendi kaynağından indirilir: konuşmacı ayırma (pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0).
 Yeni sürüm yayınlamak: `python src/modelleri_paketle.py --dil-modeli` → zip'leri yeni etiketle Release'e yükle →
 `docs/modeller_listesi.json`'u commit'le.
+
+## Örnek veri
+
+Sistemi kayıt beklemeden denemek için yapay veri GitHub Release'te
+([ornek-veri-v1](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/ornek-veri-v1)):
+
+- `sentetik-cagrilar.zip`: yapay diyalogların yapay zekâ sesiyle (Seslen TTS) okunmuş, telefon hattından geçirilmiş
+  çağrı kayıtları. Her `<id>.wav` yanında doğru cevap `<id>.json` (konuşmacı, metin, flag'ler, saniyeler).
+  Arayüzde "Ses Analizi"ne sürükleyip sonucu `.json` ile karşılaştırabilirsiniz.
+- `diyaloglar.zip`: dil modelleriyle üretilmiş etiketli diyaloglar (eğitim verisi).
+
+Hiçbiri gerçek kişi ya da şirket verisi içermez. Lisans CC BY-SA 4.0 (Seslen sesleri gereği). Elle denetlenmiş test
+setleri repoda: [degerlendirme/](degerlendirme/). Paketlemek: `python src/ornek_veri_paketle.py`.
 
 ## Modeli yeniden üretmek (özet sıra)
 
