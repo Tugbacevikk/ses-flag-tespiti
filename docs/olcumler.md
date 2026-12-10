@@ -291,3 +291,25 @@ aynı düzeyde. Puanlar test2'den (ŞİK 0,82) düşük, çünkü test2 ayar sı
 Kaçırılanların çoğu dolaylı ŞİKAYET: alaycı ya da sitemli cümleler ("beni kandırıyorsunuz", "siz de bir şey
 bilmiyorsunuz"), uzunluk/bekleme sitemi ("sıra uzun", "30 dakikada varmalıydı"), fiyat itirazı ("baştan niye
 söylemediniz"). Bu set artık incelendiği için bundan sonraki model değişiklikleri için kör sayılmaz.
+
+## Ses tanıma, gerçek konuşma (YODAS, 10.12.2026)
+
+40 gerçek konuşma kesiti (5 dk 11 sn; doğal, devrik, ağızlı konuşma), referans = videoların elle yüklenmiş altyazısı
+(kusursuz değil → mutlak WER yaklaşık, karşılaştırma için geçerli). "telefon" = aynı ses telefon_boz "orta".
+CPU, int8.
+
+| Model | Temiz | Telefon |
+|---|---|---|
+| large-v3-turbo (hazır), beam 5 | %42,7 | %53,2 |
+| whisper-tel (bizim), beam 5 | **%38,7** | **%45,4** |
+| whisper-tel, beam 2 | — | %46,1 |
+| whisper-tel, beam 5 + ipucu (alan kelimeleri) | — | **%40,8** |
+
+- whisper-tel gerçek konuşmada da hazır modelden iyi (telefonda 7,8 puan); ince ayar yalnız okunmuş cümleye
+  (Common Voice) uymamış.
+- beam 2 neredeyse aynı (+0,7 puan) ama bu kısa kesitlerde hız farkı ölçülemedi.
+- İpucu (`WHISPER_IPUCU`) telefon WER'ini %45,4 → %40,8 indirdi. Açmadan önce, ipucunun söylenmemiş "iptal",
+  "şikayet" gibi kelimeleri yazdırıp yazdırmadığı (yanlış flag riski) ölçülmeli: `whisper_olc.py --ipucu` artık
+  "uydurma ipucu kelimesi" sayısını da yazıyor.
+- Kısa kesitlerde (ort. 7,8 sn) RTF ~0,9 görünür: Whisper her kesiti 30 sn'lik pencereye tamamlar; tam çağrılarda
+  RTF 0,31–0,54 (yukarıda).
