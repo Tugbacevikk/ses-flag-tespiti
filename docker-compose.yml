@@ -2,7 +2,8 @@
 #   1) .env.docker.ornek dosyasını .env olarak kopyala, yolları ve anahtarları doldur
 #   2) docker compose up -d --build
 #   3) arayüz: http://localhost:8080   (işçi sayısı: docker compose up -d --scale isci=4)
-# Mimari: web (nginx) → api (FastAPI) → Redis Streams kuyruğu → isci × N (mihu STT + flag modeli) → PostgreSQL
+# Mimari: web (nginx) → api (FastAPI) → Redis Streams kuyruğu → isci × N (Whisper STT + konuşmacı ayırma + flag modeli)
+#          → PostgreSQL. Modeller imaja girmez: MODELLER_DIR salt okunur olarak /modeller'e bağlanır.
 
 services:
   postgres:
@@ -34,22 +35,33 @@ services:
     environment: &ortam
       DB_URL: postgresql+psycopg://flag:${POSTGRES_SIFRE}@postgres:5432/flag
       REDIS_URL: redis://redis:6379/0
-      FLAG_MODEL_DIR: /modeller/${FLAG_MODEL:-flag-model-v2}
+      MODELLER_KOK: /modeller
+      # flag modeli: "a+b" iki modelin topluluğu (adlar /modeller altında)
+      FLAG_MODEL_DIR: ${FLAG_MODEL:-flag-model-kendi-v4d+flag-model-kendi-v4f}
       FLAG_ONNX: model-int8.onnx
-      MIHU_DIR: /mihu
+      # STT: kendi ince ayarlı Whisper'ımız (CTranslate2), ekran kartsız
+      STT_MOTORU: ${STT_MOTORU:-whisper}
+      WHISPER_MODEL: /modeller/${WHISPER_MODEL_ADI:-whisper-tel-ct2}
+      WHISPER_CIHAZ: cpu
+      WHISPER_IS_PARCACIGI: ${WHISPER_IS_PARCACIGI:-0}   # 0 = bütün çekirdekler (işçi çoksa işçi başına sayı ver)
+      WHISPER_ISIN: ${WHISPER_ISIN:-2}
+      MIHU_DIR: /modeller/turkish-stt-66m-v2                # yalnız STT_MOTORU=mihu ise gerekir
       API_ANAHTARI: ${API_ANAHTARI:-}   # boşsa API açık çalışır; başkaları erişecekse mutlaka tanımla
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
-      STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-2}
+      STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-4}             # konuşmacı ayırma çekirdeği
       SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-30}
       METIN_SAKLAMA_GUN: ${METIN_SAKLAMA_GUN:-365}
       MASKELEME: ${MASKELEME:-1}
       KANAL_ROLLERI: ${KANAL_ROLLERI:-MUSTERI,TEMSILCI}
-      # mono kayıtta konuşmacı ayırma (src/modelleri_indir.py; MODELLER_DIR/diarizasyon altında)
-      DIARIZASYON_SEGMENT: ${DIARIZASYON_SEGMENT:-}
-      DIARIZASYON_GOMME: ${DIARIZASYON_GOMME:-}
+      # mono kayıtta konuşmacı ayırma (src/modelleri_indir.py → modeller/diarizasyon); tam 2 kişi: aynı doğruluk,
+      # yarı süre (docs/olcumler.md, 2026-12-09)
+      DIARIZASYON_SEGMENT: ${DIARIZASYON_SEGMENT:-/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx}
+      DIARIZASYON_GOMME: ${DIARIZASYON_GOMME:-/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx}
+      DIARIZASYON_KISI: ${DIARIZASYON_KISI:-2}
+      ROL_MODEL_DIR: /modeller/rol-modeli
+      KONUSMACI_METIN_DIR: /modeller/konusmaci-metin
     volumes:
       - ${MODELLER_DIR:?MODELLER_DIR .env içinde tanımlanmalı}:/modeller:ro
-      - ${MIHU_DIR_HOST:?MIHU_DIR_HOST .env içinde tanımlanmalı}:/mihu:ro
       - sesler:/veri/sesler
       - ./data/bilou:/veri/bilou
     depends_on:

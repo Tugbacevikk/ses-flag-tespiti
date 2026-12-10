@@ -22,12 +22,14 @@ cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 
 
 ## Docker ile kurulum (sunucu)
 
-Tek komut: web (nginx) → API → Redis Streams → işçi × N → PostgreSQL. Modeller imaja girmez, klasörden bağlanır.
+Tek komut: web (nginx) → API → Redis Streams → işçi × N (Whisper + konuşmacı ayırma + flag modeli) → PostgreSQL.
+Modeller imaja girmez, `MODELLER_DIR` klasörü salt okunur bağlanır (içinde olması gerekenler `.env.docker.ornek`'te).
+Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat (aynı port).
 
 ```
 copy .env.docker.ornek .env      # şifre, API anahtarı, model klasörlerini yaz
 docker compose up -d --build
-docker compose up -d --scale isci=4   # işçi sayısı (her biri STT_IS_PARCACIGI çekirdek)
+docker compose up -d --scale isci=4   # işçi sayısı (çok işçide WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
 ```
 
 Arayüz: http://localhost:8080 (ilk istekte API anahtarını sorar). Kapasite ölçümü:

@@ -13,12 +13,13 @@ COPY src/ src/
 COPY backend/ backend/
 
 ENV PYTHONUNBUFFERED=1 \
-    MIHU_DIR=/mihu \
-    FLAG_MODEL_DIR=/modeller/flag-model \
+    MODELLER_KOK=/modeller \
+    STT_MOTORU=whisper \
+    WHISPER_CIHAZ=cpu \
     DEPO_DIR=/veri/sesler \
     VERI_DIR=/veri/bilou
 WORKDIR /app/backend
 EXPOSE 8001
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/saglik')" || exit 1
 CMD ["uvicorn", "flagapi.api:app", "--host", "0.0.0.0", "--port", "8001"]

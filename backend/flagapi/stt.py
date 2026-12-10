@@ -136,8 +136,11 @@ def ct2_klasor_tamamla(klasor: Path) -> None:
         hf = klasor.parent / klasor.name.removesuffix("-ct2") / "config.json"  # birleşik HF modeli yanındaysa
         if hf.exists():
             mel = json.loads(hf.read_text(encoding="utf-8")).get("num_mel_bins", 128)
-        yol.write_text(json.dumps({**ONISLEYICI_128, "feature_size": mel}, indent=2), encoding="utf-8")
-        log.info("preprocessor_config.json eklendi (%d mel): %s", mel, klasor)
+        try:
+            yol.write_text(json.dumps({**ONISLEYICI_128, "feature_size": mel}, indent=2), encoding="utf-8")
+            log.info("preprocessor_config.json eklendi (%d mel): %s", mel, klasor)
+        except OSError:  # salt okunur klasör (Docker'da /modeller :ro): bir kez yerelde çalıştırıp dosyayı yaz
+            log.error("preprocessor_config.json yazılamadı (salt okunur?): %s — model 80 mel sanabilir", klasor)
 
 
 def cuda_dll_yukle() -> None:

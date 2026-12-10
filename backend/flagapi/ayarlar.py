@@ -27,6 +27,13 @@ def _liste(ad: str, varsayilan: str) -> list[str]:
     return [x.strip().upper() for x in os.getenv(ad, varsayilan).split(",") if x.strip()]
 
 
+def modelleri_coz(deger: str) -> str:
+    """"a+b" parçalarından var olmayan göreli adları MODELLER_KOK (varsayılan: <kök>/modeller) altına bağlar."""
+    kok = Path(os.getenv("MODELLER_KOK", str(KOK / "modeller")))
+    return "+".join(x if Path(x).is_absolute() or Path(x).exists() else str(kok / x)
+                    for x in (p.strip() for p in deger.split("+")) if x)
+
+
 @dataclass
 class Ayarlar:
     # Veritabanı: SQLite (geliştirme) ya da postgresql+psycopg://kullanici:sifre@sunucu/vt
@@ -49,7 +56,9 @@ class Ayarlar:
     mihu_dir: str = field(default_factory=lambda: os.getenv("MIHU_DIR", str(KOK / "modeller" / "turkish-stt-66m-v2")))
     stt_is_parcacigi: int = field(default_factory=lambda: int(os.getenv("STT_IS_PARCACIGI", "2")))
     # Flag modeli (src/egit.py çıktısı). Yoksa sistem çalışır ama flag üretmez (model_surumu="yok").
-    flag_model_dir: str = field(default_factory=lambda: os.getenv("FLAG_MODEL_DIR", str(KOK / "modeller" / "flag-model")))
+    # "a+b" = iki modelin topluluğu. Parça yalnız bir ad ise (ör. flag-model-kendi-v4d) MODELLER_KOK altında aranır.
+    flag_model_dir: str = field(default_factory=lambda: modelleri_coz(
+        os.getenv("FLAG_MODEL_DIR", str(KOK / "modeller" / "flag-model"))))
     flag_onnx: str | None = field(default_factory=lambda: os.getenv("FLAG_ONNX", "model-int8.onnx") or None)
     # Stereo kayıtta kanal → konuşmacı rolü (santral ayarına göre değişebilir)
     kanal_rolleri: list[str] = field(default_factory=lambda: _liste("KANAL_ROLLERI", "MUSTERI,TEMSILCI"))
