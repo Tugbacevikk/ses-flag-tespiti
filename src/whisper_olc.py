@@ -91,8 +91,18 @@ def gercek_sesler(klasor: Path) -> list[tuple[np.ndarray, str]]:
     return out
 
 
-def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0) -> tuple[float, float]:
-    hata = toplam = 0
+def uydurma_say(dogru: str, tahmin: str, kelimeler: list[str]) -> int:
+    """Modelin söylenmemiş hâlde yazdığı ipucu kelimesi sayısı (kelime başıyla eşleşir: iptal → iptali).
+
+    Doğru metinde n kez geçen kelime tahminde m kez geçtiyse max(0, m - n) sayılır. İpucu yanlışlıkla
+    "iptal", "şikayet" gibi flag kelimeleri yazdırırsa yanlış flag'e yol açar; bu sayı onu gösterir."""
+    d, t = normal(dogru), normal(tahmin)
+    return sum(max(0, sum(w.startswith(k) for w in t) - sum(w.startswith(k) for w in d)) for k in kelimeler)
+
+
+def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0,
+        izle: list[str] | None = None) -> tuple[float, float, int]:
+    hata = toplam = uydurma = 0
     sure = 0.0
     for k, (x, dogru) in enumerate(sesler):
         t = time.time()
@@ -100,9 +110,14 @@ def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0) -> tup
         sure += time.time() - t
         h, n = wer(normal(dogru), normal(tahmin))
         hata, toplam = hata + h, toplam + n
+        if izle:
+            u = uydurma_say(dogru, tahmin, izle)
+            uydurma += u
+            if u:
+                print(f"    [uydurma ipucu kelimesi: {u}]", flush=True)
         if k < ornek_goster:
             print(f"    doğru : {dogru}\n    model : {tahmin}")
-    return 100 * hata / max(1, toplam), sure / max(1, len(sesler))
+    return 100 * hata / max(1, toplam), sure / max(1, len(sesler)), uydurma
 
 
 def main() -> None:
@@ -121,6 +136,7 @@ def main() -> None:
     if a.gercek:
         kosullar["gerçek"] = gercek_sesler(Path(a.gercek))
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
+    izle = normal(a.ipucu.replace(",", " ")) if a.ipucu else None
     denemeler = [(ad, None) for ad in a.modeller] + ([(ad, a.ipucu) for ad in a.modeller if ad != "mihu"]
                                                      if a.ipucu else [])
     for ad_, ipucu in denemeler:
@@ -131,16 +147,18 @@ def main() -> None:
             s = {}
             for kosul, sesler in kosullar.items():
                 print(f"  {kosul} ({len(sesler)} ses)", flush=True)
-                s[kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0)
-                print(f"    → WER %{s[kosul][0]:.1f} · {s[kosul][1]:.1f} sn/ses", flush=True)
+                s[kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0, izle)
+                ek = f" · uydurma ipucu kelimesi {s[kosul][2]}" if izle else ""
+                print(f"    → WER %{s[kosul][0]:.1f} · {s[kosul][1]:.1f} sn/ses{ek}", flush=True)
             sonuc[ad] = s
         except Exception as e:  # noqa: BLE001 — bir model bozuksa diğerlerinin sonucu kaybolmasın
             print(f"  HATA, bu model atlandı: {e}", flush=True)
-    print("\nWER % (düşük = iyi) · sn/ses")
+    print("\nWER % (düşük = iyi) · sn/ses" + (" · [uydurma ipucu kelimesi]" if izle else ""))
     ust = "".join(f"{k:>18}" for k in kosullar)
     print(f"{'model':<34}{ust}")
     for ad, s in sonuc.items():
-        print(f"{ad[-34:]:<34}" + "".join(f"{s[k][0]:>10.1f} ({s[k][1]:4.1f}s)" for k in kosullar))
+        print(f"{ad[-34:]:<34}" + "".join(f"{s[k][0]:>10.1f} ({s[k][1]:4.1f}s)" + (f" [{s[k][2]}]" if izle else "")
+                                         for k in kosullar))
 
 
 if __name__ == "__main__":
