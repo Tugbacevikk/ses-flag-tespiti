@@ -1,0 +1,102 @@
+"""Kendi modellerimizi GitHub Release'e yüklenecek zip dosyalarına paketler (yalnız çalışmak için gereken dosyalar).
+
+    python src/modelleri_paketle.py                 # → dist/modeller/*.zip + docs/modeller_listesi.json
+    python src/modelleri_paketle.py --dil-modeli    # temel Türkçe dil modelini de ekle (yeniden eğitim için)
+
+Sonra GitHub'da: Releases → "Draft a new release" → etiket: modeller-v1 → dist/modeller/ içindeki zip'leri sürükle →
+Publish. (GitHub Release'te dosya başına sınır 2 GiB; repo boyutuna sayılmaz.)
+docs/modeller_listesi.json'u commit'le: modelleri_indir.py indirdiği dosyanın özetini (sha256) onunla doğrular.
+
+Paketlenmeyenler: PyTorch ağırlıkları (çalışmada ONNX kullanılır), ara kayıtlar (checkpoint-*), eğitim verisi.
+Hazır (başkasının) modeller paketlenmez: modelleri_indir.py onları kendi kaynağından indirir.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parents[1]
+GITHUB_SINIR = 2 * 1024 ** 3  # Release dosyası başına
+
+# BERT türü modellerimiz (flag, rol, metinden konuşmacı): tokenizer + config + int8 ONNX + ayar dosyaları
+BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.txt",
+                  "tokenizer.model",
+                  "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json")
+MODELLER = {
+    "flag-model-kendi-v4d": BERT_DOSYALARI,
+    "flag-model-kendi-v4f": BERT_DOSYALARI,
+    "rol-modeli": BERT_DOSYALARI,
+    "konusmaci-metin": BERT_DOSYALARI,
+    "whisper-tel-ct2": None,  # None: klasördeki her dosya (CTranslate2: model.bin, config, tokenizer, preprocessor)
+}
+# --dil-modeli ile: sıfırdan eğittiğimiz Türkçe dil modeli (PyTorch ağırlığı gerekir: üstüne yeni model eğitmek için)
+DIL_MODELI = ("kendi-dil-modeli-v2-alan", ("config.json", "tokenizer.json", "tokenizer_config.json",
+                                           "special_tokens_map.json", "vocab.txt", "model.safetensors"))
+
+
+def ozet(yol: Path) -> str:
+    h = hashlib.sha256()
+    with yol.open("rb") as f:
+        while parca := f.read(1 << 20):
+            h.update(parca)
+    return h.hexdigest()
+
+
+def dosyalari_sec(klasor: Path, izinli: tuple[str, ...] | None) -> list[Path]:
+    if izinli is None:
+        return sorted(p for p in klasor.rglob("*") if p.is_file() and not p.name.startswith("."))
+    return [klasor / ad for ad in izinli if (klasor / ad).is_file()]
+
+
+def paketle(klasor: Path, izinli: tuple[str, ...] | None, cikti: Path) -> dict:
+    dosyalar = dosyalari_sec(klasor, izinli)
+    if not dosyalar:
+        raise FileNotFoundError(f"{klasor}: paketlenecek dosya yok")
+    zip_yol = cikti / f"{klasor.name}.zip"
+    # ONNX ve model.bin zaten sıkışmaz; STORED hızlı ve aynı boyutta
+    with zipfile.ZipFile(zip_yol, "w", compression=zipfile.ZIP_STORED) as z:
+        for p in dosyalar:
+            z.write(p, f"{klasor.name}/{p.relative_to(klasor).as_posix()}")
+    return {"ad": klasor.name, "dosya": zip_yol.name, "boyut": zip_yol.stat().st_size, "sha256": ozet(zip_yol),
+            "icerik": [p.relative_to(klasor).as_posix() for p in dosyalar]}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--modeller", type=Path, default=KOK / "modeller")
+    ap.add_argument("--cikti", type=Path, default=KOK / "dist" / "modeller")
+    ap.add_argument("--liste", type=Path, default=KOK / "docs" / "modeller_listesi.json")
+    ap.add_argument("--etiket", default="modeller-v1", help="GitHub Release etiketi")
+    ap.add_argument("--dil-modeli", action="store_true", help="temel Türkçe dil modelini de paketle")
+    a = ap.parse_args()
+
+    secim = dict(MODELLER)
+    if a.dil_modeli:
+        secim[DIL_MODELI[0]] = DIL_MODELI[1]
+    a.cikti.mkdir(parents=True, exist_ok=True)
+    kayitlar, eksik = [], []
+    for ad, izinli in secim.items():
+        klasor = a.modeller / ad
+        if not klasor.is_dir():
+            eksik.append(ad)
+            continue
+        k = paketle(klasor, izinli, a.cikti)
+        kayitlar.append(k)
+        uyari = "  ← 2 GiB'tan büyük, GitHub Release kabul etmez!" if k["boyut"] > GITHUB_SINIR else ""
+        print(f"{k['dosya']:<36} {k['boyut'] / 1024 ** 2:8.1f} MB  {len(k['icerik'])} dosya{uyari}")
+    a.liste.parent.mkdir(parents=True, exist_ok=True)
+    a.liste.write_text(json.dumps({"etiket": a.etiket, "modeller": kayitlar}, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+    print(f"\nliste: {a.liste}  (commit'le)\nzip'ler: {a.cikti}  (GitHub Release '{a.etiket}' olarak yükle)")
+    if eksik:
+        print("bulunamadı (atlandı):", ", ".join(eksik))
+    if any(k["boyut"] > GITHUB_SINIR for k in kayitlar):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
