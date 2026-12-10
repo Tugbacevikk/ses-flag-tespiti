@@ -26,9 +26,15 @@ def test_uzak_ya_da_farkli_tur_birlesmez():
     k = "rezalet bir hizmet bu salak şirket".split()
     et = ["U-SIKAYET", "O", "O", "O", "U-KUFUR", "O"]
     assert toparla(k, et) == et
-    k2 = "a b c d e".split()
+    k2 = "rezalet b c d berbat".split()
     et2 = ["U-SIKAYET", "O", "O", "O", "U-SIKAYET"]
     assert toparla(k2, et2) == et2
+
+
+def test_tek_kelimelik_kirinti_atilir():  # 10.12 test2: «işe», «geri», «sizden» yanlış alarmları
+    k = "hiç işe yaramıyor hemen geri ödeyin kapatın".split()
+    et = ["O", "U-SIKAYET", "O", "O", "U-IADE", "O", "U-IPTAL"]
+    assert toparla(k, et) == ["O", "O", "O", "O", "O", "O", "U-IPTAL"]
 
 
 def test_dolgu_kirintisi_atilir_gercek_tek_kelime_kalir():

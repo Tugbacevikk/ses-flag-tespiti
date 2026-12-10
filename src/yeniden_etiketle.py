@@ -23,7 +23,7 @@ from donustur import eski_bicim  # noqa: E402
 from gercek_etiketle import DISLA, GERCEK, sozluk_agi  # noqa: E402
 from uret import KISISEL_VERI, GunlukKotaDoldu, openai_llm, tekrarla, toplu_etiketle  # noqa: E402
 
-KURAL_SURUMU = "v3"  # v3: IADE türü eklendi
+KURAL_SURUMU = "v4"  # v3: IADE türü; v4: sorun açılışı, koşullu tehdit, rezalet→ŞİK, dolaylı iade/değişim
 
 # offenseval (tweet) verisinin siyaset/spor kısmı çağrı merkezi diline benzemiyor ve etiketleri tartışmalı
 # («teröristler» KÜFÜR mü?): eğitimden çıkarılır. Yalnız offenseval kaynağına uygulanır.

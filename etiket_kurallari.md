@@ -1,4 +1,4 @@
-# Etiket Kuralları (v2)
+# Etiket Kuralları (v4, 10.12.2026)
 
 Bu kurallar hem diyalog üreten LLM'e hem de elle kontrol yapan kişiye rehberdir.
 Model neyi öğreneceğini buradan öğrenir; belirsiz bir durum çıkarsa önce bu dosya güncellenir.
@@ -38,7 +38,9 @@ Müşterinin ürün, hizmet veya personelden memnuniyetsizliğini ya da yaşadı
 | Fatura itirazı | "faturama fazladan para yansımış" | ✅ SIKAYET |
 | Personel / süreç | "kaç kere aradım kimse ilgilenmedi" | ✅ SIKAYET |
 | Gecikmeye sitem | "siparişim 10 gün oldu", "bir haftadır bekliyorum" | ✅ SIKAYET |
-| Hizmeti kötüleme | "berbat bir hizmet", "kötü hizmet veriyorsunuz" | ✅ SIKAYET (KUFUR değil) |
+| Hizmeti kötüleme | "berbat bir hizmet", "kötü hizmet veriyorsunuz", "rezalet", "iki paralık hizmet" | ✅ SIKAYET (KUFUR değil, K-020) |
+| Sorun bildiren açılış (v4) | "fatura konusunda bir sorunum var", "poliçemde bi sıkıntı var", "buzdolabım çalışmıyor" | ✅ SIKAYET (K-018) |
+| Çözülmeyen sorun | "denedim hâlâ aynı", "işlem tamamlanamadı diyor" | ✅ SIKAYET |
 | Bilgi sorusu | "faturam ne zaman gelir?" | ❌ O |
 | Destek talebi (memnuniyetsizlik yok) | "modemi nasıl resetlerim?" | ❌ O |
 
@@ -50,6 +52,7 @@ Müşterinin bir hizmeti, aboneliği veya siparişi sonlandırma isteği, niyeti
 | Doğrudan talep | "aboneliğimi iptal etmek istiyorum" | ✅ IPTAL |
 | Kapatma / sonlandırma | "hattımı kapatın" | ✅ IPTAL |
 | Tehdit | "böyle giderse başka operatöre geçerim" | ✅ IPTAL |
+| Koşullu tehdit (v4) | "bir daha böyle olursa başka yere geçerim", "yoksa kesin iptal ederim" | ✅ IPTAL, koşul dahil (K-019) |
 | İptal niyetli soru | "iptal edersem ceza öder miyim?" | ✅ IPTAL |
 | Durum sorusu (niyet yok) | "siparişim iptal mi oldu?" | ❌ O |
 | Hukuki tehdit | "sizi mahkemeye vereceğim", "tüketici hakem heyetine gideceğim" | ❌ IPTAL değil → ✅ SIKAYET |
@@ -62,6 +65,8 @@ Müşterinin **para ya da ürün iadesi talebi veya niyeti**. Öbek cümleciktir
 | Para iadesi talebi | "paramı iade edin", "fazla çekilen ücreti geri istiyorum" | ✅ IADE |
 | Ürün iadesi niyeti | "ürünü iade etmek istiyorum" | ✅ IADE |
 | İadeye yönelik soru | "iade edersem param ne zaman yatar?" | ✅ IADE |
+| Dolaylı talep (v4) | "o da iade edilmeli", "hemen geri ödeyin", "iade yaparsanız bakarım" | ✅ IADE (K-021) |
+| Değişim talebi (v4) | "ürünün değiştirilmesini istiyorum", "yenisiyle değiştirin" | ✅ IADE (K-022) |
 | İadenin yapılmamasına sitem | "iade ettim param hala yatmadı" | ❌ IADE değil → ✅ SIKAYET |
 | Genel bilgi sorusu | "iade politikanız nedir?" | ❌ O |
 | Tamamlanmış iade | "geçen ay iade ettim, sorun yok" | ❌ O |
@@ -76,8 +81,9 @@ Küfür, hakaret ve aşağılayıcı ifadeler (hafif hakaretler dahil). Çoğunl
 |---|---|---|
 | Küfür | (küfürlü kelimeler) | ✅ KUFUR |
 | Doğrudan hakaret | "salak", "aptal" | ✅ KUFUR |
-| Hafif hakaret | "beceriksizsiniz", "rezalet" | ✅ KUFUR |
-| Sert ama hakaret değil | "berbat bir hizmet" | ❌ → SIKAYET |
+| Hafif hakaret (kişiye/kuruma) | "beceriksizsiniz", "rezilsiniz", "salak sistem" | ✅ KUFUR |
+| Beddua | "Allah belanı versin" | ✅ KUFUR (K-017) |
+| Hizmeti/ürünü kötüleme | "berbat bir hizmet", "rezalet", "dandik", "iki paralık" | ❌ → SIKAYET (K-020) |
 
 ## Çakışma
 

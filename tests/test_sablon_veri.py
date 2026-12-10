@@ -13,5 +13,5 @@ def test_sablon_gecerli_ve_baglamli():
         assert t["id"][:-3] == m["id"][:-3] and m["id"].endswith("_01")
         assert len(m["tokenler"]) == len(m["etiketler"])
     turler = {e.split("-", 1)[1] for m in s[1::2] for e in m["etiketler"] if e != "O"}
-    assert turler == {"SIKAYET"}
+    assert turler == {"SIKAYET", "IPTAL", "IADE"}  # v4: koşullu tehdit, kısa emir, dolaylı iade/değişim
     assert any(set(m["etiketler"]) == {"O"} for m in s[1::2])  # olumlu cevaplar flag'siz

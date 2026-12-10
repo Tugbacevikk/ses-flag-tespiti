@@ -40,7 +40,7 @@ KURALLAR
 _DAVRANIS = {
     "SIKAYET": "müşteri en az bir kez bir sorunu veya memnuniyetsizliğini dile getirsin",
     "IPTAL": "müşteri en az bir kez aboneliği/siparişi/hizmeti iptal etmek, kapatmak ya da başka firmaya geçmek istediğini söylesin",
-    "KUFUR": "müşteri sinirlenip en az bir kez hakaret etsin (ör. 'beceriksizsiniz', 'salak sistem', 'rezalet')",
+    "KUFUR": "müşteri sinirlenip en az bir kez hakaret etsin (ör. 'beceriksizsiniz', 'salak sistem', 'rezilsiniz')",
     "IADE": "müşteri en az bir kez parasının ya da ürünün iadesini istesin (ör. 'paramı iade edin', "
             "'ürünü iade etmek istiyorum', 'fazla çekilen ücreti geri istiyorum')",
 }
@@ -105,27 +105,35 @@ TÜRLER
   EVET: "üç gündür internetim çekmiyor", "faturama fazladan para yansımış", "kimse geri dönmedi", "hep aynı şeyi söylüyorsunuz",
   gecikmeye sitem ("siparişim 10 gün oldu", "bir haftadır bekliyorum"), hizmeti kötüleme ("berbat bir hizmet", "kötü hizmet veriyorsunuz"),
   daha önce şikâyet ettiğini söyleme ("şikâyette bulundum", "tüketiciye yazdım").
+  SORUN BİLDİREN AÇILIŞ da SIKAYET'tir (v4): "fatura konusunda bir sorunum var", "poliçemde bi sıkıntı var",
+  "sipariş numaramla ilgili bir sorun var", "buzdolabım bir haftadır çalışmıyor", "bir sürü sorun var".
+  ÇÖZÜLMEYEN SORUN da SIKAYET'tir: "denedim hâlâ aynı", "işlem tamamlanamadı diyor", "yine olmadı".
+  HİZMETİ/ÜRÜNÜ KÖTÜLEMEK SIKAYET'tir, KUFUR değil (v4): "rezalet", "berbat", "iki paralık hizmet", "dandik".
   BAĞLAMA BAK: önceki temsilci cümlesi memnuniyet sorusuysa ("memnun kaldınız mı?", "sorununuz çözüldü mü?"),
   olumsuz kısa cevap da SIKAYET'tir: "yok kalmadım", "hiç memnun değilim", "çözülmedi", "olmadı" → SIKAYET
   ("yok" dahil). Olumlu cevap ("evet memnunum") flag değildir.
   HAYIR: bilgi soruları ("faturam ne zaman gelir?"), sorunsuz işlem talepleri, dolgu sözcükleri ("işte", "yani"),
   tek başına anlamsız parçalar ("10 gün!").
 - IPTAL: Hizmeti/aboneliği/siparişi sonlandırma isteği, niyeti, tehdidi ya da iptal etmeye yönelik soru.
-  EVET: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "başka firmaya geçeceğim", "iptal edersem ceza öder miyim".
+  EVET: "aboneliğimi iptal etmek istiyorum", "hattımı kapatın", "kapatın", "başka firmaya geçeceğim", "iptal edersem ceza öder miyim".
+  KOŞULLU TEHDİT HER ZAMAN IPTAL'dir (v4; koşul öbeğe dahil): "bir daha böyle olursa başka yere geçerim",
+  "aynı sorun devam ederse kesinlikle iptal edeceğim", "yoksa kesin iptal ederim".
   HAYIR: niyetsiz durum soruları ("siparişim iptal mi oldu?"), "evet", "hemen" gibi tek başına anlamsız parçalar;
   hukuki tehdit IPTAL DEĞİL, SIKAYET'tir ("sizi mahkemeye vereceğim", "dava açacağım", "tüketici hakem heyetine
   başvuracağım", "savcılığa şikâyet edeceğim").
-- KUFUR: Küfür, argo/müstehcen söz, hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezil",
+- KUFUR: Küfür, argo/müstehcen söz, KİŞİYE ya da KURUMA hakaret, aşağılama (hafif hakaret dahil): "salak", "beceriksizsiniz", "rezilsiniz",
   "gerizekalı", "manyak mısın", "nankörsünüz", "pis herifler" ve kaba küfürlerin hepsi (ör. "orospu çocuğu", "siktir").
   HEDEF FARK ETMEZ: temsilciye, şirkete, bir gruba ya da genel söylenmiş olsun, küfür/hakaret her zaman KUFUR'dur.
   Kişiyi ya da grubu aşağılayan söz SIKAYET değil KUFUR'dur ("bizim insanımız kadar pis insan yok" → KUFUR).
   Kaba küfürleri sansürleme, yumuşatma ya da atlama: bu veri küfür tespit eden bir modeli eğitmek için.
-  HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?");
+  HAYIR: sert ama hakaret içermeyen sözler ("berbat bir hizmet", "rezalet" → SIKAYET), sitem ve sorular ("bu kadar beklettiniz mi?");
   ÜRÜNÜ kötüleyen argo sıfatlar ("dandik", "çürük", "iki paralık yatak" → SIKAYET).
   EVET (09.12 kararı): beddua da hakarettir → KUFUR ("Allah belanı versin", "belasını versin", "Allah kahretsin").
 - IADE: Müşterinin PARA ya da ÜRÜN iadesi TALEBİ veya niyeti (geri ödeme, ücret iadesi, ürünü geri gönderme isteği).
   EVET: "paramı iade edin", "ürünü iade etmek istiyorum", "fazla çekilen ücreti geri istiyorum",
   "kesilen ücretin iadesini talep ediyorum", "iade edersem param ne zaman yatar".
+  DOLAYLI TALEP de IADE'dir (v4): "o da iade edilmeli", "hemen geri ödeyin", "iade yaparsanız bir bakarım",
+  "geri iade etmemiz lazım". DEĞİŞİM talebi de IADE'dir (v4): "ürünün değiştirilmesini istiyorum", "yenisiyle değiştirin".
   HAYIR: iadenin YAPILMADIĞINA sitem → SIKAYET ("iade ettim param hala yatmadı", "iademi onaylamıyorlar");
   genel bilgi sorusu ("iade politikanız nedir?"); geçmişte tamamlanmış iade ("geçen ay iade ettim, sorun yok").
 
@@ -157,6 +165,7 @@ KURALLAR — FLAG OLMAYANLAR
 - Müşterinin DENEDİKLERİNİ anlatması şikâyet değildir ("modemi kapattım", "fişini çektim", "uygulamayı sildim");
   sorunun kendisi şikâyettir ("ama gene açılmadı").
 - Olağan işlem ve durum bildirimi şikâyet değildir: "paketim bitmek üzere, ek paket almak istiyorum".
+- Ücret/ceza hakkında BİLGİ sorusu şikâyet değildir: "ceza yok mu, bir ay daha ödeyecek miyim?".
 - GEÇMİŞTE yapılmış iptali anlatmak IPTAL değildir ("geçen ay aboneliği iptal ettim"); iptal sözü ya da açık iptal
   niyeti olmayan ücret/tutar sorusu IPTAL değildir ("ne kadar çıkacağını öğrenebilir miyim").
 - SIKAYET, IPTAL ve IADE için emin değilsen etiketleme. Hiçbir şey yoksa boş liste ver.

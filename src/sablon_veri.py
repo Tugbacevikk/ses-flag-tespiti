@@ -4,6 +4,13 @@
    Olumlu cevap → flag yok (model her kısa cevabı şikâyet sanmasın).
 2. Ürünü argo sıfatla kötüleme → ŞİKAYET, KÜFÜR değil ("öyle dandik bir yatak").
 3. Daha önce şikâyet ettiğini söyleme → ŞİKAYET ("şikâyette bulundum").
+v4 kuralları (10.12, test2 hata çözümlemesi; K-018…K-022):
+4. Sorun bildiren açılış → ŞİKAYET ("fatura konusunda bir sorunum var", "poliçemde bi sıkıntı var").
+5. Çözülmeyen sorun → ŞİKAYET ("denedim hâlâ aynı", "işlem tamamlanamadı diyor").
+6. Koşullu iptal tehdidi → İPTAL, koşul dahil ("bir daha böyle olursa başka yere geçerim"); kısa emir "kapatın".
+7. Dolaylı iade ve değişim → İADE ("o da iade edilmeli", "yenisiyle değiştirin").
+8. Hizmeti kötüleme → ŞİKAYET, KÜFÜR değil ("rezalet", "iki paralık hizmet").
+9. Ücret/iptal/iade BİLGİ sorusu → flag yok ("ceza yok mu", "iade politikanız nedir").
 
 Gemini bu kalıpları ya hiç etiketlemedi ya da halk ağzında bozuk Türkçe yazdı; şablon verisi az ama temiz.
 Her örnek iki sıralık bir "diyalog": temsilci (bağlam) + müşteri; bağlamlı model önceki sırayı görür.
@@ -75,6 +82,37 @@ def satir(sid: str, konusmaci: str, onek: str, obek: str, sonek: str, tur: str |
             "etiketler": ["O"] * len(on) + et + ["O"] * len(so), "kaynak": "sablon"}
 
 
+KONULAR = ["fatura", "poliçem", "siparişim", "internetim", "hattım", "kartım", "aboneliğim", "kargom", "modemim",
+           "hesabım", "ödemem", "faturam", "randevum", "sigortam"]
+SORUN_ACILIS = ["{k} ile ilgili bir sorunum var", "{k} konusunda bir sorun var", "{k} ile ilgili bi sıkıntı var",
+                "{k} da bir sorun var", "{k} ile ilgili bir problem yaşıyorum", "bir sürü sorun var",
+                "{u} bir haftadır çalışmıyor", "{u} çalışmıyor", "{u} bozuldu", "{k} hâlâ gelmedi",
+                "{k} ile ilgili sorun yaşıyorum"]
+ACILIS_BAGLAM = ["İyi günler, müşteri hizmetleri, nasıl yardımcı olabilirim?", "Merhaba, size nasıl yardımcı olabilirim?",
+                 "İyi günler, ben Ayşe, sorununuz nedir?", "Hoş geldiniz, nasıl yardımcı olabilirim?"]
+ACILIS_ONEK = ["merhaba", "aleyküm selam", "iyi günler", "selam", "merhaba ben ahmet", "kızım", "evladım", ""]
+DENEME_SORU = ["Modemi yeniden başlatmayı denediniz mi?", "Uygulamayı kapatıp açtınız mı?",
+               "Tekrar denediniz mi?", "Ayarları kontrol ettiniz mi?"]
+COZULMEDI = ["denedim hâlâ aynı", "yaptım ama hâlâ aynı", "hâlâ olmuyor", "işlem tamamlanamadı diyor",
+             "yine aynı hata çıkıyor", "denedim ama yine olmadı", "hâlâ bağlanmıyor"]
+KOSUL = ["bir daha böyle olursa", "aynı sorun devam ederse", "bu böyle giderse", "bir daha olursa",
+         "yine olursa", "düzelmezse", "bu hafta içinde çözülmezse"]
+TEHDIT = ["başka yere geçerim", "kesin iptal ederim", "aboneliği kapatırım", "başka firmaya geçeceğim",
+          "hattımı taşırım", "üyeliğimi iptal ederim", "sözleşmeyi feshederim"]
+KAPAT_SORU = ["Hesabınızı kapatmamı mı istiyorsunuz?", "Aboneliğinizi sonlandırayım mı?", "Hattınızı kapatalım mı?"]
+KAPAT_CEVAP = ["kapatın", "evet kapatın", "iptal edin", "evet iptal edin", "kapatın gitsin"]
+IADE_BAGLAM = ["Fazla çekilen tutarı kontrol ettim.", "Ürününüzle ilgili kaydınızı açtım.",
+               "Hatalı tahsilatı görüyorum.", "Siparişiniz hasarlı gelmiş, anlıyorum."]
+IADE_DOLAYLI = ["o da iade edilmeli", "fazla çekilen tutar geri ödenmeli", "hemen geri ödeyin",
+                "iade yaparsanız bir bakarım", "paranın geri yatırılması lazım", "o ücret iade edilsin",
+                "ürünün değiştirilmesini istiyorum", "yenisiyle değiştirin", "bunu değiştirmenizi istiyorum",
+                "değişim yapın", "ürünü yenisiyle değiştirmek istiyorum"]
+HIZMET_KOTU = ["rezalet", "bu ne rezalet", "rezalet bir hizmet", "berbat bir hizmet", "iki paralık hizmet",
+               "hizmetiniz berbat", "tam bir rezalet"]
+BILGI_SORU = ["ceza yok mu", "bir ay daha ödeyecek miyim", "iade politikanız nedir", "siparişim iptal mi oldu",
+              "faturam ne zaman gelir", "taahhüt ne zaman bitiyor", "iade ne kadar sürer acaba"]
+
+
 def uret(adet: int, tohum: int) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
@@ -86,21 +124,58 @@ def uret(adet: int, tohum: int) -> list[dict]:
         out.append(satir(f"{did}_00", "TEMSILCI", "", soru, "", None))
         out.append(satir(f"{did}_01", "MUSTERI", onek, obek, sonek, tur))
 
-    for _ in range(int(adet * 0.35)):  # olumsuz cevap → şikâyet
+    def memnun_olumsuz():
         if r.random() < 0.65:
             soru, cevap = r.choice(MEMNUN_SORU), r.choice(MEMNUN_OLUMSUZ)
         else:
             soru, cevap = r.choice(COZUM_SORU), r.choice(COZUM_OLUMSUZ)
         diyalog(soru, r.choice(ONEK), cevap, r.choice(SONEK), "SIKAYET")
-    for _ in range(int(adet * 0.25)):  # olumlu cevap → flag yok
+
+    def olumlu():
         diyalog(r.choice(MEMNUN_SORU + COZUM_SORU), r.choice(ONEK), r.choice(OLUMLU), r.choice(SONEK), None)
-    for _ in range(int(adet * 0.25)):  # argo sıfatla kötüleme → şikâyet (küfür değil)
+
+    def argo():
         u, s = r.choice(URUNLER), r.choice(SIFATLAR)
         diyalog(r.choice(GENEL_BAGLAM), r.choice(ONEK), r.choice(KALIPLAR).format(u=u, s=s, r=r.choice(SORUNLAR)),
                 r.choice(SONEK), "SIKAYET")
-    for _ in range(adet - int(adet * 0.35) - int(adet * 0.25) * 2):  # şikâyet ettim → şikâyet
-        diyalog(r.choice(GENEL_BAGLAM), r.choice(SIKAYET_ONCE), r.choice(SIKAYET_ETTIM), r.choice(SONEK),
+
+    def sikayet_ettim():
+        diyalog(r.choice(GENEL_BAGLAM), r.choice(SIKAYET_ONCE), r.choice(SIKAYET_ETTIM), r.choice(SONEK), "SIKAYET")
+
+    def sorun_acilis():
+        obek = r.choice(SORUN_ACILIS).format(k=r.choice(KONULAR), u=r.choice(URUNLER))
+        diyalog(r.choice(ACILIS_BAGLAM), r.choice(ACILIS_ONEK), obek, r.choice(["", "dinleyin lütfen", "yardım edin"]),
                 "SIKAYET")
+
+    def cozulmedi():
+        diyalog(r.choice(DENEME_SORU), r.choice(["evet", "", "yaptım", "ya"]), r.choice(COZULMEDI), r.choice(SONEK),
+                "SIKAYET")
+
+    def kosullu():
+        diyalog(r.choice(GENEL_BAGLAM + ["Sorunu çözmek için ekibimizi yönlendiriyorum."]),
+                r.choice(["tamam ama", "bakın", "", "hadi ya"]), f"{r.choice(KOSUL)} {r.choice(TEHDIT)}",
+                r.choice(SONEK), "IPTAL")
+
+    def kapat():
+        diyalog(r.choice(KAPAT_SORU), "", r.choice(KAPAT_CEVAP), r.choice(["", "lütfen", "bir daha aramayın"]),
+                "IPTAL")
+
+    def iade():
+        diyalog(r.choice(IADE_BAGLAM), r.choice(["ayrıca", "", "bakın", "tamam"]), r.choice(IADE_DOLAYLI),
+                r.choice(SONEK), "IADE")
+
+    def hizmet_kotu():
+        diyalog(r.choice(GENEL_BAGLAM), r.choice(ONEK), r.choice(HIZMET_KOTU), r.choice(SONEK), "SIKAYET")
+
+    def bilgi():
+        diyalog(r.choice(GENEL_BAGLAM), r.choice(["", "peki", "bir de"]), r.choice(BILGI_SORU), "", None)
+
+    # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
+    paylar = [(memnun_olumsuz, 0.17), (olumlu, 0.12), (argo, 0.10), (sikayet_ettim, 0.06), (sorun_acilis, 0.14),
+              (cozulmedi, 0.08), (kosullu, 0.10), (kapat, 0.04), (iade, 0.08), (hizmet_kotu, 0.04), (bilgi, 0.07)]
+    for f, pay in paylar:
+        for _ in range(round(adet * pay)):
+            f()
     for x in out:
         if r.random() < 0.6:
             x["tokenler"] = [t.replace("â", "a").replace("î", "i").replace("û", "u") for t in x["tokenler"]]
@@ -110,7 +185,7 @@ def uret(adet: int, tohum: int) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
-    ap.add_argument("--adet", type=int, default=600, help="diyalog (her biri temsilci + müşteri sırası)")
+    ap.add_argument("--adet", type=int, default=1200, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
     a = ap.parse_args()
     satirlar = uret(a.adet, a.tohum)

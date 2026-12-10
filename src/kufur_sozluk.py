@@ -14,7 +14,7 @@ KOKLER = {
     "siktir", "sikeyim", "sikim", "sikik", "sikerim", "sikicem", "amk", "aq", "amina", "amuna", "aminakoyim",
     "orospu", "pic", "yarrak", "yarak", "got", "gotveren", "gotunu", "bok", "boktan", "ibne", "pezevenk",
     "kahpe", "kaltak", "pust", "gavat", "dangalak", "gerizekali", "salak", "aptal", "embesil", "beyinsiz",
-    "serefsiz", "haysiyetsiz", "ahlaksiz", "pislik", "rezil", "geber", "defol", "avanak", "anani", "ananin",
+    "serefsiz", "haysiyetsiz", "ahlaksiz", "pislik", "rezilsiniz", "geber", "defol", "avanak", "anani", "ananin",
     "manyak", "ahmak", "hiyar", "hayvan herif", "it oglu", "kopek oglu",
     "ulan", "lan",  # argo hitap; etiket kuralında KÜFÜR (09.12: halk ağzı verisinde etiketsiz kaldı, model unuttu)
     # beddua = hakaret (09.12 kararı, K-017); STT "belasında" gibi yazabiliyor

@@ -136,3 +136,20 @@ gerçek çağrılarda mihu'dan belirgin iyi çıktı → backend varsayılanı `
 "Allah belanı versin", "belasını versin", "Allah kahretsin" firmaya/temsilciye yöneldiğinde hakarettir; işaretlenmeli
 (proje sahibi kararı). Etiket kuralı değişti (önce "beddua tek başına küfür değil"), kufur_sozluk'e eklendi; mevcut veri
 `kufur_tamamla.py` ile güncellenir. Model (v4d+v4f) bunları zaten çoğunlukla KÜFÜR buluyordu.
+
+## K-018 … K-022 Etiket kuralları v4 (10.12.2026)
+
+Yeni üretilmiş 30 test diyaloğunda (diyaloglar_test2, eğitimde hiç görülmedi) model belirgin düştü (ŞİKAYET esnek F1
+0,69, İPTAL 0,74). Hata çözümlemesi (`karsilastir.py --hepsi --hatalar`): yanlış alarmların yaklaşık yarısında
+model haklıydı (LLM etiketi eksik), kaçırmaların çoğu da kuralların belirsiz olduğu kalıplardı. Proje sahibi kararları:
+
+- **K-018** Sorun bildiren açılış ("fatura konusunda bir sorunum var", "poliçemde bi sıkıntı var") → ŞİKAYET.
+- **K-019** Koşullu iptal tehdidi ("bir daha böyle olursa başka yere geçerim") → İPTAL, koşul öbeğe dahil.
+- **K-020** Hizmeti/ürünü kötüleme ("rezalet", "berbat", "iki paralık", "dandik") → ŞİKAYET; KÜFÜR yalnız kişiye/kuruma
+  hakaret ve küfür ("beceriksizsiniz", "rezilsiniz", "salak"). Sözlükten "rezil" kökü çıkarıldı ("rezilsiniz" kaldı).
+- **K-021** Dolaylı iade isteği ("o da iade edilmeli", "hemen geri ödeyin") → İADE.
+- **K-022** Değişim talebi ("ürünün değiştirilmesini istiyorum") → İADE (çağrı merkezinde iade ve değişim aynı süreç).
+
+Uygulama: `etiket_kurallari.md` v4, `prompts.py` (etiketleme), `sablon_veri.py` (kesin etiketli kalıp örnekleri:
+1200 diyalog), `toparla.py` (tek kelimelik kırıntı: yalnız kendi başına flag olabilen kelimeler kalır),
+`yeniden_etiketle.py` KURAL_SURUMU v4. Eğitim ve test verisi yeni kurallarla yeniden etiketlenir; v5 bunlarla eğitilir.
