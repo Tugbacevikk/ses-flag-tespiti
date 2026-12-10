@@ -159,3 +159,9 @@ Uygulama: `etiket_kurallari.md` v4, `prompts.py` (etiketleme), `sablon_veri.py` 
 Altın test2'de (elle, v4 kuralları) v5+v4f, v4d+v4f'yi geçti: ŞİKAYET 0,77 → 0,82, KÜFÜR 0,93 → 1,00, kaçırılan
 46 → 39, İPTAL/İADE eşit (docs/olcumler.md). `FLAG_MODEL_DIR=flag-model-kendi-v5+flag-model-kendi-v4f`.
 Release `modeller-v1` v5'i içermez; nihai model seçilince `modeller-v2` yayınlanır.
+
+## K-024 Arka uç flag modeli v6+v4f (10.12.2026)
+
+v6+v4f, v5+v4f'yi altın test2'de (İPTAL 0,78 → 0,85, İADE 0,79 → 0,90, kaçırılan 39 → 30) ve seçimde kullanılmayan
+Whisper testinde (İPTAL 0,75 → 0,83, İADE 0,78 → 0,85) geçti. `FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f`.
+Nihai ölçüm görülmemiş test3 ile yapılacak; modeller-v2 release'i bu modelle.

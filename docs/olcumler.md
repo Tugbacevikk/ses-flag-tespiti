@@ -253,3 +253,20 @@ açılışları/koşullu tehditler etiketsiz), Whisper testi başa baş. Karar: 
 Kalan zayıflıklar: «iptal» kelimesi geçmeyen gitme niyeti ("başka bankaya geçmeyi düşünüyorum", "bir daha sizden
 almam") ŞİKAYET ya da hiç; sorun açılışlarının bir kısmı ("hata veriyor", "fatura çok yüksek çıkmış"); şikâyet
 sonundaki kısa iade talebi. → şablon v6 (2000 diyalog). test2 artık geliştirme seti; nihai ölçüm görülmemiş test3 ile.
+
+## v6 — şablon v6 (gitme niyeti, sorun açılışı, şikâyet+talep, olumsuz kalıplar) — 10.12.2026
+
+v6 = v5 komutu + `--ek-egitim sablon_v6.jsonl` (2000 diyalog); 9,9 dk, 6. epokta erken durdu. Eşikler: v6+v4f
+ŞİK +1,0 · İPT +1,25 · KÜF −1,0 · İADE +0,25.
+
+| Esnek F1 | Altın test2: v5+v4f* | **v6+v4f*** | Whisper testi (bağımsız): v5+v4f* | **v6+v4f*** |
+|---|---|---|---|---|
+| ŞİKAYET | 0,82 | 0,82 | 0,76 | 0,76 |
+| İPTAL | 0,78 | **0,85** | 0,75 | **0,83** |
+| KÜFÜR | 1,00 | 1,00 | 0,78 | 0,77 |
+| İADE | 0,79 | **0,90** | 0,78 | **0,85** |
+| cümle / kaçırılan | %75 / 39 | **%77 / 30** | %75 / 134 | %76 / **121** |
+
+Eski temiz test (eski kurallarla etiketli): ŞİK 0,72 → 0,70, İPT 0,84 → 0,88, İADE 0,93 → 0,90. İyileşme altın
+setin dışında (Whisper testi model seçiminde kullanılmadı) da görüldüğü için ezber değil. Karar: arka uç **v6+v4f** (K-024).
+Kalan: sorun açılışlarının bir kısmı ("poliçemde bi sıkıntı var"), dolaylı gitme ("bir daha bu firmadan hizmet almayacağım").
