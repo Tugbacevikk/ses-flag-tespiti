@@ -45,6 +45,24 @@ def skorla(satirlar: list[dict], tahminler: list[list[str]]) -> dict:
             "yanlis": yanlis, "kacan": kacan}
 
 
+def hatalari_yaz(satirlar: list[dict], tahminler: list[list[str]], adet: int) -> None:
+    """Yanlış alarm ve kaçırılan öbekler, cümle ve bir önceki sıra (bağlam) ile: hata çözümlemesi için."""
+    yanlis, kacan = [], []
+    for x, et in zip(satirlar, tahminler):
+        g, t = bilou_to_spans(x["tokenler"], x["etiketler"]), bilou_to_spans(x["tokenler"], et)
+        k = karsilastir(g, t)
+        cumle, onceki = " ".join(x["tokenler"]), " ".join(x.get("baglam") or [])[-120:]
+        yanlis += [(y, g, cumle, onceki, x["id"]) for y in k["yanlis_alarm"]]
+        kacan += [(y, t, cumle, onceki, x["id"]) for y in k["kacirilan"]]
+    for baslik, liste in (("YANLIŞ ALARM (model buldu, doğru cevapta yok)", yanlis),
+                          ("KAÇIRILAN (doğru cevapta var, model bulmadı)", kacan)):
+        print(f"\n=== {baslik}: {len(liste)} ===")
+        for y, diger, cumle, onceki, kimlik in liste[:adet]:
+            diger_s = "; ".join(f"{d['tur']}:{d['metin']}" for d in diger) or "—"
+            print(f"[{kimlik}] {y['tur']}: «{y['metin']}»\n   cümle : {cumle}\n   önceki: …{onceki}\n"
+                  f"   {'doğru cevapta' if 'ALARM' in baslik else 'model'}: {diger_s}")
+
+
 def main() -> None:
     from tahmin import model_ac
 
@@ -56,18 +74,23 @@ def main() -> None:
     ap.add_argument("--baglam-veri", nargs="*",
                     help="bağlamlı modeller için önceki sıraların aranacağı dosyalar (varsayılan: --veri). Gürültülü "
                          "test dosyasında temsilci sıraları yok: asıl diyalog dosyalarını ver.")
+    ap.add_argument("--hepsi", action="store_true",
+                    help="bolum.json'a bakma, verideki bütün müşteri cümlelerini test et (eğitimde HİÇ kullanılmamış "
+                         "yeni bir test dosyası için, ör. diyaloglar_test2)")
+    ap.add_argument("--hatalar", type=int, default=0,
+                    help="ilk modelin bu kadar yanlış alarm ve kaçırılan örneğini (bağlamıyla) yaz")
     a = ap.parse_args()
 
     bolum = json.loads((Path(a.modeller[0].split("+")[0]) / "bolum.json").read_text(encoding="utf-8"))
     tum = [s for y in a.veri for s in oku(y)]
     kaynak = [s for y in a.baglam_veri for s in oku(y)] if a.baglam_veri else tum
     baglam_ekle(tum, 30, kaynak=kaynak)  # her model kendi bağlam uzunluğunu keser; bağlamsız model kullanmaz
-    satirlar = [s for s in tum if bolum.get(diyalog_id(s["id"])) == "test"
+    satirlar = [s for s in tum if (a.hepsi or bolum.get(diyalog_id(s["id"])) == "test")
                 and s.get("konusmaci", "MUSTERI") == "MUSTERI"]
     satirlar = [x for x in (satiri_cevir(s) for s in satirlar) if x["tokenler"]]
     if not satirlar:
         sys.exit("test cümlesi yok (bolum.json bu veriyle mi üretildi?)")
-    for m in [x for y in a.modeller[1:] for x in y.split("+")]:
+    for m in [x for y in (a.modeller if a.hepsi else a.modeller[1:]) for x in y.split("+")]:
         b = Path(m) / "bolum.json"
         if b.exists():
             diger = json.loads(b.read_text(encoding="utf-8"))
@@ -85,6 +108,8 @@ def main() -> None:
             tahmin += model.etiketle([s["tokenler"] for s in parca], baglamlar=[s["baglam"] for s in parca])
         ms = 1000 * (time.perf_counter() - t0) / len(satirlar)
         sonuc[m] = {**skorla(satirlar, tahmin), "ms": ms}
+        if a.hatalar and m == a.modeller[0]:
+            hatalari_yaz(satirlar, tahmin, a.hatalar)
 
     adlar = ["+".join(Path(x).name for x in m.split("+")) + ("*" if (Path(m.split("+")[0]) / (
         "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "") for m in a.modeller]
