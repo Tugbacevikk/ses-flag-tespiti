@@ -274,3 +274,17 @@ def test_yodas_metinleri_test_videolari_ve_sarkilar_atilir():
                 "CCCCCCCCCCC-00002 ♪ şarkı sözü ♪ la la", "DDDDDDDDDDD-00003 kısa", "bozuk"]
     m = yodas_metinleri(satirlar, {"BBBBBBBBBBB"})
     assert m == {"AAAAAAAAAAA-00001": "merhaba bu bir deneme cümlesi"}
+
+
+def test_dislanan_videolar_iki_kaynak(tmp_path):
+    import json as _j
+
+    from whisper_egit import dislanan_videolar
+
+    b = tmp_path / "bulunan.jsonl"
+    b.write_text(_j.dumps({"video": "AAAAAAAAAAA"}) + "\n" + _j.dumps({"video": ""}) + "\n", encoding="utf-8")
+    liste = tmp_path / "liste.txt"
+    liste.write_text("# yorum\nBBBBBBBBBBB\n\n", encoding="utf-8")
+    assert dislanan_videolar(b, liste) == {"AAAAAAAAAAA", "BBBBBBBBBBB"}
+    assert dislanan_videolar(tmp_path / "yok.jsonl", liste) == {"BBBBBBBBBBB"}
+    assert dislanan_videolar(tmp_path / "yok.jsonl", tmp_path / "yok.txt") == set()

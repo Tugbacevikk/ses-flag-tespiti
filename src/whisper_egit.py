@@ -122,13 +122,32 @@ def yodas_metinleri(satirlar, dislanan_videolar: set[str], en_az_kelime: int = 3
     return out
 
 
-def dislanan_videolar(yol: Path = KOK / "data" / "yodas" / "bulunan.jsonl") -> set[str]:
-    """STT/flag testinde kullanılan YODAS videoları: eğitime girmez (aynı konuşmacı/kanal sızmasın)."""
+DISLANAN_DOSYA = KOK / "degerlendirme" / "stt_gercek_videolar.txt"  # repoda: Kaggle'da bulunan.jsonl yok
+
+
+def dislanan_videolar(yol: Path = KOK / "data" / "yodas" / "bulunan.jsonl",
+                      liste: Path = DISLANAN_DOSYA) -> set[str]:
+    """STT/flag testinde kullanılan YODAS videoları: eğitime girmez (aynı konuşmacı/kanal sızmasın).
+    Yerelde bulunan.jsonl'dan, Kaggle'da repodaki video kimliği listesinden okunur (ikisi birleşir)."""
     import json
 
-    if not yol.exists():
-        return set()
-    return {json.loads(l).get("video", "") for l in yol.read_text(encoding="utf-8").splitlines() if l.strip()}
+    out: set[str] = set()
+    if yol.exists():
+        out |= {json.loads(l).get("video", "") for l in yol.read_text(encoding="utf-8").splitlines() if l.strip()}
+    if liste.exists():
+        out |= {l.strip() for l in liste.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
+    out.discard("")
+    return out
+
+
+def dislanan_yaz(liste: Path = DISLANAN_DOSYA) -> int:
+    """bulunan.jsonl'daki video kimliklerini repodaki listeye yazar (yalnız 11 karakterlik YouTube kimliği)."""
+    v = sorted(dislanan_videolar(liste=Path("/yok")))
+    if not v:
+        raise SystemExit("data/yodas/bulunan.jsonl bulunamadı ya da boş")
+    liste.write_text("# STT/flag testinde kullanılan YODAS videoları (whisper_egit.py bunları eğitime almaz)\n"
+                     + "\n".join(v) + "\n", encoding="utf-8")
+    return len(v)
 
 
 def yodas_oku(paket_sayisi: int, alt_kume: str = "tr000", en_cok_sn: float = 29.0, en_az_sn: float = 1.0,
@@ -343,7 +362,15 @@ def main() -> None:
     ap.add_argument("--yodas-paket", type=int, default=0,
                     help="GERÇEK konuşma: YODAS tr000'dan bu kadar ses paketi (~1 GB, birkaç bin kesit) ekle; 0 = yok")
     ap.add_argument("--tohum", type=int, default=7)
+    ap.add_argument("--dislanan-yaz", action="store_true",
+                    help="test videolarının kimliklerini degerlendirme/stt_gercek_videolar.txt'ye yaz ve çık")
     a = ap.parse_args()
+    if a.dislanan_yaz:
+        print(f"{dislanan_yaz()} video → {DISLANAN_DOSYA}")
+        return
+    if a.yodas_paket and not dislanan_videolar():
+        raise SystemExit("YODAS eğitimi için test videoları listesi yok (degerlendirme/stt_gercek_videolar.txt): "
+                         "test videoları eğitime sızar. Yerelde: python src/whisper_egit.py --dislanan-yaz")
 
     import torch
     from transformers import Trainer, TrainingArguments
