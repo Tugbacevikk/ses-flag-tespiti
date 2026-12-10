@@ -24,7 +24,7 @@ evet hayır yok var tamam peki efendim bir iki her hiç şey falan filan
 TEK_KELIME = set("""
 rezalet berbat rezil felaket skandal olmadı olmuyor çözülmedi giderilmedi kalmadım değilim bozuk çalışmıyor
 yok hayır gelmedi yatmadı çekmiyor dandik çürük kalitesiz kapatın kapatsın iptal kapatıyorum vazgeçtim
-iade iadesini
+iade iadesini bıktım bıkmıştım yeter usandım
 """.split())
 
 
