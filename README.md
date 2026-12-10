@@ -1,109 +1,148 @@
 # Ses Flag Tespiti
 
-Çağrı kayıtlarını metne çevirip içinde **şikâyet, iptal ve küfür** tespit eden sistem.
-Flag tespiti için BILOU etiketleme ile kendi modelimizi (BERTurk) eğitiyoruz.
-Eğitim verisi LLM ile sentetik olarak üretiliyor.
+Çağrı merkezi kayıtlarını metne çevirip müşteri sözlerinde **şikâyet, iptal isteği, küfür ve iade isteği** geçen yerleri
+**kelime düzeyinde** işaretleyen (flag) sistem. Ekran kartı gerekmez; analiz, işlemcide kaydın kendi süresinden kısa sürer.
 
-## Akış
+- **Flag modeli tamamen bizim:** Türkçe dil modeli (60,4 M parametre) sıfırdan eğitildi; flag modeli onun üstüne
+  BILOU etiketlemeyle, LLM ile üretilip kurallarla etiketlenmiş çağrı diyaloglarından eğitildi.
+- **Ses tanıma:** açık kaynak Whisper large-v3-turbo, telefon hattını taklit eden bozmayla Common Voice Türkçe üzerinde
+  ince ayarlı (`whisper-tel`): telefon sesinde hata %63,9 → %43,3.
+- **Konuşmacı:** stereo kayıtta kanal = kişi; mono kayıtta konuşmacı ayırma + rol modeli (kim müşteri, kim temsilci).
+- **Uygulama:** FastAPI + kuyruk + veritabanı, inceleme arayüzü, toplu işleme, Docker ile tek komutta kurulum.
 
 ```
-LLM → etiketli diyalog (data/raw)  →  BILOU (data/bilou)  →  BERTurk eğitimi
-                     ↓ (sonraki adım)
-                Piper TTS → ses → Whisper → STT hatalı metin
+ses (wav/mp3/…) → whisper-tel (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol
+                → flag modeli (v4d+v4f topluluğu, önceki satırla bağlamlı) → veritabanı → arayüz / CSV / API
 ```
 
-## Backend
+Ölçümler: [docs/olcumler.md](docs/olcumler.md) · Kararlar ve gerekçeleri: [docs/kararlar.md](docs/kararlar.md) ·
+Etiketleme kuralları: [etiket_kurallari.md](etiket_kurallari.md) · Lisanslar: [NOTICE.md](NOTICE.md)
 
-`backend/` klasöründe (FastAPI + SQLite/PostgreSQL + Redis Streams, STT: mihu). Ayrıntılar: [backend/README.md](backend/README.md), kararlar: [docs/kararlar.md](docs/kararlar.md)
+## Kurulum (yerel, Windows / Linux)
+
+Python 3.11+, ffmpeg (mp3/m4a/amr için) ve Node.js 20+ (arayüz) gerekir.
 
 ```bash
-cd backend && pip install -r requirements.txt && uvicorn flagapi.api:app --port 8001
+git clone https://github.com/Tugbacevikk/ses-flag-tespiti && cd ses-flag-tespiti
+python -m venv .venv && .venv\Scripts\activate          # Linux: source .venv/bin/activate
+pip install -r backend/requirements.txt
+python src/modelleri_indir.py                            # ~1,3 GB: kendi modellerimiz (GitHub Release) + konuşmacı ayırma
 ```
+
+`backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
+
+```
+FLAG_MODEL_DIR=flag-model-kendi-v4d+flag-model-kendi-v4f
+DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
+DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
+DIARIZASYON_KISI=2
+STT_IS_PARCACIGI=8
+```
+
+Çalıştırma (iki ayrı pencere):
+
+```bash
+cd backend && python -m uvicorn flagapi.api:app --port 8001     # API (8000'i kullanma)
+cd web && npm install && npm run dev                            # arayüz: http://localhost:5173
+```
+
+Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v4d+flag-model-kendi-v4f`,
+`stt_motoru` `whisper:whisper-tel-ct2` olmalı.
 
 ## Docker ile kurulum (sunucu)
 
-Tek komut: web (nginx) → API → Redis Streams → işçi × N (Whisper + konuşmacı ayırma + flag modeli) → PostgreSQL.
-Modeller imaja girmez, `MODELLER_DIR` klasörü salt okunur bağlanır (içinde olması gerekenler `.env.docker.ornek`'te).
-Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat (aynı port).
+web (nginx) → API → Redis Streams kuyruğu → işçi × N → PostgreSQL. Modeller imaja girmez; `MODELLER_DIR` klasörü
+salt okunur bağlanır. Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat (aynı port).
 
 ```
-copy .env.docker.ornek .env      # şifre, API anahtarı, model klasörlerini yaz
+python src/modelleri_indir.py
+copy .env.docker.ornek .env      # POSTGRES_SIFRE, MODELLER_DIR (ve sunucuda API_ANAHTARI) yaz
 docker compose up -d --build
-docker compose up -d --scale isci=4   # işçi sayısı (çok işçide WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
+docker compose up -d --scale isci=4   # yük artınca işçi sayısı (WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
 ```
 
-Arayüz: http://localhost:8080 (ilk istekte API anahtarını sorar). Kapasite ölçümü:
-`python src/yuk_testi.py data/ses --adet 40 --esz 8 --api http://localhost:8001` (API_ANAHTARI ortam değişkeniyle).
+Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/saglik` (Redis modunda `ayar` ve `son_analiz`).
+
+## Kullanım
+
+- **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
+  işaretlenir, kaçan flag "Eksik flag ekle" ile eklenir, satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
+  yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar.
+- **Toplu işleme:** `python src/toplu_isle.py D:\kayitlar` → klasördeki bütün sesleri işler, sonuçlar veritabanında ve
+  `D:\kayitlar\flag_sonuclari\cagrilar.csv` + `flagler.csv` (Excel'de açılır).
+- **API:** `POST /api/calls` (yükle) · `GET /api/calls/{id}` · `/transcript` · `/flags` · `POST /api/calls/{id}/flagle`
+  (yeni modelle yeniden flagle) · `POST /api/reviews` · `GET /api/reports/summary` · `GET /api/saglik`.
+
+Desteklenen ses: wav, mp3, flac, ogg, opus, m4a, aac, amr, webm, wma, 3gp, mp4 (en çok 200 MB). Stereo kayıtta varsayılan
+sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin kopyasıysa mono sayılır.
+
+## Önemli ayarlar (`backend/.env` ya da ortam değişkeni)
+
+| Ayar | Varsayılan | Anlamı |
+|---|---|---|
+| `FLAG_MODEL_DIR` | `modeller/flag-model` | Flag modeli; `a+b` iki modelin topluluğu; yalnız ad verilirse `modeller/` altında aranır |
+| `STT_MOTORU` | `whisper` | `whisper` · `mihu` · `yok` |
+| `WHISPER_MODEL` | `modeller/whisper-tel-ct2` (yoksa large-v3-turbo) | faster-whisper model klasörü |
+| `WHISPER_ISIN` | `2` | beam: 5 biraz daha doğru, daha yavaş |
+| `DIARIZASYON_KISI` | `0` | mono kayıtta konuşmacı sayısı; `2` aynı doğrulukta 2 kat hızlı |
+| `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
+| `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
+| `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
+| `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
+| `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi (0 = süresiz) |
+
+## Sonuçlar (özet)
+
+| Ölçüm | Sonuç |
+|---|---|
+| Flag modeli, temiz metin (esnek F1) | ŞİKAYET 0,68 · İPTAL 0,89 · KÜFÜR 0,93 · İADE 0,90 |
+| Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,74 · İPTAL 0,81 · KÜFÜR 0,81 · İADE 0,82 |
+| Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
+| Hız (i5-11400H, ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 · stereo RTF 0,04 · flag modeli 0,15 sn/çağrı |
+
+Sınırlar: eğitim verisi yapay (LLM); çok gürültülü seste STT kelimeyi bozunca flag kaçar; mono kayıtta 2'den fazla kişi
+ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir. Ayrıntı ve tablolar: [docs/olcumler.md](docs/olcumler.md).
+
+## Modeller
+
+Kendi modellerimiz GitHub Release'te ([modeller-v1](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v1));
+`src/modelleri_indir.py` indirir ve sha256 ile doğrular ([docs/modeller_listesi.json](docs/modeller_listesi.json)).
+
+| Model | Ne | Boyut |
+|---|---|---|
+| `flag-model-kendi-v4d`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
+| `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper (CTranslate2 int8) | 781 MB |
+| `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
+| `kendi-dil-modeli-v2-alan` | Sıfırdan eğitilmiş Türkçe dil modeli (yeni model eğitmek için) | 231 MB |
+
+Hazır modeller kendi kaynağından indirilir: konuşmacı ayırma (pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0).
+Yeni sürüm yayınlamak: `python src/modelleri_paketle.py --dil-modeli` → zip'leri yeni etiketle Release'e yükle →
+`docs/modeller_listesi.json`'u commit'le.
+
+## Modeli yeniden üretmek (özet sıra)
+
+1. Dil modeli: `src/dil_modeli.py` (Vikipedi + altyazı metni, bütün kelime maskeleme).
+2. Veri: `src/uret.py` (LLM diyalog + etiket; `--halk-agzi`, `--tur IADE`…) → `src/tekillestir.py` →
+   `src/kufur_tamamla.py` → `src/takviye.py` → `src/donustur.py` (BILOU); `src/sablon_veri.py` (yalnız eğitime);
+   `src/ses_uret.py` + `src/stt_veri.py` (Whisper biçiminde metin).
+3. Flag modeli: `src/egit.py --baglam 15 --ek-egitim <şablon>` → `src/onnx_cevir.py` → `src/esik_ayarla.py`.
+4. Whisper: `src/whisper_egit.py --ct2` (Kaggle T4; `--yodas-paket` ile gerçek konuşma).
+5. Ölçüm: `src/karsilastir.py` (metin), `src/whisper_olc.py` (STT), `src/uctan_uca.py` (ses), `src/gercek_olc.py`
+   (arayüzde incelenmiş gerçek çağrılar), `src/konusmaci_olc.py` (konuşmacı).
+
+Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --help`).
 
 ## Güvenlik ve KVKK
 
 - **Kimlik:** `API_ANAHTARI` (tam yetki) ve `OKUR_ANAHTARI` (yalnız okuma). Tanımsızsa API açık çalışır (yalnız geliştirme).
 - **Maskeleme:** söylenen numara dizileri (kart, TC, telefon, IBAN) ve e-postalar metne yazılmadan `[NUMARA]`/`[EPOSTA]` olur.
 - **Saklama:** ses `SES_SAKLAMA_GUN` (30), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
+- Gerçek çağrı kayıtları, veri ve modeller repoya girmez (`.gitignore`).
 
-## Arayüz
-
-`web/` klasöründe (React + Vite + TS). Ayrıntılar: [web/README.md](web/README.md)
-
-```bash
-cd web && npm install && npm run dev
-```
-
-## Aşama 1: Veri üretimi
+## Testler
 
 ```bash
-pip install -r requirements.txt
-python -m pytest -q tests
-
-# LLM ayarı (OpenAI uyumlu her API olur; varsayılan yerel Ollama)
-export LLM_BASE_URL=http://localhost:11434/v1
-export LLM_MODEL=qwen2.5:14b
-export LLM_API_KEY=ollama
-
-python src/uret.py --adet 20                 # data/raw/diyaloglar.jsonl
-python src/donustur.py                       # data/bilou/veri.jsonl + sorunlu.jsonl
+python -m pytest -q tests            # veri, eğitim hattı, ölçüm araçları
+cd backend && python -m pytest -q    # API, kuyruk, STT, konuşmacı
+cd web && npm test                   # arayüz yardımcıları
 ```
-
-- `uret.py` kaldığı yerden devam eder; tekrar çalıştırınca yeni diyalogları dosyanın sonuna ekler.
-- `sorunlu.jsonl`: LLM'in verdiği flag metni konuşmada birebir bulunamayan sıralar. Eğitime girmez, elle bakılır.
-
-## Aşama 2: Model eğitimi
-
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu126   # GPU için
-pip install -r requirements-egitim.txt
-
-python src/egit.py --veri data/bilou/veri_kontrollu.jsonl --cikti modeller/berturk-v1
-python src/onnx_cevir.py modeller/berturk-v1          # model.onnx + model-int8.onnx
-python src/hiz_testi.py modeller/berturk-v1 --veri data/bilou/veri_kontrollu.jsonl
-python src/tahmin.py modeller/berturk-v1 "aboneliğimi iptal edin" --onnx model-int8.onnx
-```
-
-- Veri diyalog bazında bölünür (%80 eğitim, %10 doğrulama, %10 test); aynı diyalog iki kümeye düşmez.
-- Ölçüt: `seqeval` ile BILOU şemasında, öbek bazında (strict) F1. Sonuçlar `metrikler.json` içinde.
-- Daha küçük bir model denemek için: `--model <huggingface-adı>`.
-- `hiz_testi.py`: PyTorch / ONNX fp32 / ONNX int8 için tek cümle gecikmesi, toplu verim ve F1.
-
-## Dosyalar
-
-| Dosya | Görev |
-|---|---|
-| `etiket_kurallari.md` | Neye SIKAYET / IPTAL / KUFUR denir |
-| `src/senaryo.py` | Sektör, müşteri tipi, flag kombinasyonu seçer (tuzak diyaloglar dahil) |
-| `src/prompts.py` | LLM prompt'ları |
-| `src/uret.py` | LLM'den diyalog üretir |
-| `src/bilou.py` | Flag öbeklerini BILOU'ya ve geri çevirir |
-| `src/donustur.py` | Ham veriyi eğitim verisine çevirir, rapor verir |
-| `src/etiketler.py` | Modelin 13 etiketi (O + B/I/L/U × 3 tür) |
-| `src/egit.py` | Flag modelini eğitir ve test eder |
-| `src/onnx_cevir.py` | Modeli ONNX'e çevirir, int8'e sıkıştırır, doğrular |
-| `src/tahmin.py` | Modeli çalıştırır (`FlagModeli`, backend de bunu kullanacak) |
-| `src/hiz_testi.py` | Hız ve doğruluk karşılaştırması |
-| `src/degerlendir.py` | Katı + esnek ölçüm, kaçırılan / yanlış alarm / sınır farkı örnekleri |
-| `src/uctan_uca.py` | Seslendirilmiş çağrılarla sistemin uçtan uca ölçümü (WER + flag) |
-| `src/stt_bicimi.py` | Etiketli metni mihu çıktısı biçimine çevirir |
-| `src/ses_uret.py` | Diyalogları çağrı kaydı gibi seslendirir (Seslen TTS, stereo, G.711) + doğru cevap |
-| `web/` | Arayüz: Ses Analizi + Veri İnceleme |
-| `backend/` | API, kuyruk, ses → kanal → mihu → flag modeli hattı |
-| `docs/kararlar.md` | Mimari kararlar ve gerekçeleri |
-| `src/gercek_indir.py` | Gerçek insan yazısı veri setlerini indirir |
