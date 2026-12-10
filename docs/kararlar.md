@@ -153,3 +153,9 @@ model haklıydı (LLM etiketi eksik), kaçırmaların çoğu da kuralların beli
 Uygulama: `etiket_kurallari.md` v4, `prompts.py` (etiketleme), `sablon_veri.py` (kesin etiketli kalıp örnekleri:
 1200 diyalog), `toparla.py` (tek kelimelik kırıntı: yalnız kendi başına flag olabilen kelimeler kalır),
 `yeniden_etiketle.py` KURAL_SURUMU v4. Eğitim ve test verisi yeni kurallarla yeniden etiketlenir; v5 bunlarla eğitilir.
+
+## K-023 Arka uç flag modeli v5+v4f (10.12.2026)
+
+Altın test2'de (elle, v4 kuralları) v5+v4f, v4d+v4f'yi geçti: ŞİKAYET 0,77 → 0,82, KÜFÜR 0,93 → 1,00, kaçırılan
+46 → 39, İPTAL/İADE eşit (docs/olcumler.md). `FLAG_MODEL_DIR=flag-model-kendi-v5+flag-model-kendi-v4f`.
+Release `modeller-v1` v5'i içermez; nihai model seçilince `modeller-v2` yayınlanır.

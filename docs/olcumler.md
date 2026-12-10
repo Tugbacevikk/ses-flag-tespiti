@@ -230,3 +230,26 @@ T4'te eğitildi. Common Voice test, 50 ses, işlemci:
 Karar: geçilmedi (kural: en çok 2–3 puan kötüleşme + belirgin hız). %22–36 hız için hata 3,5 kat arttı; telefon
 sesinde tekrar sanrısı ("yüzyıldır, yüzyıldır") görüldü. Kodlayıcının yarısını geri kazandırmak çok daha uzun eğitim
 ister; mono kayıtta asıl darboğaz konuşmacı ayırma olduğu için (DIARIZASYON_KISI=2 ile yarıya indi) hız orada kazanıldı.
+
+## Etiket kuralları v4, v5 ve altın test seti — 10.12.2026
+
+Yeni üretilen 30 test diyaloğunda (test2) model düştü; hata çözümlemesi LLM etiketlerinin eksik/tutarsız olduğunu
+gösterdi (ŞİKAYET'lerin ~¼'ü, İPTAL'lerin ~⅓'ü etiketsiz). Kurallar v4'e güncellendi (K-018…K-022), test2 elle
+v4 kurallarıyla etiketlendi (`degerlendirme/diyaloglar_test2_altin.jsonl`; 166 müşteri cümlesi: ŞİK 95 · İPT 40 ·
+İADE 17 · KÜF 12). v5 = v4d verisi + kesin düzeltme (kötüleme KÜFÜR→ŞİK, 77 öbek) + şablon v4 (1200), aynı komut
+(7,5 dk). Eşikler esik_ayarla ile.
+
+| Altın test2 (esnek F1) | v4d+v4f* | v5* | **v5+v4f*** |
+|---|---|---|---|
+| ŞİKAYET | 0,77 | 0,79 | **0,82** |
+| İPTAL | 0,78 | 0,77 | 0,78 |
+| KÜFÜR | 0,93 | 1,00 | **1,00** |
+| İADE | 0,79 | 0,79 | 0,79 |
+| cümle düzeyi doğru | %72 | %73 | **%75** |
+| yanlış alarm / kaçırılan | 18 / 46 | 12 / 46 | 15 / **39** |
+
+Eski testler (v4 düzeltmeli): temiz ŞİK 0,68 → 0,72, İPT 0,89 → 0,84 (eski test eski kurallarla etiketli: sorun
+açılışları/koşullu tehditler etiketsiz), Whisper testi başa baş. Karar: arka uç **v5+v4f** (K-023).
+Kalan zayıflıklar: «iptal» kelimesi geçmeyen gitme niyeti ("başka bankaya geçmeyi düşünüyorum", "bir daha sizden
+almam") ŞİKAYET ya da hiç; sorun açılışlarının bir kısmı ("hata veriyor", "fatura çok yüksek çıkmış"); şikâyet
+sonundaki kısa iade talebi. → şablon v6 (2000 diyalog). test2 artık geliştirme seti; nihai ölçüm görülmemiş test3 ile.

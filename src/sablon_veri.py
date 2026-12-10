@@ -11,6 +11,10 @@ v4 kuralları (10.12, test2 hata çözümlemesi; K-018…K-022):
 7. Dolaylı iade ve değişim → İADE ("o da iade edilmeli", "yenisiyle değiştirin").
 8. Hizmeti kötüleme → ŞİKAYET, KÜFÜR değil ("rezalet", "iki paralık hizmet").
 9. Ücret/iptal/iade BİLGİ sorusu → flag yok ("ceza yok mu", "iade politikanız nedir").
+v6 (10.12, altın test2 hataları): «iptal» kelimesi geçmeyen gitme niyeti İPTAL'dir ("başka bankaya geçmeyi düşünüyorum",
+"bir daha sizden almam", "sizden vazgeçiyorum"); şikâyet cümlesinin SONUNDAKİ kısa talep ayrı öbektir
+("ürün bozuk çıktı, iade istiyorum hemen" → ŞİKAYET + İADE); sorun açılışları daha çeşitli; olumsuz kalıp
+("kapatmak istemiyorum", "beni rahatsız etmeyin") flag değildir.
 
 Gemini bu kalıpları ya hiç etiketlemedi ya da halk ağzında bozuk Türkçe yazdı; şablon verisi az ama temiz.
 Her örnek iki sıralık bir "diyalog": temsilci (bağlam) + müşteri; bağlamlı model önceki sırayı görür.
@@ -109,6 +113,23 @@ IADE_DOLAYLI = ["o da iade edilmeli", "fazla çekilen tutar geri ödenmeli", "he
                 "değişim yapın", "ürünü yenisiyle değiştirmek istiyorum"]
 HIZMET_KOTU = ["rezalet", "bu ne rezalet", "rezalet bir hizmet", "berbat bir hizmet", "iki paralık hizmet",
                "hizmetiniz berbat", "tam bir rezalet"]
+FIRMALAR = ["bankaya", "platforma", "operatöre", "firmaya", "şirkete", "uygulamaya", "siteye", "sigorta şirketine"]
+GITME = ["başka bir {f} geçmeyi düşünüyorum", "başka {f} geçeceğim", "başka bir {f} geçiyorum",
+         "bir daha sizden alışveriş yapmam", "bir daha bu firmadan hizmet almayacağım", "bir daha sizi tercih etmem",
+         "sizden vazgeçiyorum", "sizden vazgeçmek zorunda kalıyorum", "bir daha gelmem", "ben de bir daha gelmeyeyim",
+         "hizmetinizi istemiyorum artık", "bu hizmetten vazgeçmek istiyorum", "aboneliği bırakacağım",
+         "sözleşmeyi yenilemeyeceğim", "bir daha asla sizden almam"]
+SORUN_ACILIS2 = ["{x} hata veriyor", "{x} sürekli hata veriyor", "fatura çok yüksek çıkmış", "faturam çok yüksek geldi",
+                 "bu tutar çok yüksek görünüyor", "bu ay fatura fazla gelmiş", "{x} açılmıyor", "{x} donuyor",
+                 "ödeme yapamıyorum", "kartım çekmiyor", "siparişimde bir sorun var", "hesabımda bir sorun var",
+                 "bir sürü sorun var", "bir sorun yaşıyorum", "işlem tamamlanamadı diyor", "{x} bağlanmıyor"]
+NESNE = ["uygulama", "uygulamanız", "internet", "modem", "site", "telefon", "sistem", "ekran", "televizyon"]
+SIKAYET_KISA = ["ürün hatalı çıktı", "ürün bozuk geldi", "kargo hâlâ gelmedi", "fazla ücret çekilmiş",
+                "paket eksik geldi", "cihaz çalışmıyor"]
+TALEP_IADE = ["iade istiyorum hemen", "paramı geri istiyorum", "iade edin", "ücretimi iade edin"]
+TALEP_IPTAL = ["iptal edin", "kapatın", "aboneliğimi iptal edin"]
+OLUMSUZ_O = ["kapatmak istemiyorum", "iptal etmek istemiyorum", "beni rahatsız etmeyin", "bir daha aramayın lütfen",
+             "iade istemiyorum sadece bilgi almak istiyorum", "hesabımı kapatmayın"]
 BILGI_SORU = ["ceza yok mu", "bir ay daha ödeyecek miyim", "iade politikanız nedir", "siparişim iptal mi oldu",
               "faturam ne zaman gelir", "taahhüt ne zaman bitiyor", "iade ne kadar sürer acaba"]
 
@@ -167,12 +188,38 @@ def uret(adet: int, tohum: int) -> list[dict]:
     def hizmet_kotu():
         diyalog(r.choice(GENEL_BAGLAM), r.choice(ONEK), r.choice(HIZMET_KOTU), r.choice(SONEK), "SIKAYET")
 
+    def gitme():
+        diyalog(r.choice(GENEL_BAGLAM + ["Sorunu çözmeye çalışıyoruz.", "Size bir indirim sunabilirim."]),
+                r.choice(["bakın", "", "yok", "hayır", "zaten", "vallahi"]),
+                r.choice(GITME).format(f=r.choice(FIRMALAR)), r.choice(SONEK), "IPTAL")
+
+    def acilis2():
+        diyalog(r.choice(ACILIS_BAGLAM), r.choice(ACILIS_ONEK + ["acele ediyorum", "bakın"]),
+                r.choice(SORUN_ACILIS2).format(x=r.choice(NESNE)),
+                r.choice(["", "ne yapacağız", "yardım edin", "bir bakar mısınız"]), "SIKAYET")
+
+    def sikayet_talep():  # şikâyet + sondaki kısa talep: iki ayrı öbek
+        nonlocal n
+        sik, tur = r.choice(SIKAYET_KISA), r.choice(["IADE", "IPTAL"])
+        talep = r.choice(TALEP_IADE if tur == "IADE" else TALEP_IPTAL)
+        did = f"sab_{n:05d}"
+        n += 1
+        out.append(satir(f"{did}_00", "TEMSILCI", "", r.choice(ACILIS_BAGLAM), "", None))
+        a = satir(f"{did}_01", "MUSTERI", r.choice(["", "şey", "bakın"]), sik, "", "SIKAYET")
+        b = satir("", "", "", talep, "", tur)
+        out.append({**a, "tokenler": a["tokenler"] + b["tokenler"], "etiketler": a["etiketler"] + b["etiketler"]})
+
+    def olumsuz():
+        diyalog(r.choice(GENEL_BAGLAM + ["Hesabınızı kapatmamı ister misiniz?"]), r.choice(["", "yok", "hayır"]),
+                r.choice(OLUMSUZ_O), "", None)
+
     def bilgi():
         diyalog(r.choice(GENEL_BAGLAM), r.choice(["", "peki", "bir de"]), r.choice(BILGI_SORU), "", None)
 
     # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
-    paylar = [(memnun_olumsuz, 0.17), (olumlu, 0.12), (argo, 0.10), (sikayet_ettim, 0.06), (sorun_acilis, 0.14),
-              (cozulmedi, 0.08), (kosullu, 0.10), (kapat, 0.04), (iade, 0.08), (hizmet_kotu, 0.04), (bilgi, 0.07)]
+    paylar = [(memnun_olumsuz, 0.12), (olumlu, 0.09), (argo, 0.07), (sikayet_ettim, 0.04), (sorun_acilis, 0.09),
+              (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
+              (gitme, 0.09), (acilis2, 0.10), (sikayet_talep, 0.06), (olumsuz, 0.05)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -185,7 +232,7 @@ def uret(adet: int, tohum: int) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
-    ap.add_argument("--adet", type=int, default=1200, help="diyalog (her biri temsilci + müşteri sırası)")
+    ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
     a = ap.parse_args()
     satirlar = uret(a.adet, a.tohum)
