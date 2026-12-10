@@ -25,7 +25,8 @@ GITHUB_SINIR = 2 * 1024 ** 3  # Release dosyası başına
 # BERT türü modellerimiz (flag, rol, metinden konuşmacı): tokenizer + config + int8 ONNX + ayar dosyaları
 BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.txt",
                   "tokenizer.model",
-                  "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json")
+                  "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json",
+                  "egitim_komutu.json", "metrikler.json")
 MODELLER = {
     "flag-model-kendi-v4d": BERT_DOSYALARI,
     "flag-model-kendi-v4f": BERT_DOSYALARI,

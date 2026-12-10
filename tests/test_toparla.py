@@ -43,3 +43,12 @@ def test_dolgu_kirintisi_atilir_gercek_tek_kelime_kalir():
     assert toparla(k, et) == ["O"] * 4
     assert toparla(k, ["O", "U-SIKAYET", "O", "O"]) == ["O", "U-SIKAYET", "O", "O"]
     assert toparla(k, ["O", "O", "O", "U-KUFUR"]) == ["O", "O", "O", "U-KUFUR"]
+
+
+def test_kural_v4_kotuleme_sikayet_olur():
+    from kural_v4_duzelt import duzelt
+
+    s = {"tokenler": "bu rezalet salak sistem hiç çalışmıyor".split(),
+         "etiketler": ["O", "U-KUFUR", "U-KUFUR", "O", "B-SIKAYET", "L-SIKAYET"]}
+    y, n = duzelt(s)
+    assert n == 1 and y["etiketler"] == ["O", "U-SIKAYET", "U-KUFUR", "O", "B-SIKAYET", "L-SIKAYET"]

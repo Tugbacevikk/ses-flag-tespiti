@@ -207,6 +207,11 @@ def main() -> None:
     if not kumeler["egitim"] or not kumeler["dogrulama"]:
         sys.exit("Eğitim ya da doğrulama kümesi boş: daha fazla veri gerekli.")
     (cikti / "bolum.json").write_text(json.dumps(bolum, ensure_ascii=False, indent=1), encoding="utf-8")
+    # yeniden üretilebilirlik: modelin hangi komut ve veriyle eğitildiği model klasöründe kalır
+    (cikti / "egitim_komutu.json").write_text(json.dumps(
+        {"komut": "python " + " ".join(sys.argv), "ayarlar": vars(args),
+         "sira_sayisi": {k: len(v) for k, v in kumeler.items()}}, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForTokenClassification.from_pretrained(
