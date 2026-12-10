@@ -24,3 +24,9 @@ data/ses_gurultu*/
 data/raporlar/
 data/whisper/
 whisper_sonuc.txt
+dist/
+data/ses_*/
+data/youtube_*/
+data/stt_gercek/
+data/toplu_sonuc/
+flag_sonuclari/
