@@ -216,3 +216,17 @@ eşikler toplu_esikler.json (ŞİK +0,25 · İPT −0,25 · KÜF 0 · İADE −1
 Gerçek çağrı cümleleri (7): v4b 2 · v4d 6 · v4f 7 · **topluluk 7**. Süre: topluluk cümle başına ~10–12 ms (çağrı başına
 <1 sn). Karar: arka uç **v4d+v4f** (K-016 güncellendi): gerçek çağrı dilinde tam, kaçırılan en az, küfürde öğretmen düzeyi;
 bedeli Whisper testinde yanlış alarm (75 → 93), arayüzde düzeltilebilir.
+
+## Whisper damıtma denemesi (whisper-tel16) — 10.12.2026
+
+whisper-tel'in kodlayıcısı 32 → 16 katmana budandı, whisper-tel öğretmen olarak bilgi damıtmayla (KL, T=2) Kaggle
+T4'te eğitildi. Common Voice test, 50 ses, işlemci:
+
+| Model | WER temiz | WER telefon | sn/ses |
+|---|---|---|---|
+| whisper-tel-ct2 | **13.1** | **43.3** | 7.1 / 8.6 |
+| whisper-tel16-ct2 | 47.1 | 72.5 | 5.5 / 5.5 |
+
+Karar: geçilmedi (kural: en çok 2–3 puan kötüleşme + belirgin hız). %22–36 hız için hata 3,5 kat arttı; telefon
+sesinde tekrar sanrısı ("yüzyıldır, yüzyıldır") görüldü. Kodlayıcının yarısını geri kazandırmak çok daha uzun eğitim
+ister; mono kayıtta asıl darboğaz konuşmacı ayırma olduğu için (DIARIZASYON_KISI=2 ile yarıya indi) hız orada kazanıldı.
