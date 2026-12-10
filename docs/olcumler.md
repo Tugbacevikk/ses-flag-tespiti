@@ -313,3 +313,12 @@ CPU, int8.
   "uydurma ipucu kelimesi" sayısını da yazıyor.
 - Kısa kesitlerde (ort. 7,8 sn) RTF ~0,9 görünür: Whisper her kesiti 30 sn'lik pencereye tamamlar; tam çağrılarda
   RTF 0,31–0,54 (yukarıda).
+
+İpucu uydurma ölçümü (whisper-tel, beam 5; "uydurma" = söylenmediği hâlde yazılan ipucu kelimesi):
+
+| | CV temiz (100) | CV telefon (100) | Gerçek telefon (40) |
+|---|---|---|---|
+| ipuçsuz | %11,8 · 0 | %47,2 · 0 | %45,4 · 0 |
+| ipuçlu | %11,9 · 0 | %46,9 · 8 | %40,8 · 1 |
+
+→ K-025: ipucu varsayılan kapalı.

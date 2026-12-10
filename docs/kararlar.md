@@ -165,3 +165,11 @@ Release `modeller-v1` v5'i içermez; nihai model seçilince `modeller-v2` yayın
 v6+v4f, v5+v4f'yi altın test2'de (İPTAL 0,78 → 0,85, İADE 0,79 → 0,90, kaçırılan 39 → 30) ve seçimde kullanılmayan
 Whisper testinde (İPTAL 0,75 → 0,83, İADE 0,78 → 0,85) geçti. `FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f`.
 Nihai ölçüm görülmemiş test3 ile yapılacak; modeller-v2 release'i bu modelle.
+
+## K-025 Whisper ipucu (WHISPER_IPUCU) varsayılan kapalı kalır (10.12.2026)
+
+İpucu listesi ("şikayet iptal iade fatura abonelik sipariş kargo poliçe hat modem internet") gerçek konuşmada
+telefon WER'ini %45,4 → %40,8 indirdi, Common Voice'ta etkisi yok (%11,8 → %11,9 temiz, %47,2 → %46,9 telefon).
+Ama söylenmemiş ipucu kelimesi yazdırdı: ipuçsuz 140 seste 0, ipuçlu 9 (8'i gürültülü telefon sesinde, bir seste 4).
+Çağrı da gürültülü telefon sesidir; uydurulan "iptal/şikayet/iade" doğrudan yanlış flag olur. Bu yüzden kapalı.
+Açılacaksa flag kelimeleri listeden çıkarılıp yeniden ölçülmeli.
