@@ -270,3 +270,24 @@ v6 = v5 komutu + `--ek-egitim sablon_v6.jsonl` (2000 diyalog); 9,9 dk, 6. epokta
 Eski temiz test (eski kurallarla etiketli): ŞİK 0,72 → 0,70, İPT 0,84 → 0,88, İADE 0,93 → 0,90. İyileşme altın
 setin dışında (Whisper testi model seçiminde kullanılmadı) da görüldüğü için ezber değil. Karar: arka uç **v6+v4f** (K-024).
 Kalan: sorun açılışlarının bir kısmı ("poliçemde bi sıkıntı var"), dolaylı gitme ("bir daha bu firmadan hizmet almayacağım").
+
+## Son kör test: test3 (10.12.2026)
+
+30 yeni diyalog (Groq gpt-oss-20b + qwen3.8-27b; test2'den farklı modeller), elle v4 kurallarıyla etiketlendi
+(`degerlendirme/diyaloglar_test3_altin.jsonl`). Bu set hiçbir model seçiminde veya eşik ayarında kullanılmadı;
+tek sefer ölçüldü. 2 diyalog kişisel veri yüzünden atlandı → 177 müşteri cümlesi (ŞİK 104, İPT 40, İADE 22, KÜF 6).
+
+| (metin, esnek F1) | v6+v4f (sistemde) | v4d+v4f (eski) |
+|---|---|---|
+| ŞİKAYET | 0,64 | 0,67 |
+| İPTAL | 0,79 | 0,67 |
+| KÜFÜR | 0,92 | 0,92 |
+| İADE | 0,85 | 0,78 |
+| Cümle düzeyi doğru | %66 | %66 |
+| Yanlış alarm / kaçırılan | 28 / 61 | 26 / 67 |
+
+Yorum: v6 seçimi kör testte de doğrulandı (İPTAL +0,12, İADE +0,07, kaçırılan 67 → 61); ŞİKAYET'te iki model
+aynı düzeyde. Puanlar test2'den (ŞİK 0,82) düşük, çünkü test2 ayar sırasında incelendi; gerçekçi beklenti test3'tür.
+Kaçırılanların çoğu dolaylı ŞİKAYET: alaycı ya da sitemli cümleler ("beni kandırıyorsunuz", "siz de bir şey
+bilmiyorsunuz"), uzunluk/bekleme sitemi ("sıra uzun", "30 dakikada varmalıydı"), fiyat itirazı ("baştan niye
+söylemediniz"). Bu set artık incelendiği için bundan sonraki model değişiklikleri için kör sayılmaz.
