@@ -63,6 +63,18 @@ docker compose up -d --scale isci=4   # yük artınca işçi sayısı (WHISPER_I
 
 Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/saglik` (Redis modunda `ayar` ve `son_analiz`).
 
+## İşletim: yedek, izleme, ölçekleme
+
+- **Yedek:** Docker'da `yedek` servisi her gün PostgreSQL yedeği alır (`./yedekler`, son 14). Elle:
+  `python -m flagapi.yedek al | liste | geri-yukle <dosya>` (backend klasöründen; SQLite ve PostgreSQL).
+- **İzleme:** `GET /api/metrics` (Prometheus biçimi: çağrı/flag sayıları, kuyruk, canlı işçi, son 100 analizin RTF'si,
+  istek sayısı/süresi/hata). Hazır Prometheus + Grafana panosu: `docker compose --profile izleme up -d` →
+  http://localhost:3000 (önce `docker/izleme/prometheus.yml`'e "rapor" rolünde bir anahtar yaz).
+- **İşçi sağlığı:** Redis modunda her işçi 60 sn'lik canlılık kaydı yeniler; `/api/saglik` ve metrikler canlı işçi
+  sayısını gösterir. Çöken işçinin işi 2 dk sonra başka işçiye geçer; başarısız iş 3 kez denenir, sonra ölü mektup akışına.
+- **Öncelik:** yüklemede `oncelik=yuksek` (API formu) ya da `toplu_isle.py --oncelik yuksek` → kuyrukta öne geçer.
+- **Ölçekleme:** `docker compose up -d --scale isci=4` (her işçi `STT_IS_PARCACIGI` çekirdek kullanır).
+
 ## Kullanım
 
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile

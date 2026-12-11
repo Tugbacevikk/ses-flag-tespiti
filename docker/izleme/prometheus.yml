@@ -1,0 +1,12 @@
+# Prometheus: API'nin /api/metrics ucunu 15 sn'de bir okur.
+# Kimlik açıksa (KULLANICILAR / API_ANAHTARI) "rapor" rolünde bir anahtar üretip aşağıdaki credentials'a yazın
+# (python -m flagapi.yetki yeni prometheus rapor). Kimlik kapalıysa authorization bloğunu silin.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: ses-flag
+    metrics_path: /api/metrics
+    authorization:
+      credentials: BURAYA_RAPOR_ANAHTARI
+    static_configs:
+      - targets: ["api:8001"]

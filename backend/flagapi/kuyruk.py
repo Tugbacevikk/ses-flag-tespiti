@@ -30,6 +30,8 @@ AKIS_YUKSEK = "flag:isler:yuksek"
 AKISLAR = (AKIS_YUKSEK, AKIS)  # öncelik sırası
 GRUP = "flag-isciler"
 DLQ = "flag:dlq"
+CANLI = "flag:isci:"  # + tüketici adı; işçi her turda yeniler (TTL), sağlık/metrics canlı işçileri sayar
+CANLI_TTL_SN = 60
 ONCELIK = {"yuksek": 0, "normal": 1}
 
 
@@ -83,7 +85,8 @@ class ThreadKuyruk:
         self._havuz.submit(self._calistir)
 
     def durum(self) -> dict:
-        return {"tur": "thread", "bekleyen": self.bekleyen, "islenmekte": self.islenen}
+        return {"tur": "thread", "bekleyen": self.bekleyen, "islenmekte": self.islenen,
+                "isci": self._havuz._max_workers}
 
     def kapat(self, bekle: bool = True) -> None:
         self._havuz.shutdown(wait=bekle, cancel_futures=not bekle)
@@ -113,7 +116,13 @@ class RedisKuyruk:
             except Exception:  # noqa: BLE001 — akış henüz yok
                 continue
         return {"tur": "redis", "bekleyen": bekleyen, "islenmekte": islenmekte,
-                "dlq": int(self.r.xlen(DLQ)) if self.r.exists(DLQ) else 0}
+                "dlq": int(self.r.xlen(DLQ)) if self.r.exists(DLQ) else 0, "isci": len(self.canli_isciler())}
+
+    def canli_isciler(self) -> list[str]:
+        try:
+            return sorted(_s(k).removeprefix(CANLI) for k in self.r.scan_iter(f"{CANLI}*"))
+        except Exception:  # noqa: BLE001
+            return []
 
     def kapat(self, bekle: bool = True) -> None:
         pass
@@ -202,7 +211,14 @@ class RedisTuketici:
         if onayla:
             self.r.xack(akis, GRUP, msg_id)
 
+    def canli_bildir(self) -> None:
+        try:
+            self.r.set(CANLI + self.tuketici, str(int(time.time())), ex=CANLI_TTL_SN)
+        except Exception:  # noqa: BLE001 — Redis kısa süre yoksa döngü zaten bekler
+            pass
+
     def bir_tur(self) -> int:
+        self.canli_bildir()
         msgs = self._sahipsizler() or self._yeniler()
         for akis, msg_id, alanlar in msgs:
             self.isle_mesaj(msg_id, alanlar, akis)

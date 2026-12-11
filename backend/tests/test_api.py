@@ -534,3 +534,15 @@ def test_sozluk_modelin_etiketini_degistirmez():
     assert et == ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"] and k == set()
     et, _ = sozluk_ekle(["allah", "belanı", "versin"], ["O", "O", "O"], sz)
     assert et == ["O", "B-KUFUR", "L-KUFUR"]
+
+
+def test_metrikler(istemci):
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("m.wav", ses_uret([(0, 1.0, 1.0)], 3, 1))}).json()
+        bekle(c, r["is_id"])
+        m = c.get("/api/metrics")
+        assert m.status_code == 200 and m.headers["content-type"].startswith("text/plain")
+        t = m.text
+        assert 'flag_cagri{durum="bitti"} 1' in t and "flag_kuyruk_bekleyen 0" in t and "flag_isci_canli 1" in t
+        assert 'flag_http_istek_toplam{yontem="POST",yol="/api/calls",kod="202"} 1' in t
+        assert 'yol="/api/jobs/{id}"' in t and "flag_analiz_son100_rtf_ort" in t

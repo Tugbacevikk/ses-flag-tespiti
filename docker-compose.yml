@@ -104,6 +104,50 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  # Günlük veritabanı yedeği (pg_dump özel biçim) → ${YEDEK_DIR_HOST:-./yedekler}; son YEDEK_SAKLA adet tutulur.
+  # Geri yükleme: docker compose exec yedek sh -c 'pg_restore --clean --if-exists --no-owner -h postgres -U flag -d flag /yedekler/<dosya>'
+  yedek:
+    image: postgres:16-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_SIFRE}
+      YEDEK_SAKLA: ${YEDEK_SAKLA:-14}
+      YEDEK_ARALIK_SN: ${YEDEK_ARALIK_SN:-86400}
+    volumes: ["${YEDEK_DIR_HOST:-./yedekler}:/yedekler"]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/yedekler/flag_$$(date +%Y%m%d_%H%M%S).dump
+          if pg_dump -Fc -h postgres -U flag -d flag -f "$$f"; then echo "yedek: $$f"; else echo "yedek BAŞARISIZ"; rm -f "$$f"; fi
+          ls -1t /yedekler/flag_*.dump 2>/dev/null | tail -n +$$((YEDEK_SAKLA + 1)) | xargs -r rm -f
+          sleep "$$YEDEK_ARALIK_SN"
+        done
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+
+  # İsteğe bağlı izleme: docker compose --profile izleme up -d → Grafana http://localhost:3000 (admin / GRAFANA_SIFRE)
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    profiles: [izleme]
+    volumes: ["./docker/izleme/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    profiles: [izleme]
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_SIFRE:-degistir}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./docker/izleme/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/izleme/grafana/panolar:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+    restart: unless-stopped
+
 volumes:
   pg:
   redis:

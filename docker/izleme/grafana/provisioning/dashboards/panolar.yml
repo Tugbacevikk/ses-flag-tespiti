@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ses-flag
+    folder: Ses Flag Tespiti
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -17,6 +17,7 @@ Uçlar:
   POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
   GET  /api/reports/summary          özet: flag sayıları, inceleme doğruluk oranları
   GET  /api/saglik                   sistem durumu
+  GET  /api/metrics                  Prometheus metrikleri (kuyruk, canlı işçi, analiz süresi, HTTP)
   GET  /api/islem-gecmisi            audit log: kim ne zaman neyi değiştirdi (yalnız yönetici)
 Her uç /api/v1/... önekiyle de çağrılabilir (sürümlü adres; cevapta API-Version: 1). Kimlik, roller ve istek
 sınırı: flagapi/yetki.py.
@@ -33,6 +34,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -50,6 +52,8 @@ from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, 
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
+from .olcum import IstekSayaci
+from .olcum import metin as metrik_metni
 from .yetki import IstekSiniri, aktif_kullanici, bul, izinli, kullanici_listesi
 
 log = logging.getLogger(__name__)
@@ -159,6 +163,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     app = FastAPI(title="Ses Flag Tespiti API", version="1.0.0", lifespan=yasam)
     kullanicilar = kullanici_listesi(a)
     sinir = IstekSiniri(a.istek_siniri, a.yukleme_siniri)
+    sayac = IstekSayaci()
     if not kullanicilar:
         log.warning("Kullanıcı/anahtar tanımlı değil: API kimliksiz (açık) çalışıyor. Yalnız geliştirme için!")
 
@@ -209,10 +214,12 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 return JSONResponse({"detail": f"çok fazla istek; {bekle:.0f} sn sonra yeniden dene"},
                                     status_code=429, headers={"Retry-After": str(max(1, int(bekle + 0.5)))})
         jeton = aktif_kullanici.set(kullanici.ad if kullanici else None)
+        t0 = time.perf_counter()
         try:
             yanit = await call_next(request)
         finally:
             aktif_kullanici.reset(jeton)
+        sayac.ekle(request.method, yol, yanit.status_code, time.perf_counter() - t0)
         if request.method not in ("GET", "HEAD"):
             await run_in_threadpool(_gecmise_yaz, {**kayit, "kullanici": kullanici.ad if kullanici else None,
                                                    "rol": kullanici.rol if kullanici else None,
@@ -694,6 +701,21 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         os.replace(gecici, hedef)
         return {"kaydedildi": str(hedef), "ad": hedef.name, "satir": len(kayit.satirlar),
                 "kontrol_edilen": sum(1 for x in kayit.satirlar if x.get("kontrol"))}
+
+    @app.get("/api/metrics")
+    def metrikler():
+        """Prometheus metin biçimi: çağrı/flag sayıları, kuyruk, canlı işçi, analiz süresi, HTTP istekleri."""
+        from fastapi.responses import PlainTextResponse
+
+        with Oturum() as s:
+            cagri = dict(s.execute(select(Cagri.durum, func.count()).group_by(Cagri.durum)).all())
+            flag = dict(s.execute(select(Flag.tur, func.count()).group_by(Flag.tur)).all())
+            son = s.scalars(select(Is.sureler).where(Is.durum == "bitti").order_by(Is.bitis.desc()).limit(100)).all()
+        sureler = [x.get("toplam_sn") for x in son if x and x.get("toplam_sn") is not None]
+        rtf = [x.get("rtf") for x in son if x and x.get("rtf") is not None]
+        db = {"cagri": cagri, "flag": flag, "analiz": {"n": len(sureler), "sure_toplam": sum(sureler),
+                                                     "rtf_ort": round(sum(rtf) / len(rtf), 4) if rtf else None}}
+        return PlainTextResponse(metrik_metni(sayac, kuyruk.durum(), db), media_type="text/plain; version=0.0.4")
 
     @app.get("/api/islem-gecmisi")
     def islem_gecmisi(kullanici: str | None = None, cagri_id: str | None = None,
