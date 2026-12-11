@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 import time
 from pathlib import Path
 from datetime import UTC, datetime
@@ -208,6 +209,17 @@ class Isleyici:
                 log.info("mono kayıtlar için konuşmacı ayırma açık")
             except Exception:  # noqa: BLE001 — model yoksa sistem eskisi gibi çalışsın
                 log.exception("konuşmacı ayırma yüklenemedi; mono kayıtlar tek rol olarak işlenecek")
+        self.temsilci_tanima = None
+        self._yerel = threading.local()  # iş parçacığı başına ölçüm (birden çok işçi aynı İşleyici'yi paylaşır)
+        if ayarlar.temsilci_sesleri and ayarlar.diarizasyon_gomme:
+            try:
+                from .temsilci_ses import TemsilciTanima
+
+                t = TemsilciTanima.klasorden(ayarlar.temsilci_sesleri, ayarlar.diarizasyon_gomme,
+                                             ayarlar.temsilci_ses_esik, ayarlar.stt_is_parcacigi)
+                self.temsilci_tanima = t if t.ornekler else None  # boş klasör: kapalı (boşuna gömme hesaplanmasın)
+            except Exception:  # noqa: BLE001 — örnekler okunamazsa eski yol
+                log.exception("temsilci sesleri yüklenemedi; roller kalıp ve modellerle bulunacak")
 
     # -------------------------------------------------------------- kuyruk geri çağrıları
     def isle(self, is_id: str) -> None:
@@ -241,6 +253,8 @@ class Isleyici:
                 s.add(Flag(cagri_id=cagri_id, **{"model_surumu": self.flag.surum, **f}))
             cagri.sure, cagri.kanal_sayisi = sure, kanal
             cagri.stt_motoru, cagri.model_surumu = self.stt.ad, self.flag.surum
+            if sureler.get("temsilci_ses"):  # tanınan temsilci çağrı bilgisine (Flag Arama'da, raporda görünür)
+                cagri.ek_bilgi = {**(cagri.ek_bilgi or {}), "temsilci": sureler["temsilci_ses"]["ad"]}
             cagri.durum, cagri.hata, cagri.bitis = "bitti", None, datetime.now(UTC)
             is_.durum, is_.hata, is_.bitis, is_.sureler = "bitti", None, datetime.now(UTC), sureler
             s.commit()
@@ -336,7 +350,7 @@ class Isleyici:
 
         t = time.perf_counter()
         ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)
-        self._ayirma_sn = round(time.perf_counter() - t, 3)
+        self._yerel.ayirma_sn = round(time.perf_counter() - t, 3)
         birlesik = []
         bolutler = birlestir(ham_bol)
         for b, kelimeler in zip(bolutler, bolutleri_yaz(self.stt, ornekler, [(b.bas, b.bit) for b in bolutler])):
@@ -345,10 +359,18 @@ class Isleyici:
                                  "metin": " ".join(k.metin for k in kelimeler),
                                  "kelimeler": [_kelime(k, b.bas) for k in kelimeler]})
         parcalar = parcalara_bol(birlesik, ham_bol)
-        roller = rolleri_karar(parcalar, rolleri_ata(parcalar), self.rol_modeli, self.a.rol_esik)
+        ses_rolleri, self._yerel.temsilci = {}, None
+        if self.temsilci_tanima is not None and ham_bol:
+            ses_rolleri, self._yerel.temsilci = self.temsilci_tanima.roller(
+                self.temsilci_tanima.kumeleri_tani(ornekler, ham_bol))
+        if ses_rolleri:  # temsilcinin sesi tanındı: rol TANIMA ile (anons satırları yine kalıptan SISTEM)
+            roller = ["SISTEM" if k == "SISTEM" else ses_rolleri.get(p["konusmaci_no"], k)
+                      for p, k in zip(parcalar, rolleri_ata(parcalar))]
+        else:
+            roller = rolleri_karar(parcalar, rolleri_ata(parcalar), self.rol_modeli, self.a.rol_esik)
         for p, rol in zip(parcalar, roller):
             p["konusmaci"] = rol
-        if self.metin_modeli is None:
+        if self.metin_modeli is None or ses_rolleri:
             return sira_birlestir(parcalar)
         # kelime düzeyi: sesin kararı + metin modelinin kararı (sınır kayması ve karışan roller düzelir)
         kel = sorted(((k, p["konusmaci"]) for p in parcalar for k in p["kelimeler"]), key=lambda x: x[0]["bas"])
@@ -372,7 +394,7 @@ class Isleyici:
 
         # her kanalda konuşma bölütleri → STT; bölüt = konuşma sırası
         ham = []
-        self._ayirma_sn = 0.0
+        self._yerel.ayirma_sn, self._yerel.temsilci = 0.0, None
         kanal_sayisi, ayrildi = len(kanallar), False
         if not stereo and self.ayirici is not None:
             ham = self._mono_ayirarak(kanallar[0][2])
@@ -391,7 +413,9 @@ class Isleyici:
         siralar, flagler = self.flag_asamasi(ham)
         t3 = time.perf_counter()
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3),
-                   "konusmaci_ayirma_sn": self._ayirma_sn, "flag_sn": round(t3 - t2, 3),
+                   "konusmaci_ayirma_sn": self._yerel.ayirma_sn, "flag_sn": round(t3 - t2, 3),
                    "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,
                    "stereo": stereo, "konusmaci_ayirma": ayrildi, "maskelenen_kelime": maskelenen}
+        if self._yerel.temsilci:
+            sureler["temsilci_ses"] = self._yerel.temsilci
         return siralar, flagler, sure, kanal_sayisi, sureler

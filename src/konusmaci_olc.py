@@ -20,6 +20,8 @@ ayrıca (yalnız doğru cevaplı klasörde):
   DER (konuşmacı ayırma hata oranı) = (kaçırılan konuşma + yanlış alarm + karışan rol) / doğru konuşma süresi,
       10 ms karelerle, rol düzeyinde (müşteri/temsilci); stereo ve mono ayrı.
   Yanlış konuşmacıya atanmış flag: sistemin flag'i, ortasındaki doğru konuşmacıdan başkasına yazılmışsa.
+Temsilci sesi tanımayı (TEMSILCI_SESLERI) aynı ayarlarla karşılaştırmak için: --temsilci-sesleri <klasör>
+(her ayarın bir de "+ temsilci sesi" satırı olur; ses tanınmayan çağrıda o satır kalıp kuralına düşer).
 Ses dosyası backend'de saklanmıyorsa (SES_SAKLA=hayir) klasördeki .wav doğrudan okunur; elle düzeltilmiş gerçek
 çağrılar için ses gerekir: SES_SAKLA=evet.
 """
@@ -48,6 +50,7 @@ AYARLAR = [  # (ad, kişi sayısı, eşik, yumuşatma sn, en az iki)
     ("tam 2 kişi + yumuşatma", 2, 0.0, 1.0, False),
     ("tam 3 kişi + yumuşatma", 3, 0.0, 1.0, False),
 ]
+AYARLAR_ADLARI = [x[0] for x in AYARLAR]
 ROLLER = ("MUSTERI", "TEMSILCI")
 
 
@@ -144,6 +147,19 @@ def tahmin_rolleri(bolutler, kelimeler: list[dict], model=None, esik: float = 0.
     return [roller.get(a) if a is not None else None for a in ait]
 
 
+def ses_tanima_rolleri(bolutler, kelimeler: list[dict], tanima, ornekler) -> list[str | None] | None:
+    """Temsilci sesi tanıma ile kelime rolleri (küme → TEMSİLCİ/MÜŞTERİ); ses tanınmazsa None."""
+    roller, _ = tanima.roller(tanima.kumeleri_tani(ornekler, bolutler))
+    if not roller:
+        return None
+    out = []
+    for k in kelimeler:
+        orta = (k["bas"] + k["bit"]) / 2
+        b = next((b for b in bolutler if b.bas - 0.25 <= orta <= b.bit + 0.25), None)
+        out.append(roller.get(b.konusmaci) if b else None)
+    return out
+
+
 def main() -> None:
     import httpx
 
@@ -155,6 +171,7 @@ def main() -> None:
     ap.add_argument("--metin-modeli", default=str(Path(__file__).resolve().parents[1] / "modeller" / "konusmaci-metin"),
                     help="varsa rol modelli ayarlar bir de metinden konuşmacı modeliyle (kelime düzeyi) ölçülür")
     ap.add_argument("--dogru-klasor", help="ses_uret.py --mono çıktısı: doğru rol .json'daki sıra zamanlarından")
+    ap.add_argument("--temsilci-sesleri", help="temsilci ses örnekleri klasörü: her ayar bir de ses tanımayla ölçülür")
     a = ap.parse_args()
     ayar = Ayarlar()
     if not (ayar.diarizasyon_segment and ayar.diarizasyon_gomme):
@@ -197,6 +214,16 @@ def main() -> None:
         metin = KonusmaciMetinModeli(a.metin_modeli)
     turler = [("", None, False)] + ([(" + rol modeli", rol, False)] if rol else []) + \
         ([(" + rol + metin modeli", rol, True)] if metin else [])
+    tanima = None
+    if a.temsilci_sesleri:
+        from flagapi.temsilci_ses import TemsilciTanima
+
+        tanima = TemsilciTanima.klasorden(a.temsilci_sesleri, ayar.diarizasyon_gomme, ayar.temsilci_ses_esik,
+                                          ayar.stt_is_parcacigi)
+        if not tanima.ornekler:
+            sys.exit(f"{a.temsilci_sesleri}: okunabilen temsilci sesi yok")
+        turler.append((" + temsilci sesi", "SES", False))
+    taninan = {ad: 0 for ad in AYARLAR_ADLARI} if tanima else {}
     toplam = {ad + ek: [0, 0] for ad in ayiricilar for ek, _, _ in turler}  # doğru, sayılan
     if dogrular:
         toplam["sistem (şu anki backend sonucu)"] = [0, 0]
@@ -248,7 +275,14 @@ def main() -> None:
             bolutler = ayirici.ham_ayir(ses)
             sure[ad] += time.perf_counter() - t0
             for ek, m, metinli in turler:
-                roller = tahmin_rolleri(bolutler, kelimeler, m, ayar.rol_esik)
+                if m == "SES":
+                    roller = ses_tanima_rolleri(bolutler, kelimeler, tanima, ses)
+                    if roller is None:  # tanınmadı: kalıp kuralı
+                        roller = tahmin_rolleri(bolutler, kelimeler, None, ayar.rol_esik)
+                    else:
+                        taninan[ad] += 1
+                else:
+                    roller = tahmin_rolleri(bolutler, kelimeler, m, ayar.rol_esik)
                 if metinli:
                     roller = metinle_birlestir(kelimeler, [r or "BILINMIYOR" for r in roller], olasilik,
                                                ayar.konusmaci_metin_agirlik)
@@ -277,6 +311,8 @@ def main() -> None:
                 for f in y[:10]:
                     print(f"      {f['dosya']} {f['bas']:.1f} sn {f['tur']}: '{f['metin'][:50]}' → "
                           f"{f['konusmaci']} yazıldı, doğrusu {f['dogru_konusmaci']}")
+    if taninan:
+        print("\ntemsilci sesi tanınan çağrı (ayar başına): " + ", ".join(f"{ad}: {n}/{len(kimlikler)}" for ad, n in taninan.items()))
     print(f"\n=== {len(kimlikler)} çağrı, kelime düzeyinde doğru rol ===")
     for ad, (d, n) in sorted(toplam.items(), key=lambda x: -x[1][0] / max(1, x[1][1])):
         print(f"  {ad:<44} %{100 * d / max(1, n):.1f}")

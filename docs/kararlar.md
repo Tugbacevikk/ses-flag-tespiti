@@ -188,3 +188,13 @@ Ek kelimeler `backend/kufur_listesi.txt`. Günlük anlamı olan kelimeler ("mal"
 iadesi/geri ödeme). Etiketli alt kategori verisi olmadığı için model değil kök kelime kuralı (`flagapi/altkategori.py`):
 flag'in sözü → aynı sıra → önceki sıra, en çok kökü geçen kategori. Arayüzde "Konu" olarak, açıkça ilk sürüm diye
 gösterilir; flag türü kararı modelindir. Gerçek kayıtlar incelendikçe konu etiketi de toplanıp model eğitilmeli.
+
+## K-028 Mono kayıtta temsilci sesini tanıma (11.12.2026)
+
+Stereo kayıtta rol kanaldan kesindir; zor olan mono. Temsilciler sabit kişiler olduğu için rol TAHMİN yerine TANIMA
+ile bulunabilir: `TEMSILCI_SESLERI` klasöründeki örneklerin konuşmacı gömmesi (konuşmacı ayırmadaki WeSpeaker modeli)
+her kümenin gömmesiyle karşılaştırılır; eşiği (0,5) geçen küme TEMSİLCİ, diğerleri MÜŞTERİ. Tanıma varsa kalıp, rol
+modeli ve metin modeli rolü değiştirmez (anons satırları yine kalıptan SISTEM). Her küme eşiği geçiyorsa ve fark
+<0,1 ise ayırt edilemez sayılır, eski yol çalışır. Tanınan temsilcinin adı `ek_bilgi.temsilci`'ye yazılır (temsilci
+bazında rapor). Ses örneği biyometrik veri: rıza ve şirket onayı şart, repoya girmez. Gerçek kayıtta ölçülmeli:
+`konusmaci_olc.py --temsilci-sesleri`.

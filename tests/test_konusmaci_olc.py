@@ -46,3 +46,24 @@ def test_der_ve_yanlis_konusmaci_flagi():
           {"bas": 3.6, "bit": 3.9, "konusmaci": "MUSTERI", "tur": "SIKAYET", "metin": "çekmiyor"}]
     y = yanlis_konusmaci_flaglari(fl, dogru)
     assert [(f["tur"], f["dogru_konusmaci"]) for f in y] == [("IPTAL", "MUSTERI")]
+
+
+def test_ses_tanima_rolleri():
+    from konusmaci_olc import ses_tanima_rolleri
+
+    from flagapi.konusmaci import KonusmaBolutu
+
+    class SahteTanima:
+        def __init__(self, roller):
+            self._r = roller
+
+        def kumeleri_tani(self, ornekler, bolutler):
+            return {}
+
+        def roller(self, tanima):
+            return self._r, None
+
+    bol = [KonusmaBolutu(0, 2, 0), KonusmaBolutu(2, 4, 1)]
+    kel = [{"bas": 0.5, "bit": 0.8}, {"bas": 2.5, "bit": 2.8}, {"bas": 9, "bit": 9.5}]
+    assert ses_tanima_rolleri(bol, kel, SahteTanima({0: "MUSTERI", 1: "TEMSILCI"}), None) == ["MUSTERI", "TEMSILCI", None]
+    assert ses_tanima_rolleri(bol, kel, SahteTanima({}), None) is None

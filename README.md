@@ -113,6 +113,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `KULLANICILAR` | boş | Kullanıcılar ve roller: `ad:sha256:<özet>:rol;...` (rol: `yonetici` / `kalite` / `rapor`). Yeni kullanıcı: `python -m flagapi.yetki yeni ayse kalite` (backend klasöründen). Boşsa `API_ANAHTARI` (yönetici) / `OKUR_ANAHTARI` (rapor) |
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
 | `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.5` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
+| `TEMSILCI_SESLERI` / `TEMSILCI_SES_ESIK` | boş / `0.5` | Mono kayıtta temsilci sesini TANIMA: klasörde temsilci başına ses örneği (`ayse.wav` ya da `ayse/*.wav`, 15–60 sn). Sesi benzeyen küme temsilci, diğeri müşteri; temsilcinin adı çağrıya yazılır. Docker'da `./temsilci_sesleri` klasörü. Ses örneği biyometrik veridir: rıza + şirket onayı, repoya girmez |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Küfür listesi güvenlik ağı: modelin kaçırdığı açık küfürü (müşteri + temsilci) KÜFÜR olarak ekler; ek kelimeler dosyaya satır satır |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
 | `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |

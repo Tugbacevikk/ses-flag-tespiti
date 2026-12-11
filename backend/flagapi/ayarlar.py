@@ -80,6 +80,9 @@ class Ayarlar:
     konusmaci_metin_dir: str = field(default_factory=lambda: os.getenv(
         "KONUSMACI_METIN_DIR", str(KOK / "modeller" / "konusmaci-metin")))
     konusmaci_metin_agirlik: float = field(default_factory=lambda: float(os.getenv("KONUSMACI_METIN_AGIRLIK", "0.6")))
+    # Temsilci sesini tanıma (flagapi/temsilci_ses.py): temsilci ses örnekleri klasörü; boşsa kapalı
+    temsilci_sesleri: str | None = field(default_factory=lambda: os.getenv("TEMSILCI_SESLERI") or None)
+    temsilci_ses_esik: float = field(default_factory=lambda: float(os.getenv("TEMSILCI_SES_ESIK", "0.5")))
     rol_esik: float = field(default_factory=lambda: float(os.getenv("ROL_ESIK", "0.8")))
     diarizasyon_en_az_iki: bool = field(default_factory=lambda: os.getenv("DIARIZASYON_EN_AZ_IKI", "1") != "0")
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)

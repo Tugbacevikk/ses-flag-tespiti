@@ -11,3 +11,4 @@ backend/.env
 *.onnx
 gelen
 yedekler
+temsilci_sesleri

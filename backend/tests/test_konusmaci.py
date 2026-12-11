@@ -67,6 +67,7 @@ def test_mono_kayit_ayrilir(tmp_path):
     a = Ayarlar()
     a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "s", None
     a.api_anahtari = a.okur_anahtari = None
+    a.rol_model_dir = a.konusmaci_metin_dir = str(tmp_path / "model-yok")
     app = uygulama_kur(a, stt=RolStt(), flag=SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=1))
     app.state.isleyici.ayirici = SahteAyirici()
     with TestClient(app) as c:
