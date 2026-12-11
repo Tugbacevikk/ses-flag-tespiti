@@ -88,7 +88,7 @@ class Ayarlar:
     # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
     # Güven eşiği: modelin flag'e güveni bunun altındaysa arayüzde "emin değil" işaretlenir ve inceleme listesine
     # düşer (Flag Arama → "Düşük güvenli"). STT kelime güveni için STT_DUSUK_GUVEN (Whisper kelime olasılığı).
-    dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.6")))
+    dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.5")))
     stt_dusuk_guven: float = field(default_factory=lambda: float(os.getenv("STT_DUSUK_GUVEN", "0.5")))
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
     # Küfür sözlüğü (güvenlik ağı): modelin kaçırdığı açık küfürleri ekler (müşteri + temsilci). KUFUR_LISTESI: ek

@@ -17,7 +17,7 @@ export interface Saglik {
 }
 
 /** Güven eşikleri (sunucudan; sağlık kontrolünde güncellenir). */
-export const ESIKLER = { dusuk_guven: 0.6, stt_dusuk_guven: 0.5 }
+export const ESIKLER = { dusuk_guven: 0.5, stt_dusuk_guven: 0.5 }
 
 export interface IsDurumu {
   id: string

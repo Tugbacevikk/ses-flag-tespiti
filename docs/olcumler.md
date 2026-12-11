@@ -322,3 +322,18 @@ CPU, int8.
 | ipuçlu | %11,9 · 0 | %46,9 · 8 | %40,8 · 1 |
 
 → K-025: ipucu varsayılan kapalı.
+
+## Flag güven skoru ve inceleme eşiği (11.12.2026)
+
+Güven = flag'in kelimelerinde modelin (v6+v4f ortalaması) o türe verdiği olasılığın ortalaması. Etiketler eski yolla
+birebir aynı (300 sırada 0 fark, aynı süre). Eşik geliştirme seti test2'de seçildi (test3 kör kalır); 156 müşteri
+flag'i:
+
+| Eşik | Altında kalan flag | Yanlış oranı (altında / üstünde) |
+|---|---|---|
+| 0,4 | %6 | %33 / %7 |
+| **0,5** | **%20** | **%19 / %6** |
+| 0,6 | %28 | %18 / %4 |
+
+→ `DUSUK_GUVEN=0.5`: inceleme listesi flag'lerin beşte biri, yanlışları ~3 kat yoğunlaştırır. Not: güven yalnız
+yanlış alarmı yakalar; modelin hiç flag vermediği kaçırmaları göstermez.

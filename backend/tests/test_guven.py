@@ -60,7 +60,7 @@ def test_flag_guveni_ve_inceleme_listesi(istemci):
         assert bekle(c, r["is_id"])["durum"] == "bitti"
         flagler = {f["tur"]: f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
         assert flagler["IPTAL"]["guven"] == 0.45 and flagler["SIKAYET"]["guven"] == 0.9
-        dusuk = c.get("/api/ara", params={"en_cok_guven": 0.6, "incelenmemis": True}).json()
+        dusuk = c.get("/api/ara", params={"en_cok_guven": 0.5, "incelenmemis": True}).json()
         assert [x["tur"] for x in dusuk["sonuclar"]] == ["IPTAL"] and dusuk["sonuclar"][0]["guven"] == 0.45
         sirali = c.get("/api/ara", params={"sirala": "guven"}).json()["sonuclar"]
         assert [x["tur"] for x in sirali] == ["IPTAL", "SIKAYET"]
@@ -68,7 +68,7 @@ def test_flag_guveni_ve_inceleme_listesi(istemci):
         fid = dusuk["sonuclar"][0]["flag_id"]
         assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "flag_id": fid, "karar": "dogru"}).status_code < 300
         assert c.get("/api/ara", params={"en_cok_guven": 0.6, "incelenmemis": True}).json()["toplam"] == 0
-        assert c.get("/api/saglik").json()["esikler"]["dusuk_guven"] == 0.6
+        assert c.get("/api/saglik").json()["esikler"]["dusuk_guven"] == 0.5
 
 
 def test_eski_veritabanina_sutun_eklenir(tmp_path):
