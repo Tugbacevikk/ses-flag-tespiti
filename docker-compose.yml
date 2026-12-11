@@ -50,6 +50,9 @@ services:
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
       STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-4}             # konuşmacı ayırma çekirdeği
       SES_SAKLA: ${SES_SAKLA:-hayir}                     # hayir: ses analizden sonra silinir, sonuç DB'de kalır
+      UYARI_WEBHOOK: ${UYARI_WEBHOOK:-}                  # KÜFÜR/İPTAL çıkınca Slack/Teams'e mesaj (boş = kapalı)
+      UYARI_TURLER: ${UYARI_TURLER:-KUFUR,IPTAL}
+      UYARI_ARAYUZ: ${UYARI_ARAYUZ:-http://localhost:8080}
       SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-30}            # SES_SAKLA=evet iken kaç gün (0 = süresiz)
       METIN_SAKLAMA_GUN: ${METIN_SAKLAMA_GUN:-365}
       MASKELEME: ${MASKELEME:-1}

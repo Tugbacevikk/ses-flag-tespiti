@@ -227,8 +227,19 @@ class Isleyici:
             cagri.stt_motoru, cagri.model_surumu = self.stt.ad, self.flag.surum
             cagri.durum, cagri.hata, cagri.bitis = "bitti", None, datetime.now(UTC)
             is_.durum, is_.hata, is_.bitis, is_.sureler = "bitti", None, datetime.now(UTC), sureler
+            ozet = {"id": cagri_id, "dosya": cagri.dosya_adi, "sure": sure, "ek_bilgi": cagri.ek_bilgi}
             s.commit()
         self._sesi_birak(yol)
+        self._uyar(ozet, flagler)
+
+    def _uyar(self, cagri: dict, flagler: list[dict]) -> None:
+        if not self.a.uyari_webhook:
+            return
+        from .uyari import arka_planda_gonder, mesaj_kur
+
+        govde = mesaj_kur(cagri, flagler, self.a.uyari_turler, self.a.uyari_arayuz)
+        if govde:
+            arka_planda_gonder(self.a.uyari_webhook, govde)
 
     def _sesi_birak(self, yol: str) -> None:
         """SES_SAKLA kapalıysa (varsayılan) ses dosyası analizden sonra silinir; sonuç veritabanında kalır."""
