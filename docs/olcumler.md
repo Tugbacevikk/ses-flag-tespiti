@@ -337,3 +337,23 @@ flag'i:
 
 → `DUSUK_GUVEN=0.5`: inceleme listesi flag'lerin beşte biri, yanlışları ~3 kat yoğunlaştırır. Not: güven yalnız
 yanlış alarmı yakalar; modelin hiç flag vermediği kaçırmaları göstermez.
+
+## Mono kayıtta temsilci sesi tanıma (K-028) — 11.12.2026
+
+29 sentetik mono çağrı (ses_test2_mono), ayar "tam 2 kişi + yumuşatma". Temsilci örneği: test dışı bir
+diyaloğun (dlg_00013) temsilci kanalından 60 sn. WeSpeaker resnet34 gömmesi, kosinüs eşiği 0.5.
+
+| Yöntem | Kelime düzeyinde doğru rol |
+|---|---|
+| tam 2 kişi + yumuşatma (rol eşlemesi en iyi seçim — üst sınır) | %100.0 |
+| **+ temsilci sesi** | **%100.0** |
+| sistem (o anki backend, rol + metin modeli) | %96.7 |
+| + rol + metin modeli | %95.2 |
+| + rol modeli | %93.6 |
+
+- Temsilci 29/29 çağrıda tanındı. Kümeleme zaten kusursuz; kalan hata yalnızca "hangi küme temsilci"
+  sorusundaydı. Ses tanıma bunu tamamen çözüyor.
+- O anki sistem: DER %10.3 (kaçan %6.3 · yanlış alarm %0.8 · karışan %3.2), yanlış konuşmacıya yazılmış
+  flag 3/144 (%2.1). Üçü de temsilci cümlesinin müşteriye yazılması; ses tanımayla bu tür hata kalkar.
+- **Sonuç iyimser:** sentetik verideki temsilci hep aynı TTS sesi. Gerçek kayıtlarda farklı temsilciler,
+  hat gürültüsü ve kısa söz sıraları olacak; eşik gerçek örneklerle yeniden ölçülmeli.
