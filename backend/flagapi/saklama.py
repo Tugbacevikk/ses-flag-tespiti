@@ -36,7 +36,13 @@ def temizle(a, Oturum, simdi: datetime | None = None) -> dict:
             for c in s.scalars(select(Cagri).where(Cagri.olusturma < sinir)):
                 cagri_sil(s, c)
                 sonuc["cagri_silinen"] += 1
-        if a.ses_saklama_gun > 0:
+        if not getattr(a, "ses_sakla", True):  # SES_SAKLA=hayir: önceden kalmış sesler de silinir (işi bitmiş olanlar)
+            for c in s.scalars(select(Cagri).where(Cagri.durum.in_(("bitti", "hata")))):
+                p = Path(c.yol)
+                if p.exists():
+                    p.unlink()
+                    sonuc["ses_silinen"] += 1
+        elif a.ses_saklama_gun > 0:
             sinir = simdi - timedelta(days=a.ses_saklama_gun)
             for c in s.scalars(select(Cagri).where(Cagri.olusturma < sinir)):
                 p = Path(c.yol)

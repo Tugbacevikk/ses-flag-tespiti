@@ -484,3 +484,15 @@ def test_ses_saklanmaz_sonuc_kalir(istemci, tmp_path):
         r = c.post("/api/calls", files={"dosya": ("h.wav", ses_uret([(0, 1, 1)], 4, 1))}).json()
         assert bekle(c, r["is_id"])["durum"] == "hata"
         assert list((tmp_path / "sesler").glob("*")) == []
+
+
+def test_eski_sesler_de_temizlenir(istemci):
+    from flagapi.saklama import temizle
+
+    with istemci(ses_sakla=True) as c:  # önce saklanan bir ses
+        r = c.post("/api/calls", files={"dosya": ("e.wav", ses_uret([(0, 1.0, 1.0)], 3, 1))}).json()
+        bekle(c, r["is_id"])
+        a, Oturum = c.app.state.ayarlar, c.app.state.oturum
+        a.ses_sakla = False  # ayar sonradan kapatıldı
+        assert temizle(a, Oturum)["ses_silinen"] == 1
+        assert c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["ses_var"] is False
