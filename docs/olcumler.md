@@ -355,5 +355,9 @@ diyaloğun (dlg_00013) temsilci kanalından 60 sn. WeSpeaker resnet34 gömmesi, 
   sorusundaydı. Ses tanıma bunu tamamen çözüyor.
 - O anki sistem: DER %10.3 (kaçan %6.3 · yanlış alarm %0.8 · karışan %3.2), yanlış konuşmacıya yazılmış
   flag 3/144 (%2.1). Üçü de temsilci cümlesinin müşteriye yazılması; ses tanımayla bu tür hata kalkar.
+- **Backend içinde açık (TEMSILCI_SESLERI), 29 çağrı yeniden işlendi:** temsilci 29/29 çağrıda tanındı
+  (ek_bilgi.temsilci), sistem doğru rol %96.7 → **%100**, DER %10.3 → **%6.4** (karışan %3.2 → **%0.0**,
+  yanlış alarm %0.8 → %0.2), yanlış konuşmacıya yazılmış flag 3/144 → **0/144**. Kalan DER yalnız kelime
+  zamanlarından gelen "kaçan" kısım (sıra sınırları), ayırma hatası değil.
 - **Sonuç iyimser:** sentetik verideki temsilci hep aynı TTS sesi. Gerçek kayıtlarda farklı temsilciler,
   hat gürültüsü ve kısa söz sıraları olacak; eşik gerçek örneklerle yeniden ölçülmeli.
