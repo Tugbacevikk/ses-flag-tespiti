@@ -198,9 +198,11 @@ export async function cagrilariGetir(boyut = 200): Promise<CagriOzeti[]> {
 }
 
 /** Kayıtlı bir çağrıyı aç (yeniden yüklemeden): transkript + sesin adresi. */
-export async function cagriAc(cagriId: string): Promise<{ sonuc: AnalizSonucu; sesUrl: string }> {
-  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
-  return { sonuc: { ...sonuc, cagriId }, sesUrl: `${API_URL}/api/calls/${cagriId}/audio` }
+export async function cagriAc(cagriId: string): Promise<{ sonuc: AnalizSonucu; sesUrl: string | null }> {
+  const sonuc = await istek<AnalizSonucu & { ses_var?: boolean }>(`/api/calls/${cagriId}/transcript`)
+  // ses saklanmıyorsa (SES_SAKLA=hayir, varsayılan) oynatıcı yerine bilgi gösterilir
+  const sesUrl = sonuc.ses_var === false ? null : `${API_URL}/api/calls/${cagriId}/audio`
+  return { sonuc: { ...sonuc, cagriId }, sesUrl }
 }
 
 /** Satır düzeni: "bol" — sıra kelime_bas'tan ikiye bölünür; "birlestir" — sıra bir öncekine eklenir. */

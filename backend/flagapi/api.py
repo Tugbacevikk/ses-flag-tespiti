@@ -275,6 +275,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             if c.durum != "bitti":
                 raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
             return {"dosya": c.dosya_adi, "sure": c.sure or 0, "stt_motoru": c.stt_motoru,
+                    "ses_var": Path(c.yol).exists(),
                     "model_surumu": c.model_surumu,
                     "siralar": [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "bas": x.bas,
                                  "bit": x.bit, "kelimeler": x.kelimeler} for x in c.siralar],
@@ -421,7 +422,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         with Oturum() as s:
             c = _cagri(s, cagri_id)
             if not Path(c.yol).exists():
-                raise HTTPException(410, "ses dosyası artık yok (saklama süresi dolmuş olabilir)")
+                raise HTTPException(410, "ses dosyası saklanmıyor (SES_SAKLA=hayir) ya da saklama süresi dolmuş")
             return FileResponse(c.yol, filename=c.dosya_adi)
 
     @app.delete("/api/calls/{cagri_id}")

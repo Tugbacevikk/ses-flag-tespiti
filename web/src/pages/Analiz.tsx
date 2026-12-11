@@ -425,7 +425,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
         {sesUrl ? (
           <audio ref={ses} src={sesUrl} controls onTimeUpdate={(e) => setZaman(e.currentTarget.currentTime)} />
         ) : (
-          <p className="soluk kucuk">Örnek çağrıda ses yok. Zaman çizelgesine veya bir flag'e tıklayarak metinde gezebilirsin.</p>
+          <p className="soluk kucuk">Bu çağrının sesi yok: ses saklanmıyor, yalnız metin ve flag'ler kayıtlı (ya da örnek çağrı). Zaman çizelgesine veya bir flag'e tıklayarak metinde gezebilirsin.</p>
         )}
         <ZamanCizelgesi sonuc={sonuc} flagler={gorunen} zaman={zaman} onGit={saniyeyeGit} onFlag={git} />
       </div>

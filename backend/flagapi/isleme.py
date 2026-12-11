@@ -199,6 +199,12 @@ class Isleyici:
             cagri.durum, cagri.hata, cagri.bitis = "bitti", None, datetime.now(UTC)
             is_.durum, is_.hata, is_.bitis, is_.sureler = "bitti", None, datetime.now(UTC), sureler
             s.commit()
+        self._sesi_birak(yol)
+
+    def _sesi_birak(self, yol: str) -> None:
+        """SES_SAKLA kapalıysa (varsayılan) ses dosyası analizden sonra silinir; sonuç veritabanında kalır."""
+        if not self.a.ses_sakla:
+            Path(yol).unlink(missing_ok=True)
 
     def birak(self, is_id: str, neden: str) -> None:
         with self.oturum() as s:
@@ -208,7 +214,9 @@ class Isleyici:
             is_.durum, is_.hata, is_.bitis = "hata", neden[:2000], datetime.now(UTC)
             cagri = s.get(Cagri, is_.cagri_id)
             cagri.durum, cagri.hata = "hata", neden[:2000]
+            yol = cagri.yol
             s.commit()
+        self._sesi_birak(yol)  # son deneme de başarısız: ses yine tutulmaz
 
     # -------------------------------------------------------------- flag aşaması (metin → flag)
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:

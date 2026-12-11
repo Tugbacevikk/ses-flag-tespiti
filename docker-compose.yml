@@ -49,7 +49,8 @@ services:
       API_ANAHTARI: ${API_ANAHTARI:-}   # boşsa API açık çalışır; başkaları erişecekse mutlaka tanımla
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
       STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-4}             # konuşmacı ayırma çekirdeği
-      SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-0}             # 0 = ses dosyaları silinmez
+      SES_SAKLA: ${SES_SAKLA:-hayir}                     # hayir: ses analizden sonra silinir, sonuç DB'de kalır
+      SES_SAKLAMA_GUN: ${SES_SAKLAMA_GUN:-30}            # SES_SAKLA=evet iken kaç gün (0 = süresiz)
       METIN_SAKLAMA_GUN: ${METIN_SAKLAMA_GUN:-365}
       MASKELEME: ${MASKELEME:-1}
       KANAL_ROLLERI: ${KANAL_ROLLERI:-MUSTERI,TEMSILCI}
@@ -84,6 +85,7 @@ services:
     command: ["python", "-m", "flagapi.alici"]
     environment:
       GELEN_DIR: /gelen
+      SES_SAKLA: ${SES_SAKLA:-hayir}                     # hayir: yüklenen dosya silinir; evet: islendi/'ye taşınır
       ALICI_API: http://api:8001
       ALICI_ARALIK: ${ALICI_ARALIK:-10}
       API_ANAHTARI: ${API_ANAHTARI:-}

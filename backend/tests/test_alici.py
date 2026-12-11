@@ -16,7 +16,7 @@ def test_alici_yazilmasi_biten_dosyayi_yukler_ve_tasir(tmp_path):
     (tmp_path / "santral" / "a.wav").write_bytes(b"123")
     (tmp_path / "bozuk.wav").write_bytes(b"1")
     (tmp_path / "not.txt").write_text("x")
-    al = Alici(tmp_path, gonder)
+    al = Alici(tmp_path, gonder, sakla=True)
     assert al.bir_tur()["bekliyor"] == 2 and not gonderilen  # ilk görüşte bekler (yazılıyor olabilir)
     s = al.bir_tur()
     assert s["tamam"] == 1 and s["red"] == 1
@@ -31,3 +31,13 @@ def test_api_yoksa_dosya_yerinde_kalir(tmp_path):
     al = Alici(tmp_path, lambda p, ek: ("ulasilamadi", "bağlantı yok"))
     al.bir_tur()
     assert al.bir_tur()["ulasilamadi"] == 1 and (tmp_path / "a.wav").exists()
+
+
+def test_saklanmazsa_yuklenen_silinir(tmp_path):
+    (tmp_path / "a.wav").write_bytes(b"123")
+    (tmp_path / "bozuk.wav").write_bytes(b"1")
+    al = Alici(tmp_path, lambda p, ek: ("tamam", "ok") if p.name == "a.wav" else ("red", "415"))  # varsayılan: sakla=False
+    al.bir_tur()
+    assert al.bir_tur()["tamam"] == 1
+    assert not (tmp_path / "a.wav").exists() and not (tmp_path / "islendi").exists()
+    assert (tmp_path / "hatali" / "bozuk.wav").exists()  # bozuk olan incelensin diye kalır

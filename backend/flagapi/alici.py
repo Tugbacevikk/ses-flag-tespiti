@@ -4,8 +4,9 @@
     Docker'da: docker-compose.yml'deki "alici" servisi (GELEN_DIR_HOST klasörü /gelen'e bağlanır)
 
 Akış: klasör her ALICI_ARALIK saniyede taranır → boyutu iki taramada değişmeyen (yazılması bitmiş) ses dosyası
-POST /api/calls ile yüklenir (kuyruğa girer, işçiler analiz eder) → başarılıysa <klasör>/islendi/<tarih>/ altına,
-desteklenmeyen/bozuksa <klasör>/hatali/ altına taşınır. API'ye ulaşılamazsa dosya yerinde kalır, sonra yeniden denenir.
+POST /api/calls ile yüklenir (kuyruğa girer, işçiler analiz eder) → başarılıysa SİLİNİR (SES_SAKLA=hayir, varsayılan:
+ses tutulmaz, sonuç veritabanında) ya da SES_SAKLA=evet ise <klasör>/islendi/<tarih>/ altına taşınır;
+desteklenmeyen/bozuksa <klasör>/hatali/ altına taşınır (biri bakıp silsin diye). API'ye ulaşılamazsa dosya yerinde kalır, sonra yeniden denenir.
 Analiz sonuçları veritabanında; dosya adı ve klasördeki yolu çağrının ek_bilgi'sinde (kaynak_yol) saklanır.
 API_ANAHTARI ortam değişkeni varsa istekler onunla yapılır.
 """
@@ -46,9 +47,10 @@ def tasi(dosya: Path, klasor: Path, hedef_alt: str) -> Path:
 
 
 class Alici:
-    def __init__(self, klasor: Path, gonder, aralik: float = 10.0):
-        """gonder(dosya: Path, ek_bilgi: dict) → ("tamam" | "red" | "ulasilamadi", mesaj)."""
-        self.klasor, self.gonder, self.aralik = klasor, gonder, aralik
+    def __init__(self, klasor: Path, gonder, aralik: float = 10.0, sakla: bool = False):
+        """gonder(dosya: Path, ek_bilgi: dict) → ("tamam" | "red" | "ulasilamadi", mesaj).
+        sakla: yüklenen dosya islendi/'ye taşınsın mı (False: silinir; API kopyasını analizden sonra kendisi siler)."""
+        self.klasor, self.gonder, self.aralik, self.sakla = klasor, gonder, aralik, sakla
         self._onceki: dict[Path, tuple[int, float]] = {}
         self.calis = True
 
@@ -65,8 +67,12 @@ class Alici:
             sonuc, mesaj = self.gonder(p, {"kaynak": "alici", "kaynak_yol": p.relative_to(self.klasor).as_posix()})
             sayac[sonuc] += 1
             if sonuc == "tamam":
-                yeni = tasi(p, self.klasor, f"islendi/{date.today().isoformat()}")
-                log.info("yüklendi: %s (%s) → %s", p.name, mesaj, yeni.relative_to(self.klasor))
+                if self.sakla:
+                    yeni = tasi(p, self.klasor, f"islendi/{date.today().isoformat()}")
+                    log.info("yüklendi: %s (%s) → %s", p.name, mesaj, yeni.relative_to(self.klasor))
+                else:
+                    p.unlink(missing_ok=True)
+                    log.info("yüklendi ve silindi: %s (%s)", p.name, mesaj)
                 simdiki.pop(p, None)
             elif sonuc == "red":
                 yeni = tasi(p, self.klasor, "hatali")
@@ -126,7 +132,8 @@ def main() -> None:
         raise SystemExit("izlenecek klasör yok: --klasor ya da GELEN_DIR")
     klasor = Path(a.klasor)
     klasor.mkdir(parents=True, exist_ok=True)
-    alici = Alici(klasor, http_gonderici(a.api, os.getenv("API_ANAHTARI")), a.aralik)
+    sakla = os.getenv("SES_SAKLA", "hayir").lower() in ("1", "evet", "true", "yes")
+    alici = Alici(klasor, http_gonderici(a.api, os.getenv("API_ANAHTARI")), a.aralik, sakla=sakla)
     if a.bir_kez:
         alici.bir_tur()
         time.sleep(1)

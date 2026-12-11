@@ -71,7 +71,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar;
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
-  kendiliğinden yükler, işlenenleri `islendi/<tarih>/` altına taşır. Yerelde:
+  kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
   `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
 - **Toplu işleme:** `python src/toplu_isle.py D:\kayitlar` → klasördeki bütün sesleri işler, sonuçlar veritabanında ve
   `D:\kayitlar\flag_sonuclari\cagrilar.csv` + `flagler.csv` (Excel'de açılır).
@@ -94,7 +94,8 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
-| `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi (0 = süresiz) |
+| `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
+| `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |
 
 ## Sonuçlar (özet)
 
@@ -157,7 +158,7 @@ Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --
 
 - **Kimlik:** `API_ANAHTARI` (tam yetki) ve `OKUR_ANAHTARI` (yalnız okuma). Tanımsızsa API açık çalışır (yalnız geliştirme).
 - **Maskeleme:** söylenen numara dizileri (kart, TC, telefon, IBAN) ve e-postalar metne yazılmadan `[NUMARA]`/`[EPOSTA]` olur.
-- **Saklama:** ses `SES_SAKLAMA_GUN` (30), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
+- **Saklama:** ses dosyası varsayılan olarak saklanmaz (analiz bitince silinir; `SES_SAKLA=evet` ile `SES_SAKLAMA_GUN` gün kalır), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
 - Gerçek çağrı kayıtları, veri ve modeller repoya girmez (`.gitignore`).
 
 ## Testler

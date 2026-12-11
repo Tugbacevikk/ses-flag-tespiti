@@ -73,10 +73,11 @@ def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal
 
 @pytest.fixture
 def istemci(tmp_path):
-    def kur(stt=None, flag=None, anahtar=None, okur=None):
+    def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True):
         a = Ayarlar()
         a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
         a.api_anahtari, a.okur_anahtari = anahtar, okur
+        a.ses_sakla = ses_sakla  # testlerin çoğu sesi dinliyor; varsayılan (hayir) ayrı testte
         app = uygulama_kur(a, stt=stt or SahteStt(), flag=flag or SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=2))
         return TestClient(app)
     return kur
@@ -467,3 +468,19 @@ def test_emin_degilim(istemci):
         t = c.post(f"/api/calls/{cid}/duzelt", json={"islem": "konusmaci", "sira_no": 0, "konusmaci": "BILINMIYOR"}).json()
         assert t["siralar"][0]["konusmaci"] == "BILINMIYOR"
         assert len([f for f in c.get(f"/api/calls/{cid}/flags").json() if f["sira_no"] == 0]) == once
+
+
+def test_ses_saklanmaz_sonuc_kalir(istemci, tmp_path):
+    """SES_SAKLA=hayir (varsayılan): analiz bitince ses silinir; metin, flag ve arama kalır."""
+    assert Ayarlar().ses_sakla is False
+    with istemci(ses_sakla=False) as c:
+        r = c.post("/api/calls", files={"dosya": ("s.wav", ses_uret([(0, 1.0, 1.0)], 3, 1))}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        assert list((tmp_path / "sesler").glob("*")) == []
+        tr = c.get(f"/api/calls/{r['cagri_id']}/transcript")
+        assert tr.status_code == 200 and tr.json()["ses_var"] is False and tr.json()["siralar"]
+        assert c.get(f"/api/calls/{r['cagri_id']}/audio").status_code == 410
+    with istemci(stt=SahteStt(hata=True), ses_sakla=False) as c:  # son deneme hatalı: ses yine kalmaz
+        r = c.post("/api/calls", files={"dosya": ("h.wav", ses_uret([(0, 1, 1)], 4, 1))}).json()
+        assert bekle(c, r["is_id"])["durum"] == "hata"
+        assert list((tmp_path / "sesler").glob("*")) == []
