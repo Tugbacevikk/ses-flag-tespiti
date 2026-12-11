@@ -79,6 +79,8 @@ def istemci(tmp_path):
         a.api_anahtari, a.okur_anahtari = anahtar, okur
         a.ses_sakla = ses_sakla  # testlerin çoğu sesi dinliyor; varsayılan (hayir) ayrı testte
         a.kufur_listesi = kufur_listesi
+        # yerel modeller testi etkilemesin (geliştiricinin modeller/ klasöründe rol / konuşmacı modeli olabilir)
+        a.rol_model_dir = a.konusmaci_metin_dir = str(tmp_path / "model-yok")
         app = uygulama_kur(a, stt=stt or SahteStt(), flag=flag or SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=2))
         return TestClient(app)
     return kur

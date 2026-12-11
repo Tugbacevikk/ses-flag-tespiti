@@ -55,6 +55,7 @@ def yetkili(tmp_path):
         a.kullanicilar = [Kullanici("admin", "yonetici", ozet("A")), Kullanici("ayse", "kalite", ozet("K")),
                           Kullanici("rapor", "rapor", "R")]
         a.istek_siniri, a.yukleme_siniri = istek_siniri, 100
+        a.rol_model_dir = a.konusmaci_metin_dir = str(tmp_path / "model-yok")
         return TestClient(uygulama_kur(a, stt=SahteStt(), flag=SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=1)))
     return kur
 
