@@ -411,8 +411,14 @@ def main() -> None:
         dataloader_num_workers=a.isci, report_to=[], seed=a.tohum, lr_scheduler_type="linear", optim=a.optim,
     )
 
+    # LoRA'da donuk ağırlıklar fp16: girişi de fp16 ver (yeni transformers/accelerate sürümlerinde autocast her yerde
+    # devreye girmeyebiliyor → "Input type (float) and bias type (c10::Half)"). peft LoRA katmanında türü kendisi çevirir.
+    giris_turu = torch.float16 if (cuda and a.yontem == "lora") else None
+
     class DamitmaTrainer(Trainer):
         def compute_loss(self, model, inputs, return_outputs=False, **kw):
+            if giris_turu is not None:
+                inputs["input_features"] = inputs["input_features"].to(giris_turu)
             cikti = model(**inputs)
             kayip = cikti.loss
             if ogretmen is not None and model.training:
