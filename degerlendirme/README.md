@@ -12,3 +12,19 @@ Kullanım:
 
     python src/donustur.py --girdi degerlendirme/diyaloglar_test2_altin.jsonl --cikti data/bilou/test2_altin.jsonl --sorunlu data/bilou/test2_altin_sorunlu.jsonl
     python src/karsilastir.py <model> <model> --veri data/bilou/test2_altin.jsonl --hepsi --hatalar 30
+
+## Gerçek çağrılardan altın test (kayıtlar gelince)
+
+Hedef: 1.000–3.000 elle doğrulanmış müşteri cümlesi, eğitimden bağımsız. Kayıtlar repoya ve eğitim verisine
+GİRMEZ; yalnız yerel veritabanında kalır, metin KVKK maskelidir.
+
+1. Kayıtları yükle (`toplu_isle.py <klasör>` ya da alıcı klasörü).
+2. Arayüzde her çağrıyı baştan sona incele: her flag'e ✓ / ✗ / Tür, kaçanlara "Eksik flag ekle", yanlış konuşmacıyı
+   düzelt. "Flag Arama → İncelenecekler" modelin emin olmadığı flag'leri öne getirir; ama altın set için çağrının
+   tamamı incelenmeli (kaçırmalar ancak böyle bulunur).
+3. `python src/gercek_olc.py` → incelenmiş çağrılarda tür başına kesinlik / yakalama (gerçek veride başarı).
+4. `python src/inceleme_aktar.py` → tamamen incelenmiş çağrılar %80 eğitim / %20 **gerçek altın test**
+   (`data/bilou/gercek_incelenmis_test.jsonl`; ayrım çağrı düzeyinde ve kalıcı). Test tarafı yalnız ölçümde
+   kullanılır: `python src/karsilastir.py <model> --veri data/bilou/gercek_incelenmis_test.jsonl`.
+5. Raporlarda yapay (test2, test3) ve gerçek sonuçlar ayrı tablolarda verilir.
+

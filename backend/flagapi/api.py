@@ -470,7 +470,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             c = _cagri(s, cagri_id)
             return [{"id": f.id, "tur": f.tur, "metin": f.metin, "sira_no": f.sira_no, "kelime_bas": f.kelime_bas,
                      "kelime_bit": f.kelime_bit, "bas": f.bas, "bit": f.bit, "konusmaci": f.konusmaci,
-                     "model_surumu": f.model_surumu, "guven": f.guven} for f in c.flagler]
+                     "model_surumu": f.model_surumu, "guven": f.guven, "alt_kategori": f.alt_kategori}
+                    for f in c.flagler]
 
     @app.get("/api/calls/{cagri_id}/audio")
     def ses_dosyasi(cagri_id: str):
@@ -555,6 +556,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                  en_cok_guven: float | None = Query(None, ge=0, le=1,
                                                     description="yalnız modelin güveni bu değer ve altında olanlar"),
                  incelenmemis: bool = Query(False, description="henüz kimsenin doğru/yanlış demediği flag'ler"),
+                 alt_kategori: list[str] = Query(default=[], description="konu: urun, gecikme, fiyat, abonelik, …"),
                  sirala: str = Query("yeni", pattern="^(yeni|guven)$",
                                      description="yeni: en yeni çağrı önce; guven: en emin olunmayan önce"),
                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
@@ -588,6 +590,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             kosul.append(Cagri.olusturma < tarih(bit_tarih, "bit_tarih") + timedelta(days=1))
         if en_cok_guven is not None:
             kosul.append(Flag.guven <= en_cok_guven)
+        if alt_kategori:
+            kosul.append(Flag.alt_kategori.in_([x.lower() for x in alt_kategori if x]))
         if incelenmemis:
             kosul.append(~Flag.id.in_(select(Inceleme.flag_id).where(Inceleme.flag_id.is_not(None))))
         with Oturum() as s:
@@ -606,6 +610,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                   "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
                                   "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
                                   "guven": f.guven, "kaynak": "sozluk" if f.model_surumu == "sozluk" else "model",
+                                  "alt_kategori": f.alt_kategori,
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 
     @app.get("/api/reports/summary")
@@ -630,7 +635,11 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 tur_ozet[t] = {"flag": flag_say.get(t, 0), "incelenen": incelenen,
                                "kesinlik": round(dogru / incelenen, 3) if incelenen else None,
                                "model_kacirdi": eksik.get(t, 0)}
-            return {"cagrilar": durumlar, "turler": tur_ozet}
+            konular: dict[str, dict[str, int]] = {}
+            for tur, kat, n in s.execute(select(Flag.tur, Flag.alt_kategori, func.count())
+                                         .where(Flag.alt_kategori.is_not(None)).group_by(Flag.tur, Flag.alt_kategori)):
+                konular.setdefault(tur, {})[kat] = n
+            return {"cagrilar": durumlar, "turler": tur_ozet, "alt_kategoriler": konular}
 
     # -------------------------------------------------------------- Veri İnceleme dosyaları
     def _veri_yolu(ad: str) -> Path:

@@ -232,6 +232,7 @@ export interface AramaSonucu {
   sira_no: number
   guven?: number | null // modelin flag'e güveni 0–1 (sözlük/elle eklenende yok)
   kaynak?: 'model' | 'sozluk'
+  alt_kategori?: string | null // konu (kural tabanlı): urun, gecikme, abonelik, ucret_iadesi…
 }
 
 export interface AramaCevabi {
@@ -246,6 +247,7 @@ export interface AramaCevabi {
 export async function flagAra(suzgec: {
   turler: FlagTuru[]; q?: string; dosya?: string; konusmaci?: string; basTarih?: string; bitTarih?: string; sayfa?: number
   dusukGuven?: boolean // yalnız modelin emin olmadığı, henüz incelenmemiş flag'ler (en az emin olunan önce)
+  konu?: string // alt kategori
 }): Promise<AramaCevabi> {
   const p = new URLSearchParams()
   suzgec.turler.forEach((t) => p.append('tur', t))
@@ -254,6 +256,7 @@ export async function flagAra(suzgec: {
   if (suzgec.konusmaci) p.set('konusmaci', suzgec.konusmaci)
   if (suzgec.basTarih) p.set('bas_tarih', suzgec.basTarih)
   if (suzgec.bitTarih) p.set('bit_tarih', suzgec.bitTarih)
+  if (suzgec.konu) p.set('alt_kategori', suzgec.konu)
   if (suzgec.dusukGuven) {
     p.set('en_cok_guven', String(ESIKLER.dusuk_guven))
     p.set('incelenmemis', 'true')

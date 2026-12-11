@@ -47,8 +47,11 @@ DUZELTME_KARARI = {"flag_sil": "yanlis", "flag_tur": "tur_degisti", "flag_ekle":
                    "konusmaci": "konusmaci"}
 
 
-def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | None = None) -> list[dict]:
-    """Bir sıranın (görünür) kelime etiketlerinden (BILOU) flag kayıtları."""
+def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | None = None,
+                  onceki: list[dict] | None = None) -> list[dict]:
+    """Bir sıranın (görünür) kelime etiketlerinden (BILOU) flag kayıtları. onceki: bir önceki sıranın kelimeleri
+    (alt kategori için bağlam)."""
+    from .altkategori import alt_kategori
     if aranan_turler(konusmaci, kanal) == set() or not kelimeler:
         return []
     out = []
@@ -58,6 +61,8 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
         araliktaki = [kelimeler[i] for i in range(sp["bas"], sp["bit"] + 1)]
         if any(k.get("kaynak") == "sozluk" for k in araliktaki):
             f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
+        f["alt_kategori"] = alt_kategori(sp["tur"], [k["metin"] for k in araliktaki], [k["metin"] for k in kelimeler],
+                                         [k["metin"] for k in (onceki or [])])
         g = [k.get("guven") for k in araliktaki]
         f["guven"] = round(sum(g) / len(g), 3) if g and all(x is not None for x in g) else None
         out.append(f)
@@ -284,7 +289,7 @@ class Isleyici:
                     k["model_etiket"] = e
             siralar.append({"no": no, "konusmaci": h["konusmaci"], "kanal": h["kanal"],
                             "bas": kel[0]["bas"], "bit": kel[-1]["bit"], "kelimeler": kel})
-            flagler.extend(sira_flaglari(no, h["konusmaci"], kel, h["kanal"]))
+            flagler.extend(sira_flaglari(no, h["konusmaci"], kel, h["kanal"], siralar[-2]["kelimeler"] if no else None))
         return siralar, flagler
 
     def yeniden_flagle(self, cagri_id: str) -> dict:
@@ -308,7 +313,9 @@ class Isleyici:
                             duzeltme_uygula(siralar[d.pop("sira_no")], **d)
                         except ValueError:
                             log.warning("düzeltme uygulanamadı: %s", d)
-                flagler = [f for x in siralar for f in sira_flaglari(x["no"], x["konusmaci"], x["kelimeler"], x["kanal"])]
+                flagler = [f for j, x in enumerate(siralar)
+                           for f in sira_flaglari(x["no"], x["konusmaci"], x["kelimeler"], x["kanal"],
+                                                  siralar[j - 1]["kelimeler"] if j else None)]
             s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))
             for x, yeni in zip(cagri.siralar, siralar):
                 x.kelimeler = yeni["kelimeler"]

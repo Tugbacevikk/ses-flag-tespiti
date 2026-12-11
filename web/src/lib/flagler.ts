@@ -41,3 +41,15 @@ export function indir(dosyaAdi: string, icerik: string, tip = 'application/json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+/** Flag konusu (backend flagapi/altkategori.py; kural tabanlı). */
+export const KONU_AD: Record<string, string> = {
+  urun: 'Ürün', hizmet: 'Hizmet', personel: 'Personel', fiyat: 'Fiyat / ücret', gecikme: 'Gecikme',
+  kalite: 'Kalite / arıza', abonelik: 'Abonelik', siparis: 'Sipariş', uyelik: 'Üyelik',
+  ucret_iadesi: 'Ücret iadesi', urun_iadesi: 'Ürün iadesi', geri_odeme: 'Geri ödeme', diger: 'Diğer',
+}
+export const KONULAR: Record<string, string[]> = {
+  SIKAYET: ['urun', 'hizmet', 'personel', 'fiyat', 'gecikme', 'kalite', 'diger'],
+  IPTAL: ['abonelik', 'siparis', 'uyelik', 'hizmet', 'diger'],
+  IADE: ['ucret_iadesi', 'urun_iadesi', 'geri_odeme', 'diger'],
+}

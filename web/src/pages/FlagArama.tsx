@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ESIKLER, flagAra, type AramaCevabi } from '../api'
-import { FLAG_BILGI, indir, sureYaz } from '../lib/flagler'
+import { FLAG_BILGI, KONULAR, KONU_AD, indir, sureYaz } from '../lib/flagler'
 import { FLAG_TURLERI, type FlagTuru } from '../types'
 
 /** Bütün çağrılarda flag arama: tür, sözde geçen metin, dosya adı, konuşmacı, tarih. Satıra tıklayınca çağrı açılır. */
@@ -12,6 +12,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
   const [basTarih, setBasTarih] = useState('')
   const [bitTarih, setBitTarih] = useState('')
   const [dusukGuven, setDusukGuven] = useState(false)
+  const [konu, setKonu] = useState('')
   const [sayfa, setSayfa] = useState(1)
   const [cevap, setCevap] = useState<AramaCevabi | null>(null)
   const [hata, setHata] = useState<string | null>(null)
@@ -21,7 +22,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
     setHata(null)
     setYukleniyor(true)
     try {
-      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven }))
+      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven, konu }))
       setSayfa(s)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -38,8 +39,8 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
 
   function csvIndir() {
     if (!cevap) return
-    const satirlar = [['tarih', 'dosya', 'tür', 'konuşmacı', 'saniye', 'söz', 'güven'],
-      ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, FLAG_BILGI[r.tur].ad, r.konusmaci,
+    const satirlar = [['tarih', 'dosya', 'tür', 'konu', 'konuşmacı', 'saniye', 'söz', 'güven'],
+      ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, FLAG_BILGI[r.tur].ad, r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : '', r.konusmaci,
         sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' ? 'liste' : '') : r.guven.toFixed(2)])]
     const csv = satirlar.map((s) => s.map((h) => `"${String(h).replaceAll('"', '""')}"`).join(';')).join('\n')
     indir('flag_arama.csv', '﻿' + csv, 'text/csv')
@@ -64,6 +65,17 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
           <label>Konuşmacı
             <select value={konusmaci} onChange={(e) => setKonusmaci(e.target.value)}>
               <option value="">hepsi</option><option value="MUSTERI">Müşteri</option><option value="TEMSILCI">Temsilci</option>
+            </select>
+          </label>
+          <label>Konu
+            <select value={konu} onChange={(e) => setKonu(e.target.value)} title="Flag'in konusu (kural tabanlı, ilk sürüm)">
+              <option value="">hepsi</option>
+              {Object.entries(KONULAR).map(([tur, liste]) => (
+                <optgroup key={tur} label={FLAG_BILGI[tur as FlagTuru].ad}>
+                  {liste.filter((k) => k !== 'diger').map((k) => <option key={`${tur}-${k}`} value={k}>{KONU_AD[k]}</option>)}
+                </optgroup>
+              ))}
+              <option value="diger">Diğer</option>
             </select>
           </label>
           <label>Başlangıç<input type="date" value={basTarih} onChange={(e) => setBasTarih(e.target.value)} /></label>
@@ -91,13 +103,14 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
             <p className="soluk">Bu süzgece uyan flag yok.</p>
           ) : (
             <table className="arama-tablo">
-              <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Kim</th><th>Saniye</th><th>Söz</th><th>Güven</th></tr></thead>
+              <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Konu</th><th>Kim</th><th>Saniye</th><th>Söz</th><th>Güven</th></tr></thead>
               <tbody>
                 {cevap.sonuclar.map((r) => (
                   <tr key={r.flag_id} onClick={() => cagriAc(r.cagri_id, r.dosya)} title="Çağrıyı aç">
                     <td className="kucuk soluk">{r.tarih.slice(0, 16).replace('T', ' ')}</td>
                     <td>{r.dosya}</td>
                     <td><span className="rozet" style={{ ['--renk' as string]: FLAG_BILGI[r.tur].renk }}>{FLAG_BILGI[r.tur].kisa}</span></td>
+                    <td className="kucuk soluk">{r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : ''}</td>
                     <td className="kucuk">{r.konusmaci === 'MUSTERI' ? 'Müşteri' : r.konusmaci === 'TEMSILCI' ? 'Temsilci' : r.konusmaci}</td>
                     <td className="kucuk">{sureYaz(r.bas)}</td>
                     <td>{r.metin}</td>

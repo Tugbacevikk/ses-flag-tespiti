@@ -181,3 +181,10 @@ kaçırdığı açık küfür (özellikle temsilcinin ettiği, eğitimde az gör
 model bir kelimeye hiçbir etiket vermediyse ve kelime listede ise KÜFÜR eklenir (müşteri + temsilci). Modelin verdiği
 etiket asla değişmez ya da silinmez; sözlükten gelen flag `model_surumu="sozluk"`, arayüzde "· liste" işaretli.
 Ek kelimeler `backend/kufur_listesi.txt`. Günlük anlamı olan kelimeler ("mal", "ana") listeye girmez (yanlış alarm).
+
+## K-027 Flag alt kategorisi (konu) kural tabanlı ilk sürüm (11.12.2026)
+
+ŞİKAYET (ürün/hizmet/personel/fiyat/gecikme/kalite), İPTAL (abonelik/sipariş/üyelik/hizmet), İADE (ücret iadesi/ürün
+iadesi/geri ödeme). Etiketli alt kategori verisi olmadığı için model değil kök kelime kuralı (`flagapi/altkategori.py`):
+flag'in sözü → aynı sıra → önceki sıra, en çok kökü geçen kategori. Arayüzde "Konu" olarak, açıkça ilk sürüm diye
+gösterilir; flag türü kararı modelindir. Gerçek kayıtlar incelendikçe konu etiketi de toplanıp model eğitilmeli.

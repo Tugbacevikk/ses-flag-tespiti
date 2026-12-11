@@ -91,6 +91,8 @@ class Flag(Taban):
     model_surumu: Mapped[str] = mapped_column(String(128))
     # modelin bu flag'e güveni (0–1, kelimelerin ortalaması); sözlük/elle eklenen flag'de yok
     guven: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # konu (kural tabanlı, flagapi/altkategori.py): urun/hizmet/personel/fiyat/gecikme/kalite, abonelik/siparis/…
+    alt_kategori: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
     cagri: Mapped[Cagri] = relationship(back_populates="flagler")
 
 
