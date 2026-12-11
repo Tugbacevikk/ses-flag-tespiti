@@ -142,3 +142,10 @@ def test_pencere_baglami_onceki_sira_ve_ayni_siranin_oncesi():
     d = dict(goruldu)
     assert d["memnun"] == [] and d["yok"] == ["memnun", "mı"] and d["k0"] == ["yok", "kalmadım"]
     assert d["k15"] == [f"k{i}" for i in range(0, 15)]  # 2. pencere: aynı sıranın önceki kelimeleri
+
+
+def test_whisper_kelime_olasiligi_tasinir():
+    seg = NS(no_speech_prob=0.0, avg_logprob=-0.2, compression_ratio=1.2,
+             words=[NS(word=" fatura", start=0.1, end=0.5, probability=0.912345), NS(word=" yüksek", start=0.5, end=0.9)])
+    k = WhisperStt("x", tanimlayici=SahteWhisper([seg])).yaz(np.zeros(SR * 2, np.float32))
+    assert [(w.metin, w.olasilik) for w in k] == [("fatura", 0.912), ("yüksek", None)]

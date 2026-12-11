@@ -64,6 +64,14 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
     return out
 
 
+def _kelime(k, kayma: float) -> dict:
+    """STT kelimesi → saklanan sözlük (zaman çağrı başına göre); STT güveni varsa "stt_guven"."""
+    d = {"metin": k.metin, "bas": round(kayma + k.bas, 3), "bit": round(kayma + k.bit, 3)}
+    if getattr(k, "olasilik", None) is not None:
+        d["stt_guven"] = k.olasilik
+    return d
+
+
 def sozluk_ekle(kelimeler: list[str], etiketler: list[str], sozluk) -> tuple[list[str], set[int]]:
     """Modelin hiç etiketlemediği (hepsi O) yerde sözlükteki küfür geçerse KÜFÜR etiketi (BILOU) ekler.
     Modelin verdiği hiçbir etiket değişmez. Döner: (yeni etiketler, sözlükten gelen kelime sıraları)."""
@@ -328,8 +336,7 @@ class Isleyici:
             if kelimeler:
                 birlesik.append({"konusmaci_no": b.konusmaci, "kanal": None, "bas": b.bas,
                                  "metin": " ".join(k.metin for k in kelimeler),
-                                 "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
-                                                "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
+                                 "kelimeler": [_kelime(k, b.bas) for k in kelimeler]})
         parcalar = parcalara_bol(birlesik, ham_bol)
         roller = rolleri_karar(parcalar, rolleri_ata(parcalar), self.rol_modeli, self.a.rol_esik)
         for p, rol in zip(parcalar, roller):
@@ -369,8 +376,7 @@ class Isleyici:
             for b, kelimeler in zip(bolutler, bolutleri_yaz(self.stt, ornekler, [(b.bas, b.bit) for b in bolutler])):
                 if kelimeler:
                     ham.append({"konusmaci": rol, "kanal": kanal_no, "bas": b.bas,
-                                "kelimeler": [{"metin": k.metin, "bas": round(b.bas + k.bas, 3),
-                                               "bit": round(b.bas + k.bit, 3)} for k in kelimeler]})
+                                "kelimeler": [_kelime(k, b.bas) for k in kelimeler]})
         ham.sort(key=lambda x: x["bas"])
         maskelenen = sum(maskele(h["kelimeler"]) for h in ham) if self.a.maskeleme else 0
         t2 = time.perf_counter()

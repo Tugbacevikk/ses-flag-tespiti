@@ -27,6 +27,7 @@ class Kelime:
     metin: str
     bas: float
     bit: float
+    olasilik: float | None = None  # STT'nin kelimeye güveni (Whisper word.probability); vermeyen motorda yok
 
 
 class Stt(Protocol):
@@ -216,7 +217,9 @@ class WhisperStt:
                     m = "".join(ch for ch in parca if ch.isalnum() or ch in "'’").strip("'’")
                     if m:
                         b = max(0.0, min(float(w.start), sure))
-                        sonuc.append(Kelime(m, round(b, 3), round(max(b, min(float(w.end), sure)), 3)))
+                        p = getattr(w, "probability", None)
+                        sonuc.append(Kelime(m, round(b, 3), round(max(b, min(float(w.end), sure)), 3),
+                                            None if p is None else round(float(p), 3)))
         return sonuc
 
     def yaz(self, ornekler: np.ndarray) -> list[Kelime]:
@@ -241,7 +244,7 @@ class WhisperStt:
             b, e = araliklar[j]
             sure = max(0.0, e - b)
             kb = min(max(0.0, k.bas - b), sure)
-            out[j].append(Kelime(k.metin, round(kb, 3), round(min(max(kb, k.bit - b), sure), 3)))
+            out[j].append(Kelime(k.metin, round(kb, 3), round(min(max(kb, k.bit - b), sure), 3), k.olasilik))
         return out
 
 

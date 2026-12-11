@@ -82,3 +82,17 @@ def test_eski_veritabanina_sutun_eklenir(tmp_path):
     baglan(f"sqlite:///{yol}")
     with sqlite3.connect(yol) as b:
         assert "guven" in {r[1] for r in b.execute("PRAGMA table_info(flagler)")}
+
+
+def test_stt_kelime_guveni_saklanir(istemci):
+    from flagapi.stt import Kelime
+
+    class GuvenliStt(SahteStt):
+        def yaz(self, ornekler):
+            return [Kelime("faturam", 0.1, 0.4, 0.95), Kelime("yüksek", 0.5, 0.8, 0.31), Kelime("geldi", 0.9, 1.2)]
+
+    with istemci(stt=GuvenliStt()) as c:
+        r = c.post("/api/calls", files={"dosya": ("s.wav", ses_uret([(0, 0.5, 1.5)], 3, 1))}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        kel = c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["siralar"][0]["kelimeler"]
+        assert [k.get("stt_guven") for k in kel] == [0.95, 0.31, None]
