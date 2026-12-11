@@ -8,11 +8,7 @@ type Sayfa = 'analiz' | 'ara' | 'veri'
 
 export default function App() {
   const [sayfa, setSayfa] = useState<Sayfa>('analiz')
-  // ?cagri=<id> ile açılırsa (uyarı mesajındaki bağlantı) o çağrı doğrudan açılır
-  const [acilacak, setAcilacak] = useState<{ id: string; dosya: string; n: number } | null>(() => {
-    const id = new URLSearchParams(window.location.search).get('cagri')
-    return id ? { id, dosya: '', n: 1 } : null
-  })
+  const [acilacak, setAcilacak] = useState<{ id: string; dosya: string; n: number } | null>(null)
   const [saglik, setSaglik] = useState<Saglik | null | undefined>(undefined)
   useEffect(() => {
     const kontrol = () => saglikKontrol().then(setSaglik)

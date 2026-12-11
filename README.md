@@ -94,7 +94,6 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
-| `UYARI_WEBHOOK` / `UYARI_TURLER` / `UYARI_ARAYUZ` | boş / `KUFUR,IPTAL` / boş | Anlık uyarı: bu türde flag çıkan çağrı için Slack/Teams webhook adresine mesaj (boşsa kapalı) |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Küfür listesi güvenlik ağı: modelin kaçırdığı açık küfürü (müşteri + temsilci) KÜFÜR olarak ekler; ek kelimeler dosyaya satır satır |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
 | `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |

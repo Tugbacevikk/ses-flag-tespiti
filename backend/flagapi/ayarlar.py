@@ -87,11 +87,6 @@ class Ayarlar:
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
     # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
-    # Anlık uyarı (flagapi/uyari.py): seçili türde flag çıkınca bu adrese JSON (Slack/Teams webhook). Boş = kapalı.
-    uyari_webhook: str | None = field(default_factory=lambda: os.getenv("UYARI_WEBHOOK") or None)
-    uyari_turler: set[str] = field(default_factory=lambda: {
-        t.strip().upper() for t in os.getenv("UYARI_TURLER", "KUFUR,IPTAL").split(",") if t.strip()})
-    uyari_arayuz: str | None = field(default_factory=lambda: os.getenv("UYARI_ARAYUZ") or None)
     # Küfür sözlüğü (güvenlik ağı): modelin kaçırdığı açık küfürleri ekler (müşteri + temsilci). KUFUR_LISTESI: ek
     # kelime dosyası (her satıra bir kelime/ifade). Sözlükten gelen flag'in model_surumu "sozluk" olur.
     kufur_sozluk: bool = field(default_factory=lambda: os.getenv("KUFUR_SOZLUK", "1") not in ("0", "hayir", "false"))
