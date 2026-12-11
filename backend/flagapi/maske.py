@@ -4,7 +4,7 @@ Telefonda kişisel veri çoğunlukla SÖYLENEN SAYI DİZİSİ olarak geçer: kar
 müşteri/abone numarası. STT bunları kelimeyle ("beş yüz otuz iki ...") ya da rakamla yazar. Kural:
   - art arda en az MIN_SAYI_KELIME sayı kelimesi, ya da toplam en az MIN_RAKAM rakam → [NUMARA]
     (kısa sayılar kalır: "üç gündür", "iki bin yirmi dört", "150 lira")
-  - e-posta: "@" içeren ya da "... et/at gmail nokta com" biçimi → [EPOSTA]
+  - e-posta: "@" içeren ya da sesle söylenen "... et/at gmail nokta com", "at hotmail com", "et gmail.com" → [EPOSTA]
 Kelimenin zamanı korunur (sesteki yeri belli kalsın); "maske" alanı işaretlenir.
 """
 from __future__ import annotations
@@ -18,7 +18,8 @@ SAYI_KELIMELERI = {
 MIN_SAYI_KELIME = 5
 MIN_RAKAM = 7
 _RAKAM = re.compile(r"^\d[\d.\-/]*$")
-_EPOSTA_SAGLAYICI = re.compile(r"^(gmail|hotmail|yahoo|outlook|icloud|yandex|mail)$")
+_EPOSTA_SAGLAYICI = re.compile(r"^(gmail|hotmail|yahoo|outlook|icloud|yandex|mail)(\.com(\.tr)?)?$")
+_ALAN_SONU = {"com", "net", "org", "tr", "edu"}
 
 
 def _sade(k: str) -> str:
@@ -50,8 +51,13 @@ def maskele(kelimeler: list[dict]) -> int:
         elif metin[i] in ("et", "at") and i + 1 < n and _EPOSTA_SAGLAYICI.match(metin[i + 1]):
             bas = max(0, i - 1)  # kullanıcı adı genelde tek kelime
             bit = i + 1
-            if bit + 2 < n and metin[bit + 1] == "nokta":
-                bit += 2
+            while bit + 1 < n:  # "nokta com", "com", "com nokta tr" — alan adının sonu da maskelenir
+                if metin[bit + 1] == "nokta" and bit + 2 < n and metin[bit + 2] in _ALAN_SONU:
+                    bit += 2
+                elif metin[bit + 1] in _ALAN_SONU:
+                    bit += 1
+                else:
+                    break
             hedef.append((bas, bit, "[EPOSTA]"))
             i = bit
         i += 1

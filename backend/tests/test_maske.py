@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from flagapi.maske import maskele  # noqa: E402
 
@@ -31,3 +33,19 @@ def test_eposta():
     y = k("mail ayse@ornek.com")
     maskele(y)
     assert y[1]["metin"] == "[EPOSTA]"
+
+
+@pytest.mark.parametrize("cumle,beklenen", [
+    ("adresim ahmet at hotmail com yazın", "adresim [EPOSTA] [EPOSTA] [EPOSTA] [EPOSTA] yazın"),
+    ("mailim ayse et gmail nokta com nokta tr oldu", "mailim " + " ".join(["[EPOSTA]"] * 7) + " oldu"),
+    ("mehmet et gmail.com", "[EPOSTA] [EPOSTA] [EPOSTA]"),
+])
+def test_sesle_eposta_alan_sonu(cumle, beklenen):
+    x = k(cumle)
+    maskele(x)
+    assert " ".join(w["metin"] for w in x) == beklenen
+
+
+def test_et_tek_basina_maskelenmez():
+    x = k("bir de et aldım com diye bir şey yok")
+    assert maskele(x) == 0
