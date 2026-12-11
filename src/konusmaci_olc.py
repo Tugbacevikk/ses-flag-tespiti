@@ -15,7 +15,13 @@ Yapay mono çağrılarla (ses_uret.py --mono; doğru cevap .json'daki sıra zama
     python src/konusmaci_olc.py --dogru-klasor data/ses_mono
 
 Klasördeki her .wav backend'e yüklenir (daha önce yüklendiyse aynı çağrı kullanılır); her kelimenin doğru rolü,
-ortası hangi doğru sıranın zaman aralığına düşüyorsa onun konuşmacısıdır. Backend'in şu anki sonucu da ölçülür.
+ortası hangi doğru sıranın zaman aralığına düşüyorsa onun konuşmacısıdır. Backend'in şu anki sonucu da ölçülür;
+ayrıca (yalnız doğru cevaplı klasörde):
+  DER (konuşmacı ayırma hata oranı) = (kaçırılan konuşma + yanlış alarm + karışan rol) / doğru konuşma süresi,
+      10 ms karelerle, rol düzeyinde (müşteri/temsilci); stereo ve mono ayrı.
+  Yanlış konuşmacıya atanmış flag: sistemin flag'i, ortasındaki doğru konuşmacıdan başkasına yazılmışsa.
+Ses dosyası backend'de saklanmıyorsa (SES_SAKLA=hayir) klasördeki .wav doğrudan okunur; elle düzeltilmiş gerçek
+çağrılar için ses gerekir: SES_SAKLA=evet.
 """
 from __future__ import annotations
 
@@ -59,8 +65,46 @@ def zamandan_roller(kelimeler: list[dict], siralar: list[dict], pay: float = 0.2
     return roller
 
 
+def der_hesapla(dogru: list[dict], sistem: list[dict], adim: float = 0.01) -> dict[str, float]:
+    """Rol düzeyinde DER bileşenleri (saniye): {"konusma", "kacan", "yanlis_alarm", "karisan"}.
+    dogru/sistem: [{"bas", "bit", "konusmaci"}]; yalnız MUSTERI/TEMSILCI konuşma sayılır (anons, bilinmeyen: konuşma
+    değil). Üst üste konuşmada (aynı karede iki sıra) karede doğru konuşmacılardan biri tutarsa doğru sayılır."""
+    import numpy as np
+
+    son = max([x["bit"] for x in dogru + sistem] or [0.0])
+    n = int(son / adim) + 2
+
+    def kareler(siralar):
+        k = {r: np.zeros(n, bool) for r in ROLLER}
+        for x in siralar:
+            if x["konusmaci"] in ROLLER:
+                k[x["konusmaci"]][int(x["bas"] / adim): int(x["bit"] / adim) + 1] = True
+        return k
+
+    d, s = kareler(dogru), kareler(sistem)
+    d_var = d["MUSTERI"] | d["TEMSILCI"]
+    s_var = s["MUSTERI"] | s["TEMSILCI"]
+    tutan = (d["MUSTERI"] & s["MUSTERI"]) | (d["TEMSILCI"] & s["TEMSILCI"])
+    return {"konusma": d_var.sum() * adim, "kacan": (d_var & ~s_var).sum() * adim,
+            "yanlis_alarm": (s_var & ~d_var).sum() * adim, "karisan": (d_var & s_var & ~tutan).sum() * adim}
+
+
+def der_orani(p: dict[str, float]) -> float:
+    return (p["kacan"] + p["yanlis_alarm"] + p["karisan"]) / max(1e-9, p["konusma"])
+
+
+def yanlis_konusmaci_flaglari(flagler: list[dict], dogru_siralar: list[dict]) -> list[dict]:
+    """Sistemin flag'lerinden, ortasındaki doğru konuşmacıdan başkasına yazılmış olanlar."""
+    out = []
+    for f, r in zip(flagler, zamandan_roller(flagler, dogru_siralar)):
+        if r is not None and f["konusmaci"] != r:
+            out.append({**f, "dogru_konusmaci": r})
+    return out
+
+
 def klasor_cagrilari(c, klasor: Path) -> list[tuple[str, dict]]:
-    """Klasördeki .wav'ları yükler (tekrar yükleme aynı çağrıyı döner), bitmesini bekler: [(çağrı id, doğru json)]."""
+    """Klasördeki .wav'ları yükler (tekrar yükleme aynı çağrıyı döner), bitmesini bekler: [(çağrı id, doğru json)].
+    Doğru json'a "_wav" (yerel ses yolu) eklenir: backend sesi saklamıyorsa oradan okunur."""
     cikti = []
     for wav in sorted(klasor.glob("*.wav")):
         js = wav.with_suffix(".json")
@@ -73,7 +117,7 @@ def klasor_cagrilari(c, klasor: Path) -> list[tuple[str, dict]]:
                 break
             time.sleep(0.5)
         if d["durum"] == "bitti":
-            cikti.append((r["cagri_id"], json.loads(js.read_text(encoding="utf-8"))))
+            cikti.append((r["cagri_id"], {**json.loads(js.read_text(encoding="utf-8")), "_wav": str(wav)}))
         else:
             print(f"{wav.name}: analiz hatası {d.get('hata')}")
     return cikti
@@ -157,6 +201,9 @@ def main() -> None:
     if dogrular:
         toplam["sistem (şu anki backend sonucu)"] = [0, 0]
     sure = {ad: 0.0 for ad in ayiricilar}
+    der: dict[str, dict[str, float]] = {}  # "stereo"/"mono" → bileşen toplamları
+    yanlis_flag: dict[str, list] = {"stereo": [], "mono": []}
+    flag_sayisi = {"stereo": 0, "mono": 0}
     if not (rol or metin):
         print("not: modeller/rol-modeli ve modeller/konusmaci-metin yok; yalnız ses + kalıp kuralları ölçülür")
     for cid in kimlikler:
@@ -171,13 +218,28 @@ def main() -> None:
             d = sum(kelimeler[i]["sistem_rol"] == kelimeler[i]["rol"] for i in olculen)
             toplam["sistem (şu anki backend sonucu)"][0] += d
             toplam["sistem (şu anki backend sonucu)"][1] += len(olculen)
+            tur = "stereo" if (c.get(f"/api/calls/{cid}").json().get("kanal_sayisi") or 1) >= 2 else "mono"
+            p = der_hesapla(dogrular[cid]["siralar"], tr["siralar"])
+            der.setdefault(tur, {k: 0.0 for k in p})
+            for k, v in p.items():
+                der[tur][k] += v
+            fl = c.get(f"/api/calls/{cid}/flags").json()
+            flag_sayisi[tur] += len(fl)
+            yanlis_flag[tur] += [{**f, "dosya": tr.get("dosya")} for f in yanlis_konusmaci_flaglari(fl, dogrular[cid]["siralar"])]
         duzeltme = sum(d["karar"] in ("konusmaci", "bolme", "birlesme") for d in tr.get("duzeltmeler", []))
-        with tempfile.NamedTemporaryFile(suffix=".ses", delete=False) as f:
-            f.write(c.get(f"/api/calls/{cid}/audio").content)
-        try:
-            ses = oku(f.name).mean(axis=0)
-        finally:
-            os.unlink(f.name)
+        if cid in dogrular and Path(dogrular[cid].get("_wav", "")).exists():
+            ses = oku(dogrular[cid]["_wav"]).mean(axis=0)
+        else:
+            yanit = c.get(f"/api/calls/{cid}/audio")
+            if yanit.status_code == 410:
+                print(f"{tr.get('dosya') or cid}: ses saklanmıyor (SES_SAKLA=hayir) → atlandı; ölçüm için SES_SAKLA=evet")
+                continue
+            with tempfile.NamedTemporaryFile(suffix=".ses", delete=False) as f:
+                f.write(yanit.content)
+            try:
+                ses = oku(f.name).mean(axis=0)
+            finally:
+                os.unlink(f.name)
         print(f"\n{tr.get('dosya') or cid} · {ses.shape[0] / SR:.0f} sn · {len(olculen)} kelime "
               f"(müşteri/temsilci) · {duzeltme} elle düzeltilmiş sıra")
         olasilik = metin.olasiliklar([k["metin"] for k in kelimeler]) if metin else None
@@ -199,6 +261,22 @@ def main() -> None:
     print("\ntoplam ayırma süresi (ayar başına):")
     for ad, sn in sure.items():
         print(f"  {ad:<44} toplam {sn:.0f} sn")
+    if der:
+        print("\n=== DER (rol düzeyinde, şu anki backend sonucu) ===")
+        for tur, p in der.items():
+            print(f"  {tur:<7} DER %{100 * der_orani(p):.1f}  (konuşma {p['konusma']:.0f} sn · kaçan %"
+                  f"{100 * p['kacan'] / max(1e-9, p['konusma']):.1f} · yanlış alarm %"
+                  f"{100 * p['yanlis_alarm'] / max(1e-9, p['konusma']):.1f} · karışan %"
+                  f"{100 * p['karisan'] / max(1e-9, p['konusma']):.1f})")
+        print("  not: kaçan/yanlış alarm kelime zamanlarından gelir (sıra sınırı = ilk/son kelime); asıl ayırma hatası 'karışan'")
+        print("\n=== Yanlış konuşmacıya atanmış flag ===")
+        for tur in ("stereo", "mono"):
+            if flag_sayisi[tur]:
+                y = yanlis_flag[tur]
+                print(f"  {tur:<7} {len(y)}/{flag_sayisi[tur]} flag (%{100 * len(y) / flag_sayisi[tur]:.1f})")
+                for f in y[:10]:
+                    print(f"      {f['dosya']} {f['bas']:.1f} sn {f['tur']}: '{f['metin'][:50]}' → "
+                          f"{f['konusmaci']} yazıldı, doğrusu {f['dogru_konusmaci']}")
     print(f"\n=== {len(kimlikler)} çağrı, kelime düzeyinde doğru rol ===")
     for ad, (d, n) in sorted(toplam.items(), key=lambda x: -x[1][0] / max(1, x[1][1])):
         print(f"  {ad:<44} %{100 * d / max(1, n):.1f}")

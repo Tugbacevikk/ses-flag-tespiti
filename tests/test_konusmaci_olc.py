@@ -30,3 +30,19 @@ def test_zamandan_roller():
     kel = [{"bas": 0.6, "bit": 0.9}, {"bas": 2.8, "bit": 3.1}, {"bas": 3.7, "bit": 4.0},
            {"bas": 8.0, "bit": 8.5}]
     assert zamandan_roller(kel, siralar) == ["TEMSILCI", "TEMSILCI", "MUSTERI", None]
+
+
+def test_der_ve_yanlis_konusmaci_flagi():
+    from konusmaci_olc import der_hesapla, der_orani, yanlis_konusmaci_flaglari
+
+    dogru = [{"bas": 0.0, "bit": 2.0, "konusmaci": "TEMSILCI"}, {"bas": 2.0, "bit": 4.0, "konusmaci": "MUSTERI"}]
+    assert der_orani(der_hesapla(dogru, dogru)) < 0.01
+    sistem = [{"bas": 0.0, "bit": 3.0, "konusmaci": "TEMSILCI"},   # 2–3 sn müşteri sözü temsilciye: karışan ~1 sn
+              {"bas": 3.0, "bit": 3.5, "konusmaci": "MUSTERI"}]     # 3.5–4 kaçan ~0.5 sn
+    p = der_hesapla(dogru, sistem)
+    assert abs(p["konusma"] - 4.0) < 0.05 and abs(p["karisan"] - 1.0) < 0.05 and abs(p["kacan"] - 0.5) < 0.05
+    assert abs(der_orani(p) - 0.375) < 0.02
+    fl = [{"bas": 2.2, "bit": 2.8, "konusmaci": "TEMSILCI", "tur": "IPTAL", "metin": "iptal edin"},
+          {"bas": 3.6, "bit": 3.9, "konusmaci": "MUSTERI", "tur": "SIKAYET", "metin": "çekmiyor"}]
+    y = yanlis_konusmaci_flaglari(fl, dogru)
+    assert [(f["tur"], f["dogru_konusmaci"]) for f in y] == [("IPTAL", "MUSTERI")]
