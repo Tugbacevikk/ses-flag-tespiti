@@ -24,6 +24,8 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 | nanelimon şikâyet metinleri | https://huggingface.co/datasets/nanelimon/complaint-classification-dataset | Apache-2.0 |
 | OffensEval-TR 2020 | https://huggingface.co/datasets/stefan-it/offenseval2020_tr | CC BY 2.0 |
 | Yapay diyaloglar ve etiketler | Gemini API ile üretildi | Google Gemini API kullanım şartları |
+| Ek küfür listesi (`backend/kufur_listesi.txt`, uyarlanmış) | https://github.com/ooguz/turkce-kufur-karaliste | CC BY-SA 4.0 (uyarlanan dosya da) |
+| Örnek veri sesleri (Release ornek-veri-v1) | Seslen TTS sesleri, https://huggingface.co/seslen-tr | CC BY-SA 4.0 |
 
 Kendi dil modelimiz (`modeller/kendi-dil-modeli`) yukarıdaki verilerin metinleriyle sıfırdan eğitilmiştir; hazır model
 ağırlığı içermez.

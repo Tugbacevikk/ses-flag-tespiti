@@ -4,3 +4,103 @@
 # Yerleşik liste src/kufur_sozluk.py içinde (KOKLER). Normal konuşmada geçen kelimeleri ("mal", "ana") EKLEMEYİN:
 # yanlış alarm verir. Değişiklikten sonra backend'i yeniden başlatın (Docker'da: docker compose up -d --build).
 # Bu dosyayı kullanmamak için KUFUR_LISTESI başka bir dosyayı gösterebilir; sözlüğü kapatmak için KUFUR_SOZLUK=0.
+#
+# Kaynak: ooguz/turkce-kufur-karaliste (https://github.com/ooguz/turkce-kufur-karaliste), CC BY-SA 4.0.
+# Uyarlama (11.12.2026): yazışma yazımları ve kısaltmalar çıkarıldı (STT kelimeyi düzgün yazar), ekli biçimler köke
+# indirildi, normal kelimeyle çakışanlar çıkarıldı (ör. "sık-" ile karışan "sik-" biçimleri: sıkıntı, sıkıştı,
+# sıktım; "çıkar", "gibisin", "ananas", "kaşar", "saksofon", "otuzbir", "koyayım", "sokarım", "boşalmak"), küfür
+# olmayan cinsel/tıbbi/siyasi kelimeler çıkarıldı. Bu dosya da CC BY-SA 4.0 lisanslıdır.
+
+# hakaret
+allahsız
+angut
+atkafası
+cenabet
+cibilliyetsiz
+cibiliyetsiz
+dallama
+dingil
+ebleh
+gerzek
+godoş
+hödük
+idiyot
+kafasız
+kancık
+kavat
+lavuk
+öküz
+pezeven
+pezevek
+pezo
+piçler
+piçi
+piç kurusu
+it oğlu
+itoğlu
+şıllık
+sürtük
+yavşak
+yavuşak
+yılışık
+zibidi
+zıkkım
+veledizina
+veled zina
+oğlancı
+orostopol
+orostoban
+oruspu
+orrospu
+orosbu
+fahişe
+kevaşe
+kevase
+kerhane
+karhane
+gavad
+# cinsel küfür
+amcık
+amcuk
+amını
+amınoğlu
+amın oğlu
+dalyarak
+dalyarrak
+daltaşak
+domal
+götelek
+götlek
+götoğlanı
+göt oğlanı
+götlü
+götten
+götün
+hassiktir
+hasiktir
+ibine
+ipne
+kodumun
+koduğmun
+sikecem
+sikem
+sikenin
+siker
+sikmek
+sikseydin
+sikko
+siktiler
+taşak
+taşşak
+tasak
+yarra
+bombok
+# İngilizce
+bitch
+fucker
+fucking
+motherfucker
+madafaka
+bastard
+whore
+idiot
