@@ -1,0 +1,123 @@
+"""Arayüzden yönetilen kelime listeleri ve özel flag türleri (yeniden eğitim gerekmez)."""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path.insert(0, str(Path(__file__).parent))
+from flagapi.isleme import aranan_turler  # noqa: E402
+from flagapi.listeler import Katman, ifade_bul, ifade_normal, tur_kodu  # noqa: E402
+from flagapi.stt import Kelime  # noqa: E402
+from test_api import SR, SahteStt, bekle, istemci, ses_uret  # noqa: E402,F401  (istemci: pytest fikstürü)
+
+
+def test_ifade_normal_ve_tur_kodu():
+    assert ifade_normal("  Aboneliğimi   DONDURUN! ") == "aboneligimi dondurun"
+    assert tur_kodu("Rakip firma") == "RAKIP_FIRMA"
+    assert tur_kodu("Kampanya sorusu (yeni)") == "KAMPANYA_SORUSU"
+    assert tur_kodu("1. öncelik") == "T_1_ONCELIK"
+    assert len(tur_kodu("çok çok çok uzun bir flag türü adı")) <= 16
+
+
+def test_ifade_bul_ekler_ve_kisa_kelimeler():
+    ifadeler = [("kampanya",), ("var",), ("baska", "firma")]
+    k = "kampanyanız var mı yoksa başka firmaya mı gideyim varsayalım".split()
+    assert ifade_bul(ifadeler, k) == [(0, 0, 0), (1, 1, 1), (4, 5, 2)]  # "varsayalım" kısa kökle eşleşmez
+    assert ifade_bul([("iptal", "etmeyin")], "lütfen İPTAL etmeyin!".split()) == [(1, 2, 0)]
+
+
+def test_katman_ekler_haric_tutar_model_etiketine_dokunmaz():
+    kat = Katman(ara={"RAKIP": [("x", "firmasi")], "IPTAL": [("dondurun",)]},
+                 haric={"KUFUR": [("salakoglu", "sut")], "IPTAL": [("iptal", "etmeyin")]})
+    kel = "x firması daha ucuz salakoğlu süt aldım iptal etmeyin dondurun".split()
+    et = ["O", "O", "O", "O", "U-KUFUR", "O", "O", "B-IPTAL", "L-IPTAL", "O"]
+    yeni, eklenen, kalkan = kat.uygula(kel, et)
+    assert yeni == ["B-RAKIP", "L-RAKIP", "O", "O", "O", "O", "O", "O", "O", "U-IPTAL"]
+    assert eklenen == {0, 1, 9} and kalkan == {4, 7, 8}
+    # model zaten flag vermişse liste o kelimeye ekleme yapmaz
+    yeni, eklenen, _ = Katman(ara={"RAKIP": [("x",)]}).uygula(["x", "kötü"], ["B-SIKAYET", "L-SIKAYET"])
+    assert yeni == ["B-SIKAYET", "L-SIKAYET"] and not eklenen
+
+
+def test_ozel_turun_konusmacisi():
+    ozel = {"RAKIP": "MUSTERI", "TEMSILCI_SOZU": "TEMSILCI", "KAMPANYA": "HEPSI"}
+    assert aranan_turler("TEMSILCI", 1, ozel) == {"KUFUR", "TEMSILCI_SOZU", "KAMPANYA"}
+    musteri = aranan_turler("MUSTERI", 0, ozel)
+    assert "RAKIP" in musteri and "KAMPANYA" in musteri and "TEMSILCI_SOZU" not in musteri and "IPTAL" in musteri
+    assert aranan_turler("MUSTERI", 0, {"RAKIP": "MUSTERI"}) is None  # hepsi
+    assert aranan_turler("SISTEM", None, ozel) == set()
+
+
+class ListeStt(SahteStt):
+    def yaz(self, ornekler):
+        sn = round(len(ornekler) / SR)
+        metin = {1: "x firması daha ucuz veriyor", 2: "kampanyamız var efendim", 3: "abonelik iptal etmeyin lütfen"}
+        kel = metin.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+def test_arayuzden_tur_ve_liste_analize_uygulanir(istemci):
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])  # müşteri, temsilci, müşteri
+    with istemci(stt=ListeStt()) as c:
+        # özel tür + ifadeler (yeniden başlatma yok)
+        t = c.post("/api/flag-turleri", json={"ad": "Rakip firma", "renk": "#7c3aed"}).json()
+        assert t["kod"] == "RAKIP_FIRMA" and t["kimde"] == "MUSTERI" and not t["yerlesik"]
+        k = c.post("/api/flag-turleri", json={"ad": "Kampanya", "kimde": "TEMSILCI"}).json()
+        assert c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "ifade": "X firması"}).status_code == 201
+        assert c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "ifade": "x  FİRMASI"}).status_code == 409
+        assert c.post("/api/listeler", json={"tur": k["kod"], "ifade": "kampanya"}).status_code == 201
+        assert c.post("/api/listeler", json={"tur": "IPTAL", "tip": "ara", "ifade": "iptal etmeyin"}).status_code == 201
+        assert c.post("/api/listeler", json={"tur": "IPTAL", "tip": "haric", "ifade": "iptal etmeyin"}).status_code == 201
+        assert c.post("/api/listeler", json={"tur": "YOK_BOYLE", "ifade": "abc"}).status_code == 422
+        turler = {x["kod"]: x for x in c.get("/api/flag-turleri").json()}
+        assert set(turler) >= {"SIKAYET", "IPTAL", "KUFUR", "IADE", "RAKIP_FIRMA", "KAMPANYA"}
+        assert turler["IPTAL"]["ara"] == 1 and turler["IPTAL"]["haric"] == 1
+
+        r = c.post("/api/calls", files={"dosya": ("l.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        flagler = {(f["tur"], f["metin"], f["konusmaci"], f["model_surumu"])
+                   for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
+        # hariç listesi kazanır: "iptal etmeyin" ne listeden eklenir ne kalır
+        assert flagler == {("RAKIP_FIRMA", "x firması", "MUSTERI", "liste"),
+                           ("KAMPANYA", "kampanyamız", "TEMSILCI", "liste")}
+        ara = c.get("/api/ara", params={"tur": "RAKIP_FIRMA"}).json()
+        assert ara["toplam"] == 1 and ara["sonuclar"][0]["kaynak"] == "liste"
+        assert "RAKIP_FIRMA" in c.get("/api/reports/summary").json()["turler"]
+
+        # tür silinip listeler eski çağrılara uygulanınca flag kalkar
+        assert c.delete("/api/flag-turleri/RAKIP_FIRMA").status_code == 200
+        assert c.delete("/api/flag-turleri/IPTAL").status_code == 422
+        assert c.post("/api/listeler/uygula").status_code == 202
+        son = time.time() + 20
+        while c.get("/api/listeler/uygula").json()["durum"] == "calisiyor" and time.time() < son:
+            time.sleep(0.05)
+        d = c.get("/api/listeler/uygula").json()
+        assert d["durum"] == "bitti" and d["toplam"] == 1 and d["kalkan"] == 1
+        turler2 = {f["tur"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
+        assert turler2 == {"KAMPANYA"}
+
+
+def test_incelenmis_cagriya_toplu_uygulama_dokunmaz(istemci):
+    wav = ses_uret([(0, 0.5, 1.0)])
+    with istemci(stt=ListeStt()) as c:
+        r = c.post("/api/calls", files={"dosya": ("i.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        c.post(f"/api/calls/{r['cagri_id']}/duzelt", json={"islem": "flag_dogru", "sira_no": 0, "kelime_bas": 0,
+                                                            "kelime_bit": 0})
+        c.post("/api/flag-turleri", json={"ad": "Rakip"})
+        c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "ucuz"})
+        d = c.post("/api/listeler/uygula").json()
+        assert d["toplam"] == 0 and d["atlanan_incelenmis"] == 1
+
+
+def test_liste_yazma_yalniz_yonetici(istemci):
+    c = istemci(anahtar="yonetici-anahtar", okur="okur-anahtar")
+    okur, yon = {"X-API-Key": "okur-anahtar"}, {"X-API-Key": "yonetici-anahtar"}
+    assert c.get("/api/flag-turleri", headers=okur).status_code == 200
+    assert c.post("/api/flag-turleri", json={"ad": "Rakip"}, headers=okur).status_code == 403
+    assert c.post("/api/flag-turleri", json={"ad": "Rakip"}, headers=yon).status_code == 201
+    assert c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x"}, headers=yon).status_code == 422  # çok kısa
+    assert c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x firma"}, headers=okur).status_code == 403

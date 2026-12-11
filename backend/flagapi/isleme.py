@@ -31,14 +31,19 @@ log = logging.getLogger(__name__)
 #  - MÜŞTERİ / bilinmiyor: hepsi.
 # Flag'in kimden geldiği "konusmaci" alanında; arayüz temsilci flag'ini ayrıca gösterir.
 FLAGSIZ_ROLLER = ("SISTEM",)
+YERLESIK_TURLER = {"SIKAYET", "IPTAL", "KUFUR", "IADE"}
 
 
-def aranan_turler(konusmaci: str, kanal: int | None) -> set[str] | None:
-    """Bu sözde görünür olacak flag türleri; None = hepsi."""
+def aranan_turler(konusmaci: str, kanal: int | None, ozel: dict[str, str] | None = None) -> set[str] | None:
+    """Bu sözde görünür olacak flag türleri; None = hepsi. ozel: arayüzden tanımlanan özel türler → kimde
+    (MUSTERI | TEMSILCI | HEPSI; flagapi/listeler.py)."""
+    ozel = ozel or {}
     if konusmaci in FLAGSIZ_ROLLER:
         return set()
     if konusmaci == "TEMSILCI":
-        return {"KUFUR"}
+        return {"KUFUR"} | {t for t, kim in ozel.items() if kim in ("TEMSILCI", "HEPSI")}
+    if any(kim == "TEMSILCI" for kim in ozel.values()):  # yalnız temsilcide aranan özel tür müşteride görünmez
+        return YERLESIK_TURLER | {t for t, kim in ozel.items() if kim != "TEMSILCI"}
     return None
 
 
@@ -60,7 +65,9 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
         f = {"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
              "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
         araliktaki = [kelimeler[i] for i in range(sp["bas"], sp["bit"] + 1)]
-        if any(k.get("kaynak") == "sozluk" for k in araliktaki):
+        if any(k.get("kaynak") == "liste" for k in araliktaki):
+            f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler.py)
+        elif any(k.get("kaynak") == "sozluk" for k in araliktaki):
             f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
         f["alt_kategori"] = alt_kategori(sp["tur"], [k["metin"] for k in araliktaki], [k["metin"] for k in kelimeler],
                                          [k["metin"] for k in (onceki or [])])
@@ -96,7 +103,7 @@ def sozluk_ekle(kelimeler: list[str], etiketler: list[str], sozluk) -> tuple[lis
 
 
 def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | None = None,
-                    tur: str | None = None, rol: str | None = None) -> None:
+                    tur: str | None = None, rol: str | None = None, ozel: dict[str, str] | None = None) -> None:
     """İnsan düzeltmesini bir sıraya uygular (sira: {"konusmaci", "kelimeler"}; yerinde değişir).
 
     konusmaci : sıranın rolü değişir. Yeni rolde aranmayan türlerin etiketleri "model_etiket"te saklanır;
@@ -107,7 +114,7 @@ def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | N
     if islem == "konusmaci":
         if not rol:
             raise ValueError("yeni konuşmacı gerekli")
-        turler = aranan_turler(rol, sira.get("kanal"))
+        turler = aranan_turler(rol, sira.get("kanal"), ozel)
         for k in kel:
             ham = k.pop("model_etiket", None) or k.get("etiket", "O")
             k["etiket"] = ham if _gorunur(ham, turler) else "O"
@@ -278,14 +285,24 @@ class Isleyici:
         self._sesi_birak(yol)  # son deneme de başarısız: ses yine tutulmaz
 
     # -------------------------------------------------------------- flag aşaması (metin → flag)
+    def liste_katmani(self):
+        """Arayüzdeki kelime listeleri; her analizde veritabanından okunur (değişiklik hemen geçerli)."""
+        from .listeler import Katman, katman_yukle
+        try:
+            return katman_yukle(self.oturum)
+        except Exception:  # noqa: BLE001 — liste okunamazsa analiz yine model + sözlükle biter
+            log.exception("kelime listeleri okunamadı; yalnız model ve sözlük")
+            return Katman()
+
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:
         """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
+        katman = self.liste_katmani()
         siralar, flagler = [], []
         for no, (h, et, gv) in enumerate(zip(ham, etiketler, guvenler)):
-            turler = aranan_turler(h["konusmaci"], h["kanal"])
+            turler = aranan_turler(h["konusmaci"], h["kanal"], katman.kimde)
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
             for k, eski, g, e in zip(kel, h["kelimeler"], gv, et):
                 if eski.get("stt_guven") is not None:  # STT'nin kelime güveni (Whisper) korunur
@@ -296,6 +313,15 @@ class Isleyici:
                 et, kaynak = sozluk_ekle([k["metin"] for k in kel], et, self.sozluk)
                 for i in kaynak:
                     kel[i]["kaynak"] = "sozluk"
+            if not katman.bos:  # arayüzdeki kelime listeleri (yeniden eğitim gerekmez)
+                once = et
+                et, eklenen, kalkan = katman.uygula([k["metin"] for k in kel], et)
+                for i in eklenen:
+                    kel[i]["kaynak"] = "liste"
+                for i in kalkan:
+                    kel[i]["liste_haric"] = once[i]  # hariç listesi yüzünden kalkan etiket (hata analizi için)
+                    kel[i].pop("kaynak", None)
+                    kel[i].pop("guven", None)
             for k, e in zip(kel, et):
                 # anons sözleri flag sayılmaz. Modelin ham çıktısı hata analizi için "model_etiket"te kalır.
                 k["etiket"] = e if _gorunur(e, turler) else "O"

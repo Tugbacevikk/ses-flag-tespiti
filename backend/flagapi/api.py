@@ -34,6 +34,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -46,10 +47,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
 from .ayarlar import Ayarlar
-from .db import Cagri, Flag, Inceleme, IslemGecmisi, Is, Sira, baglan
+from .db import Cagri, Flag, FlagTuruKaydi, Inceleme, IslemGecmisi, Is, ListeIfadesi, Sira, baglan, simdi
 from .flag import FlagMotoru, flag_motoru_kur
 from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
+from .listeler import YERLESIK, ifade_normal, katman_yukle, tur_kodu, tur_listesi
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
 from .olcum import IstekSayaci
@@ -61,6 +63,28 @@ UZANTILAR = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".amr", "
 TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
 ETIKET_SETI = {"O"} | {f"{on}-{t}" for t in TURLER for on in "BILU"}
 _DOSYA_ADI = re.compile(r"^[\w.-]+\.jsonl$")
+TUR_KALIBI = r"^[A-Z][A-Z0-9_]{1,15}$"
+RENK_KALIBI = r"^#[0-9a-fA-F]{6}$"
+
+
+class TurIstegi(BaseModel):
+    """Şirkete özel flag türü (yalnız kelime listesiyle bulunur)."""
+    ad: str = Field(min_length=2, max_length=40)
+    renk: str | None = Field(None, pattern=RENK_KALIBI)
+    kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] = "MUSTERI"
+
+
+class TurGuncelleme(BaseModel):
+    ad: str | None = Field(None, min_length=2, max_length=40)
+    renk: str | None = Field(None, pattern=RENK_KALIBI)
+    kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] | None = None
+    aktif: bool | None = None
+
+
+class IfadeIstegi(BaseModel):
+    tur: str = Field(pattern=TUR_KALIBI)
+    tip: Literal["ara", "haric"] = "ara"
+    ifade: str = Field(min_length=2, max_length=200)
 
 
 class VeriKaydi(BaseModel):
@@ -71,7 +95,7 @@ class IncelemeIstegi(BaseModel):
     cagri_id: str
     karar: Literal["dogru", "yanlis", "eksik", "tur_degisti"]
     flag_id: int | None = None
-    dogru_tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
+    dogru_tur: str | None = Field(None, pattern=TUR_KALIBI)  # yerleşik dört tür ya da arayüzde tanımlı özel tür
     sira_no: int | None = None
     kelime_bas: int | None = Field(None, ge=0)
     kelime_bit: int | None = Field(None, ge=0)
@@ -85,7 +109,7 @@ class DuzeltmeIstegi(BaseModel):
     sira_no: int = Field(ge=0)
     kelime_bas: int | None = Field(None, ge=0)
     kelime_bit: int | None = Field(None, ge=0)
-    tur: Literal["SIKAYET", "IPTAL", "KUFUR", "IADE"] | None = None
+    tur: str | None = Field(None, pattern=TUR_KALIBI)
     konusmaci: Literal["MUSTERI", "TEMSILCI", "SISTEM", "BILINMIYOR"] | None = None  # BILINMIYOR: emin değilim
     inceleyen: str | None = Field(None, max_length=64)
 
@@ -231,6 +255,9 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     # CORS en dışta olsun (en son eklenen en dıştadır): 401 cevapları da tarayıcıya okunabilir gelsin
     app.add_middleware(CORSMiddleware, allow_origins=a.cors, allow_methods=["*"], allow_headers=["*"])
     app.state.ayarlar, app.state.oturum, app.state.kuyruk, app.state.isleyici = a, Oturum, kuyruk, isleyici
+
+    def _turler(s) -> set[str]:
+        return set(YERLESIK) | set(s.scalars(select(FlagTuruKaydi.kod)))
 
     def _cagri(s, cagri_id: str) -> Cagri:
         c = s.get(Cagri, cagri_id)
@@ -444,12 +471,15 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             model_tur = next((f["tur"] for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal)
                               if istek.kelime_bas is not None and istek.kelime_bit is not None
                               and f["kelime_bas"] <= istek.kelime_bit and f["kelime_bit"] >= istek.kelime_bas), None)
-            izinli = aranan_turler(d["konusmaci"], d["kanal"])
+            if istek.tur is not None and istek.tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.tur}")
+            ozel = katman_yukle(Oturum).kimde
+            izinli = aranan_turler(d["konusmaci"], d["kanal"], ozel)
             if istek.islem in ("flag_ekle", "flag_tur") and izinli is not None and istek.tur not in izinli:
                 raise HTTPException(422, "anons sözüne flag eklenmez; önce konuşmacıyı düzelt" if not izinli else
-                                    "temsilci sözünde yalnız küfür flag'lenir; söz müşteriye aitse önce konuşmacıyı Müşteri yap")
+                                    "bu tür temsilci sözünde aranmıyor; söz müşteriye aitse önce konuşmacıyı Müşteri yap")
             try:
-                duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci)
+                duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci, ozel)
             except ValueError as e:
                 raise HTTPException(422, str(e)) from e
             sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
@@ -533,6 +563,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     raise HTTPException(422, "flag bu çağrıya ait değil")
             elif istek.karar != "eksik":
                 raise HTTPException(422, "flag_id yalnızca karar='eksik' iken boş olabilir")
+            if istek.dogru_tur is not None and istek.dogru_tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.dogru_tur}")
             if istek.karar in ("eksik", "tur_degisti") and istek.dogru_tur is None:
                 raise HTTPException(422, "bu karar için dogru_tur gerekli")
             if istek.karar == "eksik" and None in (istek.sira_no, istek.kelime_bas, istek.kelime_bit):
@@ -572,8 +604,10 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
 
         kosul = [Cagri.durum == "bitti"]
         turler = [t.upper() for t in tur if t]
-        if bad := [t for t in turler if t not in ("SIKAYET", "IPTAL", "KUFUR", "IADE")]:
-            raise HTTPException(422, f"bilinmeyen tür: {bad}")
+        if turler:
+            with Oturum() as s:
+                if bad := [t for t in turler if t not in _turler(s)]:
+                    raise HTTPException(422, f"bilinmeyen tür: {bad}")
         if turler:
             kosul.append(Flag.tur.in_(turler))
         if q:
@@ -609,7 +643,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     "sonuclar": [{"flag_id": f.id, "cagri_id": c.id, "dosya": c.dosya_adi,
                                   "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
                                   "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
-                                  "guven": f.guven, "kaynak": "sozluk" if f.model_surumu == "sozluk" else "model",
+                                  "guven": f.guven, "kaynak": f.model_surumu if f.model_surumu in ("sozluk", "liste") else "model",
                                   "alt_kategori": f.alt_kategori,
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 
@@ -629,7 +663,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             eksik = dict(s.execute(select(Inceleme.dogru_tur, func.count()).where(Inceleme.karar == "eksik")
                                    .group_by(Inceleme.dogru_tur)).all())
             tur_ozet = {}
-            for t in TURLER:
+            for t in TURLER + tuple(sorted(set(flag_say) - set(TURLER))):  # özel türler de
                 k = {kr: n for (tur, kr), n in karar.items() if tur == t}
                 dogru, incelenen = k.get("dogru", 0), sum(k.values())
                 tur_ozet[t] = {"flag": flag_say.get(t, 0), "incelenen": incelenen,
@@ -640,6 +674,137 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                          .where(Flag.alt_kategori.is_not(None)).group_by(Flag.tur, Flag.alt_kategori)):
                 konular.setdefault(tur, {})[kat] = n
             return {"cagrilar": durumlar, "turler": tur_ozet, "alt_kategoriler": konular}
+
+    # -------------------------------------------------------------- kelime listeleri ve özel flag türleri
+    # Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler.py).
+    # Okuma herkese açık; yazma yalnız yönetici (yetki.py: kalite rolü bu uçlara yazamaz).
+    @app.get("/api/flag-turleri")
+    def flag_turleri():
+        return tur_listesi(Oturum)
+
+    @app.post("/api/flag-turleri", status_code=201)
+    def flag_turu_ekle(istek: TurIstegi):
+        with Oturum() as s:
+            var = _turler(s)
+            kod, n = tur_kodu(istek.ad), 2
+            while kod in var:
+                kod, n = f"{tur_kodu(istek.ad)[:13]}_{n}", n + 1
+            s.add(FlagTuruKaydi(kod=kod, ad=istek.ad.strip(), renk=istek.renk, kimde=istek.kimde,
+                                olusturan=aktif_kullanici.get()))
+            s.commit()
+        return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
+
+    @app.patch("/api/flag-turleri/{kod}")
+    def flag_turu_guncelle(kod: str, istek: TurGuncelleme):
+        if kod in YERLESIK:
+            raise HTTPException(422, "yerleşik türler (modelden) değiştirilemez; yalnız listelerine ifade eklenir")
+        with Oturum() as s:
+            t = s.get(FlagTuruKaydi, kod)
+            if t is None:
+                raise HTTPException(404, "tür bulunamadı")
+            for alan in ("ad", "renk", "kimde", "aktif"):
+                deger = getattr(istek, alan)
+                if deger is not None:
+                    setattr(t, alan, deger.strip() if alan == "ad" else deger)
+            s.commit()
+        return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
+
+    @app.delete("/api/flag-turleri/{kod}")
+    def flag_turu_sil(kod: str):
+        """Türü ve listelerini siler. Var olan çağrılardaki flag'leri "Eski çağrılara uygula" ile kalkar."""
+        if kod in YERLESIK:
+            raise HTTPException(422, "yerleşik türler silinemez")
+        with Oturum() as s:
+            t = s.get(FlagTuruKaydi, kod)
+            if t is None:
+                raise HTTPException(404, "tür bulunamadı")
+            s.execute(delete(ListeIfadesi).where(ListeIfadesi.tur == kod))
+            s.delete(t)
+            s.commit()
+        return {"silindi": kod}
+
+    @app.get("/api/listeler")
+    def listeler(tur: str | None = None):
+        with Oturum() as s:
+            q = select(ListeIfadesi).order_by(ListeIfadesi.tur, ListeIfadesi.tip, ListeIfadesi.yazilis)
+            if tur:
+                q = q.where(ListeIfadesi.tur == tur)
+            return [{"id": x.id, "tur": x.tur, "tip": x.tip, "ifade": x.yazilis, "ekleyen": x.ekleyen,
+                     "zaman": x.zaman.isoformat()} for x in s.scalars(q)]
+
+    @app.post("/api/listeler", status_code=201)
+    def liste_ekle(istek: IfadeIstegi):
+        normal = ifade_normal(istek.ifade)
+        if len(normal) < 2:
+            raise HTTPException(422, "ifade en az 2 harf olmalı")
+        if len(normal.split()) > 8:
+            raise HTTPException(422, "ifade en çok 8 kelime olabilir")
+        with Oturum() as s:
+            if istek.tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.tur}")
+            if s.scalar(select(ListeIfadesi.id).where(ListeIfadesi.tur == istek.tur, ListeIfadesi.tip == istek.tip,
+                                                       ListeIfadesi.ifade == normal)):
+                raise HTTPException(409, "bu ifade listede zaten var")
+            x = ListeIfadesi(tur=istek.tur, tip=istek.tip, ifade=normal, yazilis=" ".join(istek.ifade.split()),
+                             ekleyen=aktif_kullanici.get())
+            s.add(x)
+            s.commit()
+            return {"id": x.id, "tur": x.tur, "tip": x.tip, "ifade": x.yazilis, "ekleyen": x.ekleyen,
+                    "zaman": x.zaman.isoformat()}
+
+    @app.delete("/api/listeler/{ifade_id}")
+    def liste_sil(ifade_id: int):
+        with Oturum() as s:
+            x = s.get(ListeIfadesi, ifade_id)
+            if x is None:
+                raise HTTPException(404, "ifade bulunamadı")
+            s.delete(x)
+            s.commit()
+        return {"silindi": ifade_id}
+
+    uygulama: dict = {"durum": "hic"}  # listeleri eski çağrılara uygulama işinin durumu (arka planda)
+    uygulama_kilidi = threading.Lock()
+
+    @app.post("/api/listeler/uygula", status_code=202)
+    def listeleri_uygula():
+        """Güncel listeleri (ve modeli) bitmiş çağrılara yeniden uygular, arka planda. İnsan incelemesi/düzeltmesi
+        olan çağrılara dokunulmaz (toplu yeniden flagleme incelenmiş çağrıyı değiştirmez). Durum: GET aynı yol."""
+        with uygulama_kilidi:
+            if uygulama.get("durum") == "calisiyor":
+                raise HTTPException(409, "uygulama zaten sürüyor")
+            with Oturum() as s:
+                incelenmis = set(s.scalars(select(Inceleme.cagri_id).distinct()))
+                bitmis = list(s.scalars(select(Cagri.id).where(Cagri.durum == "bitti")))
+            idler = [i for i in bitmis if i not in incelenmis]
+            uygulama.clear()
+            uygulama.update(durum="calisiyor", toplam=len(idler), yapilan=0, eklenen=0, kalkan=0, hata=0,
+                            atlanan_incelenmis=len(bitmis) - len(idler), baslangic=simdi().isoformat(),
+                            baslatan=aktif_kullanici.get())
+
+        def calis():
+            try:
+                f = flagleyici()
+                for i in idler:
+                    try:
+                        x = f.yeniden_flagle(i)
+                        uygulama["eklenen"] += x["eklenen"]
+                        uygulama["kalkan"] += x["kalkan"]
+                    except Exception:  # noqa: BLE001 — bir çağrı hatası diğerlerini durdurmasın
+                        log.exception("listeler uygulanamadı: %s", i)
+                        uygulama["hata"] += 1
+                    uygulama["yapilan"] += 1
+                uygulama["durum"] = "bitti"
+            except Exception as e:  # noqa: BLE001
+                log.exception("listeleri uygulama durdu")
+                uygulama.update(durum="hata", mesaj=f"{type(e).__name__}: {e}"[:300])
+            uygulama["bitis"] = simdi().isoformat()
+
+        threading.Thread(target=calis, name="liste-uygula", daemon=True).start()
+        return dict(uygulama)
+
+    @app.get("/api/listeler/uygula")
+    def listeleri_uygulama_durumu():
+        return dict(uygulama)
 
     # -------------------------------------------------------------- Veri İnceleme dosyaları
     def _veri_yolu(ad: str) -> Path:

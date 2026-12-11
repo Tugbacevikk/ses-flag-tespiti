@@ -1,8 +1,11 @@
 // Backend ile frontend arasındaki veri sözleşmesi.
 // FastAPI tarafı da birebir bu şekli döndürmeli (README > API sözleşmesi).
 
-export const FLAG_TURLERI = ['SIKAYET', 'IPTAL', 'KUFUR', 'IADE'] as const
-export type FlagTuru = (typeof FLAG_TURLERI)[number]
+/** Modelin bulduğu dört tür (eğitim verisi yalnız bunlarla etiketlenir). */
+export const YERLESIK_TURLER = ['SIKAYET', 'IPTAL', 'KUFUR', 'IADE'] as const
+/** Bütün türler: yerleşik dört + arayüzde tanımlanan özel türler ("Kelime listeleri"; lib/flagler turleriKaydet). */
+export const FLAG_TURLERI: string[] = [...YERLESIK_TURLER]
+export type FlagTuru = string
 
 /** BILOU etiketi: "O", "B-SIKAYET", "I-IPTAL", "L-KUFUR", "U-SIKAYET" ... */
 export type Etiket = string
@@ -12,7 +15,8 @@ export interface Kelime {
   bas: number // saniye
   bit: number // saniye
   etiket: Etiket
-  kaynak?: 'sozluk' // model değil küfür listesi buldu (backend KUFUR_SOZLUK)
+  kaynak?: 'sozluk' | 'liste' // model değil küfür sözlüğü (KUFUR_SOZLUK) ya da arayüzdeki kelime listesi buldu
+  liste_haric?: string // hariç listesi yüzünden kalkan etiket
   guven?: number // flag modelinin bu kelimenin etiketine güveni (0–1; yalnız flag'li kelimede)
   stt_guven?: number // ses tanımanın kelimeye güveni (Whisper olasılığı, 0–1)
 }

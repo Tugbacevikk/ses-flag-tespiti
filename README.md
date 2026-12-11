@@ -88,6 +88,12 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar
   ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
+- **Arayüz → Kelime Listeleri (yeniden eğitim gerekmez):** her türe "aranacak" ifadeler (geçerse flag eklenir, yalnız
+  modelin flag vermediği yere) ve "hariç tutulacak" ifadeler (geçerse o türdeki flag kalkar) eklenir; şirket kendi flag
+  türünü de tanımlar (ör. "Rakip firma": ad, renk, müşteride / temsilcide / ikisinde). Değişiklik yeni analizlerde
+  hemen geçerli; "Eski çağrılara uygula" bitmiş, incelenmemiş çağrılara uygular. Listeden gelen flag "· liste" ile
+  görünür. Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,
+  `GET/POST /api/listeler`, `DELETE /api/listeler/{id}`, `POST /api/listeler/uygula` (durum: `GET` aynı yol).
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
   kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
   `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).

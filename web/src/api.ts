@@ -231,7 +231,7 @@ export interface AramaSonucu {
   bit: number
   sira_no: number
   guven?: number | null // modelin flag'e güveni 0–1 (sözlük/elle eklenende yok)
-  kaynak?: 'model' | 'sozluk'
+  kaynak?: 'model' | 'sozluk' | 'liste'
   alt_kategori?: string | null // konu (kural tabanlı): urun, gecikme, abonelik, ucret_iadesi…
 }
 
@@ -266,3 +266,53 @@ export async function flagAra(suzgec: {
   p.set('boyut', '50')
   return istek<AramaCevabi>(`/api/ara?${p.toString()}`)
 }
+
+// ---------------------------------------------------------------- Kelime listeleri ve özel flag türleri
+// Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (backend flagapi/listeler.py).
+
+export interface TurBilgisi {
+  kod: string
+  ad: string
+  kisa: string
+  renk: string | null
+  kimde: 'MUSTERI' | 'TEMSILCI' | 'HEPSI'
+  yerlesik: boolean
+  aktif: boolean
+  ara: number // aranacak ifade sayısı
+  haric: number // hariç tutulacak ifade sayısı
+}
+
+export interface ListeIfadesi {
+  id: number
+  tur: string
+  tip: 'ara' | 'haric'
+  ifade: string
+  ekleyen: string | null
+  zaman: string
+}
+
+export interface UygulamaDurumu {
+  durum: 'hic' | 'calisiyor' | 'bitti' | 'hata'
+  toplam?: number
+  yapilan?: number
+  eklenen?: number
+  kalkan?: number
+  hata?: number
+  atlanan_incelenmis?: number
+  mesaj?: string
+}
+
+const JSON_BASLIK = { 'Content-Type': 'application/json' }
+
+export const flagTurleri = () => istek<TurBilgisi[]>('/api/flag-turleri', undefined, 5000)
+export const turEkle = (govde: { ad: string; renk?: string | null; kimde: TurBilgisi['kimde'] }) =>
+  istek<TurBilgisi>('/api/flag-turleri', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
+export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif'>>) =>
+  istek<TurBilgisi>(`/api/flag-turleri/${kod}`, { method: 'PATCH', headers: JSON_BASLIK, body: JSON.stringify(govde) })
+export const turSil = (kod: string) => istek(`/api/flag-turleri/${kod}`, { method: 'DELETE' })
+export const listeleriGetir = () => istek<ListeIfadesi[]>('/api/listeler')
+export const ifadeEkle = (tur: string, tip: ListeIfadesi['tip'], ifade: string) =>
+  istek<ListeIfadesi>('/api/listeler', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify({ tur, tip, ifade }) })
+export const ifadeSil = (id: number) => istek(`/api/listeler/${id}`, { method: 'DELETE' })
+export const listeleriUygula = () => istek<UygulamaDurumu>('/api/listeler/uygula', { method: 'POST' })
+export const uygulamaDurumu = () => istek<UygulamaDurumu>('/api/listeler/uygula')

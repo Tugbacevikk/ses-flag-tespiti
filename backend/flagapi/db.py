@@ -5,13 +5,14 @@ isler      : bir çağrının analiz işi (deneme sayısı, hata)
 siralar    : konuşma sıraları (konuşmacı, zaman, kelimeler + BILOU etiketleri)
 flagler    : tespit edilen flag'ler (hangi model sürümü buldu)
 incelemeler: insan incelemesi (flag doğru mu / yanlış mı / türü ne olmalı) — gerçek etiketli verinin kaynağı
+flag_turleri, liste_ifadeleri: arayüzden tanımlanan özel flag türleri ve kelime listeleri (flagapi/listeler.py)
 """
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, create_engine, event
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 
@@ -109,6 +110,31 @@ class Inceleme(Taban):
     kelime_bit: Mapped[int | None] = mapped_column(Integer)
     not_: Mapped[str | None] = mapped_column("not", Text)
     inceleyen: Mapped[str | None] = mapped_column(String(64))
+    zaman: Mapped[datetime] = mapped_column(default=simdi)
+
+
+class FlagTuruKaydi(Taban):
+    """Şirketin arayüzden tanımladığı özel flag türü (yalnız kelime listesiyle bulunur; model eğitimi gerekmez)."""
+    __tablename__ = "flag_turleri"
+    kod: Mapped[str] = mapped_column(String(16), primary_key=True)  # BILOU'da kullanılan ad: "RAKIP_FIRMA"
+    ad: Mapped[str] = mapped_column(String(64))
+    renk: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "#7c3aed"
+    kimde: Mapped[str] = mapped_column(String(16), default="MUSTERI")  # MUSTERI | TEMSILCI | HEPSI
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturan: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    olusturma: Mapped[datetime] = mapped_column(default=simdi)
+
+
+class ListeIfadesi(Taban):
+    """Bir türün kelime listesindeki ifade: tip "ara" (bulunca flag ekle) ya da "haric" (bulunca flag'i kaldır)."""
+    __tablename__ = "liste_ifadeleri"
+    __table_args__ = (UniqueConstraint("tur", "tip", "ifade"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tur: Mapped[str] = mapped_column(String(16), index=True)
+    tip: Mapped[str] = mapped_column(String(8))
+    ifade: Mapped[str] = mapped_column(String(200))  # katlanmış, noktalamasız (listeler.ifade_normal)
+    yazilis: Mapped[str] = mapped_column(String(200))  # kullanıcının yazdığı hâli (arayüzde gösterilir)
+    ekleyen: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zaman: Mapped[datetime] = mapped_column(default=simdi)
 
 

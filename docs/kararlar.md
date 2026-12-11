@@ -198,3 +198,15 @@ modeli ve metin modeli rolü değiştirmez (anons satırları yine kalıptan SIS
 <0,1 ise ayırt edilemez sayılır, eski yol çalışır. Tanınan temsilcinin adı `ek_bilgi.temsilci`'ye yazılır (temsilci
 bazında rapor). Ses örneği biyometrik veri: rıza ve şirket onayı şart, repoya girmez. Gerçek kayıtta ölçülmeli:
 `konusmaci_olc.py --temsilci-sesleri`.
+
+## K-029 Arayüzden kelime listesi ve özel flag türü (11.12.2026)
+
+Mentor sorusu: şirket kelime listesi verip flagleme yapabilmeli mi? Evet, ama modelin YERİNE değil ÜSTÜNE bir katman
+olarak (`backend/flagapi/listeler.py`; tablolar `flag_turleri`, `liste_ifadeleri`). "Aranacak" ifade yalnız modelin
+etiketsiz bıraktığı kelimelere flag ekler (modelin kararı değişmez; küfür sözlüğüyle aynı ilke, K-026); "hariç" ifade
+o türdeki flag'i kaldırır (modelden gelse de), çünkü şirketin ürün adı gibi yanlış alarmlar ancak böyle kapanır.
+Özel türler yalnız listeyle bulunur; konuşmacı kuralı türle birlikte tanımlanır (müşteri / temsilci / ikisi).
+Liste her analizde veritabanından okunur: yeniden başlatma yok, Redis'li çok işçide de aynı. Eşleşme Türkçe ekler
+için ≥4 harfli kelimede önek, kısa kelimede tam (ör. "var" "varsayalım"ı yakalamasın). Eski çağrılara uygulama
+yalnız incelenmemiş çağrılarda (incelenmiş çağrıya toplu işlem dokunmaz). Sınır: liste yalnız yazılan söyleyişi bulur;
+farklı söyleyişler için, listeden gelip onaylanan cümleler eğitim verisine dönüp model eğitilir.

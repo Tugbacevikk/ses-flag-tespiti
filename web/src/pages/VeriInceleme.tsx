@@ -3,8 +3,8 @@ import { veriAc, veriKaydet, veriListesi, type VeriDosyasi } from '../api'
 import { DEMO_VERI } from '../demo'
 import { araligiEtiketle, etiketTuru } from '../lib/bilou'
 import { uyarilar } from '../lib/denetim'
-import { FLAG_BILGI, indir } from '../lib/flagler'
-import { FLAG_TURLERI, type FlagTuru, type VeriSatiri } from '../types'
+import { bilgi, indir } from '../lib/flagler'
+import { YERLESIK_TURLER, type FlagTuru, type VeriSatiri } from '../types'
 
 type Filtre = 'hepsi' | 'bekleyen' | 'flagli' | 'flagsiz' | 'uyarili'
 interface Secim { satir: number; bas: number; bit: number }
@@ -378,9 +378,9 @@ function Inceleyici({ satirlar, orijinal, sunucuAdi, dosyaAdi, onDegis, onKaydet
           {secim ? (
             <>
               <span className="secim-metni">Seçili: <strong>“{secimMetni}”</strong></span>
-              {FLAG_TURLERI.map((t, i) => (
-                <button key={t} className="dugme etiket-dugme" style={{ '--renk': FLAG_BILGI[t].renk } as React.CSSProperties} onClick={() => etiketle(t)}>
-                  <kbd>{i + 1}</kbd>{FLAG_BILGI[t].ad}
+              {YERLESIK_TURLER.map((t, i) => (
+                <button key={t} className="dugme etiket-dugme" style={{ '--renk': bilgi(t).renk } as React.CSSProperties} onClick={() => etiketle(t)}>
+                  <kbd>{i + 1}</kbd>{bilgi(t).ad}
                 </button>
               ))}
               <button className="dugme ikincil" onClick={() => etiketle(null)}><kbd>0</kbd>Temizle</button>
@@ -418,7 +418,7 @@ function Inceleyici({ satirlar, orijinal, sunucuAdi, dosyaAdi, onDegis, onKaydet
                           secili ? 'secili' : '',
                           musteri ? 'secilebilir' : '',
                         ].join(' ')}
-                        style={tur ? ({ '--renk': FLAG_BILGI[tur].renk } as React.CSSProperties) : undefined}
+                        style={tur ? ({ '--renk': bilgi(tur).renk } as React.CSSProperties) : undefined}
                         onMouseDown={(e) => {
                           if (!musteri) return
                           e.preventDefault()

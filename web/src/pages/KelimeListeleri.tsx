@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  flagTurleri, ifadeEkle, ifadeSil, listeleriGetir, listeleriUygula, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  type ListeIfadesi, type TurBilgisi, type UygulamaDurumu,
+} from '../api'
+import { bilgi, OZEL_RENKLER } from '../lib/flagler'
+
+const KIMDE_AD: Record<TurBilgisi['kimde'], string> = {
+  MUSTERI: 'Müşteri sözünde', TEMSILCI: 'Temsilci sözünde', HEPSI: 'Müşteri ve temsilcide',
+}
+
+/** Türün rengi: kayıtlıysa arayüzün kullandığı renk (özel türde verilmemişse sıradaki), durdurulmuşsa soluk. */
+function renkOf(t: TurBilgisi): string {
+  return t.yerlesik || t.aktif ? (t.renk ?? bilgi(t.kod).renk) : (t.renk ?? 'var(--soluk)')
+}
+
+/**
+ * Kelime listeleri: şirket modeli yeniden eğitmeden kendi kelimeleriyle flag ekler / kaldırır, kendi flag türünü
+ * tanımlar (ör. "Rakip firma"). Değişiklik yeni analizlerde hemen geçerli; eski çağrılara "Uygula" ile.
+ * Yazma yalnız yönetici rolüyle (diğer roller görür).
+ */
+export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }) {
+  const [turler, setTurler] = useState<TurBilgisi[] | null>(null)
+  const [ifadeler, setIfadeler] = useState<ListeIfadesi[]>([])
+  const [secili, setSecili] = useState('SIKAYET')
+  const [hata, setHata] = useState<string | null>(null)
+  const [mesgul, setMesgul] = useState(false)
+  const [uygulama, setUygulama] = useState<UygulamaDurumu | null>(null)
+
+  const yenile = useCallback(async () => {
+    try {
+      const [t, l] = await Promise.all([flagTurleri(), listeleriGetir()])
+      setTurler(t)
+      setIfadeler(l)
+      setHata(null)
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : String(e))
+    }
+  }, [])
+
+  useEffect(() => { void yenile(); void uygulamaDurumu().then(setUygulama).catch(() => {}) }, [yenile])
+
+  // uygulama sürerken durumu izle
+  useEffect(() => {
+    if (uygulama?.durum !== 'calisiyor') return
+    const t = setInterval(() => { void uygulamaDurumu().then(setUygulama).catch(() => {}) }, 1500)
+    return () => clearInterval(t)
+  }, [uygulama?.durum])
+
+  async function yap(is: () => Promise<unknown>, turlerDegisti = false) {
+    setMesgul(true)
+    setHata(null)
+    try {
+      await is()
+      await yenile()
+      if (turlerDegisti) onDegisti()
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : String(e))
+    } finally {
+      setMesgul(false)
+    }
+  }
+
+  if (!turler) return hata ? <p className="hata">{hata}</p> : <p className="soluk kucuk">Listeler yükleniyor…</p>
+  const tur = turler.find((t) => t.kod === secili) ?? turler[0]
+  const renk = renkOf(tur)
+  const buTurun = ifadeler.filter((x) => x.tur === tur.kod)
+
+  return (
+    <div className="listeler-sayfa">
+      <div className="listeler-aciklama kucuk">
+        Modeli yeniden eğitmeden kendi kelimelerinizle flag ekleyin ya da yanlış alarmı kaldırın. Listeden gelen flag
+        transkriptte <b>· liste</b> işaretiyle görünür. Şikâyet, iptal, küfür ve iade modelden gelmeye devam eder; liste
+        modelin üstüne eklenir. Değişiklik yeni analizlerde hemen geçerli.
+      </div>
+      {hata && <p className="hata">{hata}</p>}
+
+      <div className="listeler">
+        <aside className="tur-liste" aria-label="Flag türleri">
+          <h3>Flag türleri</h3>
+          {turler.map((t) => {
+            const r = renkOf(t)
+            return (
+              <button key={t.kod} className={`tur-oge${t.kod === tur.kod ? ' aktif' : ''}${t.aktif ? '' : ' pasif'}`}
+                style={{ '--renk': r } as React.CSSProperties} onClick={() => setSecili(t.kod)}>
+                <span className="tur-nokta" />
+                <span className="tur-ad">{t.ad}</span>
+                <span className="soluk kucuk">{t.ara + t.haric || ''}</span>
+              </button>
+            )
+          })}
+          <YeniTur mesgul={mesgul} onEkle={(ad, kimde, renk) => yap(async () => {
+            const t = await turEkle({ ad, kimde, renk })
+            setSecili(t.kod)
+          }, true)} />
+        </aside>
+
+        <section className="liste-detay" style={{ '--renk': renk } as React.CSSProperties}>
+          <div className="liste-baslik">
+            <div>
+              <h2><span className="tur-nokta" /> {tur.ad}</h2>
+              <p className="soluk kucuk">
+                {tur.yerlesik
+                  ? 'Model bu türü kendisi buluyor; buraya eklediğiniz ifadeler modelin kaçırdığı yerlere eklenir.'
+                  : `Özel tür (kod ${tur.kod}): yalnız bu listeyle bulunur. ${KIMDE_AD[tur.kimde]} aranır.`}
+              </p>
+            </div>
+            {!tur.yerlesik && (
+              <div className="dugmeler">
+                <select className="mini" value={tur.kimde} disabled={mesgul} aria-label="Nerede aransın"
+                  onChange={(e) => yap(() => turGuncelle(tur.kod, { kimde: e.target.value as TurBilgisi['kimde'] }), true)}>
+                  {Object.entries(KIMDE_AD).map(([k, ad]) => <option key={k} value={k}>{ad}</option>)}
+                </select>
+                <input type="color" className="renk-sec" value={renk.startsWith('#') ? renk : '#7c3aed'} disabled={mesgul}
+                  aria-label="Renk" onChange={(e) => yap(() => turGuncelle(tur.kod, { renk: e.target.value }), true)} />
+                <button className="mini" disabled={mesgul}
+                  onClick={() => yap(() => turGuncelle(tur.kod, { aktif: !tur.aktif }), true)}>
+                  {tur.aktif ? 'Durdur' : 'Etkinleştir'}
+                </button>
+                <button className="mini tehlike" disabled={mesgul} onClick={() => {
+                  if (window.confirm(`"${tur.ad}" türü ve listeleri silinsin mi? Eski çağrılardaki flag'leri "Eski çağrılara uygula" ile kalkar.`)) {
+                    void yap(async () => { await turSil(tur.kod); setSecili('SIKAYET') }, true)
+                  }
+                }}>Sil</button>
+              </div>
+            )}
+          </div>
+
+          <div className="liste-iki">
+            <IfadeListesi baslik="Aranacak ifadeler" aciklama="Geçerse bu türde flag eklenir."
+              ornek={tur.yerlesik ? 'ör. aboneliğimi dondurun' : 'ör. X firması daha ucuz'}
+              ifadeler={buTurun.filter((x) => x.tip === 'ara')} mesgul={mesgul}
+              onEkle={(m) => yap(() => ifadeEkle(tur.kod, 'ara', m))} onSil={(id) => yap(() => ifadeSil(id))} />
+            <IfadeListesi baslik="Hariç tutulacaklar" aciklama="Geçerse bu türdeki flag kaldırılır (modelden gelse de)."
+              ornek={tur.kod === 'KUFUR' ? 'ör. ürün adınız' : 'ör. iptal etmeyin'}
+              ifadeler={buTurun.filter((x) => x.tip === 'haric')} mesgul={mesgul}
+              onEkle={(m) => yap(() => ifadeEkle(tur.kod, 'haric', m))} onSil={(id) => yap(() => ifadeSil(id))} />
+          </div>
+
+          <p className="soluk kucuk">
+            Eşleşme: büyük/küçük harf ve Türkçe harfler fark etmez. 4 harf ve uzun kelimeler ekli hâliyle de
+            eşleşir (“kampanya” → “kampanyanız”), kısa kelimeler tam eşleşir. Çok kelimeli ifadede kelimeler art
+            arda gelmeli. Listede olmayan farklı söyleyişleri yakalamak için model eğitimi gerekir.
+          </p>
+        </section>
+      </div>
+
+      <div className="uygula-kutu">
+        <div>
+          <b>Eski çağrılara uygula</b>
+          <p className="soluk kucuk">
+            Güncel listeler bitmiş çağrılara yeniden uygulanır (ses yeniden işlenmez). İnsan incelemesi ya da
+            düzeltmesi olan çağrılara dokunulmaz.
+          </p>
+          {uygulama && uygulama.durum !== 'hic' && (
+            <p className="kucuk">
+              {uygulama.durum === 'calisiyor' ? `Uygulanıyor: ${uygulama.yapilan} / ${uygulama.toplam} çağrı`
+                : uygulama.durum === 'hata' ? `Durdu: ${uygulama.mesaj ?? ''}`
+                  : `Son uygulama: ${uygulama.toplam} çağrı · ${uygulama.eklenen} flag eklendi · ${uygulama.kalkan} kalktı`}
+              {uygulama.atlanan_incelenmis ? ` · ${uygulama.atlanan_incelenmis} incelenmiş çağrı atlandı` : ''}
+              {uygulama.hata ? ` · ${uygulama.hata} hata` : ''}
+            </p>
+          )}
+        </div>
+        <button className="dugme" disabled={mesgul || uygulama?.durum === 'calisiyor'}
+          onClick={() => yap(async () => setUygulama(await listeleriUygula()))}>
+          {uygulama?.durum === 'calisiyor' ? 'Uygulanıyor…' : 'Uygula'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil }: {
+  baslik: string; aciklama: string; ornek: string; ifadeler: ListeIfadesi[]; mesgul: boolean
+  onEkle: (metin: string) => Promise<void>; onSil: (id: number) => void
+}) {
+  const [metin, setMetin] = useState('')
+  return (
+    <div className="ifade-liste">
+      <h4>{baslik} <span className="soluk kucuk">({ifadeler.length})</span></h4>
+      <p className="soluk kucuk">{aciklama}</p>
+      <form className="ifade-form" onSubmit={(e) => {
+        e.preventDefault()
+        // virgül ya da satır sonuyla birden çok ifade yapıştırılabilir
+        const parcalar = metin.split(/[,\n]/).map((x) => x.trim()).filter((x) => x.length >= 2)
+        if (!parcalar.length) return
+        void (async () => { for (const p of parcalar) await onEkle(p); setMetin('') })()
+      }}>
+        <input value={metin} onChange={(e) => setMetin(e.target.value)} placeholder={ornek} disabled={mesgul}
+          aria-label={`${baslik}: yeni ifade`} />
+        <button className="dugme" type="submit" disabled={mesgul || metin.trim().length < 2}>Ekle</button>
+      </form>
+      <ul className="ifade-cipler">
+        {ifadeler.map((x) => (
+          <li key={x.id} className="ifade-cip" title={x.ekleyen ? `ekleyen: ${x.ekleyen}` : undefined}>
+            {x.ifade}
+            <button className="cip-sil" disabled={mesgul} aria-label={`${x.ifade} sil`} onClick={() => onSil(x.id)}>×</button>
+          </li>
+        ))}
+        {!ifadeler.length && <li className="soluk kucuk">Henüz ifade yok.</li>}
+      </ul>
+    </div>
+  )
+}
+
+function YeniTur({ mesgul, onEkle }: {
+  mesgul: boolean; onEkle: (ad: string, kimde: TurBilgisi['kimde'], renk: string) => Promise<void>
+}) {
+  const [ad, setAd] = useState('')
+  const [kimde, setKimde] = useState<TurBilgisi['kimde']>('MUSTERI')
+  const [renk, setRenk] = useState(OZEL_RENKLER[0])
+  return (
+    <form className="yeni-tur" onSubmit={(e) => {
+      e.preventDefault()
+      if (ad.trim().length >= 2) void onEkle(ad.trim(), kimde, renk).then(() => setAd(''))
+    }}>
+      <h4>Yeni flag türü</h4>
+      <input value={ad} onChange={(e) => setAd(e.target.value)} placeholder="ör. Rakip firma" maxLength={40}
+        disabled={mesgul} aria-label="Yeni tür adı" />
+      <div className="dugmeler">
+        <select className="mini" value={kimde} onChange={(e) => setKimde(e.target.value as TurBilgisi['kimde'])}
+          aria-label="Nerede aransın">
+          {Object.entries(KIMDE_AD).map(([k, a]) => <option key={k} value={k}>{a}</option>)}
+        </select>
+        <input type="color" className="renk-sec" value={renk} onChange={(e) => setRenk(e.target.value)} aria-label="Renk" />
+        <button className="dugme" type="submit" disabled={mesgul || ad.trim().length < 2}>Ekle</button>
+      </div>
+    </form>
+  )
+}

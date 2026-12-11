@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
-import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
+import { bilgi, flagleriCikar, indir, sureYaz, turAranir } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
 
@@ -225,7 +225,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   function flagIslemi(f: Flag, islem: 'flag_dogru' | 'flag_sil' | 'flag_tur', tur?: FlagTuru) {
     const mesaj = islem === 'flag_dogru' ? `Onaylandı: “${f.metin}”`
       : islem === 'flag_sil' ? `Yanlış flag kaldırıldı: “${f.metin}”`
-      : `Tür değişti: “${f.metin}” → ${FLAG_BILGI[tur!].ad}`
+      : `Tür değişti: “${f.metin}” → ${bilgi(tur!).ad}`
     setSeciliFlag(null)
     uygula({ islem, sira_no: siraNo(f.siraIndex), kelime_bas: f.kelimeBas, kelime_bit: f.kelimeBit, tur }, mesaj)
   }
@@ -259,7 +259,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
     if (!secim) return
     const kel = sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')
     uygula({ islem: 'flag_ekle', sira_no: siraNo(secim.sira), kelime_bas: secim.bas, kelime_bit: secim.bit, tur },
-      `Eklendi: ${FLAG_BILGI[tur].ad} “${kel}”`)
+      `Eklendi: ${bilgi(tur).ad} “${kel}”`)
     setSecim(null)
   }
   function rolDegistir(i: number, rol: (typeof ROLLER)[number]) {
@@ -285,14 +285,16 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   }
 
   const flagler = useMemo(() => flagleriCikar(sonuc), [sonuc])
-  const [filtre, setFiltre] = useState<Set<FlagTuru>>(new Set(FLAG_TURLERI))
+  const [gizli, setGizli] = useState<Set<FlagTuru>>(new Set()) // kapatılan türler (özel türler sonradan eklenebilir)
   const [zaman, setZaman] = useState(0)
   const [seciliFlag, setSeciliFlag] = useState<Flag | null>(null)
   const ses = useRef<HTMLAudioElement>(null)
   const siraRef = useRef<(HTMLDivElement | null)[]>([])
 
-  const gorunen = flagler.filter((f) => filtre.has(f.tur))
+  const gorunen = flagler.filter((f) => !gizli.has(f.tur))
   const sayilar = Object.fromEntries(FLAG_TURLERI.map((t) => [t, flagler.filter((f) => f.tur === t).length])) as Record<FlagTuru, number>
+  // özel türlerden yalnız bu çağrıda geçenler özet kartı olur (yerleşik dördü hep görünür)
+  const kartTurleri = FLAG_TURLERI.filter((t) => bilgi(t).yerlesik || sayilar[t] > 0)
 
   function git(f: Flag) {
     setSeciliFlag(f)
@@ -310,10 +312,10 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   }
 
   function filtreDegistir(t: FlagTuru) {
-    setFiltre((eski) => {
+    setGizli((eski) => {
       const yeni = new Set(eski)
-      if (yeni.has(t) && yeni.size > 1) yeni.delete(t)
-      else yeni.add(t)
+      if (yeni.has(t)) yeni.delete(t)
+      else if (kartTurleri.some((x) => x !== t && !yeni.has(x))) yeni.add(t) // en az bir tür açık kalsın
       return yeni
     })
   }
@@ -407,16 +409,16 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
       </div>
 
       <div className="ozet">
-        {FLAG_TURLERI.map((t) => (
+        {kartTurleri.map((t) => (
           <button
             key={t}
-            className={`ozet-kart ${filtre.has(t) ? '' : 'kapali'}`}
-            style={{ '--renk': FLAG_BILGI[t].renk } as React.CSSProperties}
+            className={`ozet-kart ${gizli.has(t) ? 'kapali' : ''}`}
+            style={{ '--renk': bilgi(t).renk } as React.CSSProperties}
             onClick={() => filtreDegistir(t)}
-            aria-pressed={filtre.has(t)}
+            aria-pressed={!gizli.has(t)}
           >
             <span className="ozet-sayi">{sayilar[t]}</span>
-            <span className="ozet-ad">{FLAG_BILGI[t].ad}</span>
+            <span className="ozet-ad">{bilgi(t).ad}</span>
           </button>
         ))}
       </div>
@@ -448,11 +450,11 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                 <>
                   <span className="secim-metin">“{sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')}”</span>
                   {sonuc.siralar[secim.sira].konusmaci === 'TEMSILCI' && (
-                    <span className="soluk kucuk">Temsilci sözüne yalnız Küfür eklenir; söz müşterinin ise önce satırın konuşmacısını Müşteri yap.</span>
+                    <span className="soluk kucuk">Temsilci sözüne yalnız temsilcide aranan türler (Küfür ve öyle tanımlanmış özel türler) eklenir; söz müşterinin ise önce satırın konuşmacısını Müşteri yap.</span>
                   )}
-                  {FLAG_TURLERI.filter((t) => sonuc.siralar[secim.sira].konusmaci !== 'TEMSILCI' || t === 'KUFUR').map((t) => (
-                    <button key={t} className="mini" style={{ '--renk': FLAG_BILGI[t].renk } as React.CSSProperties}
-                      disabled={calisiyor} onClick={() => flagEkle(t)}>{FLAG_BILGI[t].ad}</button>
+                  {FLAG_TURLERI.filter((t) => turAranir(t, sonuc.siralar[secim.sira].konusmaci)).map((t) => (
+                    <button key={t} className="mini" style={{ '--renk': bilgi(t).renk } as React.CSSProperties}
+                      disabled={calisiyor} onClick={() => flagEkle(t)}>{bilgi(t).ad}</button>
                   ))}
                   <button className="mini" onClick={() => setSecim(null)}>Vazgeç</button>
                 </>
@@ -503,11 +505,12 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                       </span>
                     )
                   })
-                  const goster = g.tur && filtre.has(g.tur) && !FLAGSIZ_ROLLER.includes(s.konusmaci)
+                  const goster = g.tur && !gizli.has(g.tur) && !FLAGSIZ_ROLLER.includes(s.konusmaci)
                   if (!g.tur || !goster) return <span key={g.bas}>{kelimeler} </span>
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
                   const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
-                  const listeden = s.kelimeler[g.bas]?.kaynak === 'sozluk'
+                  const kaynak = s.kelimeler[g.bas]?.kaynak
+                  const listeden = kaynak === 'sozluk' || kaynak === 'liste'
                   const gv = s.kelimeler.slice(g.bas, g.bit + 1).map((k) => k.guven).filter((x): x is number => x != null)
                   const guven = gv.length === g.bit - g.bas + 1 ? gv.reduce((a, b) => a + b, 0) / gv.length : null
                   const emin = guven == null || guven >= ESIKLER.dusuk_guven
@@ -515,15 +518,15 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                     <span key={g.bas}>
                       <mark
                         className={`flag ${secili ? 'secili' : ''}`}
-                        style={{ '--renk': FLAG_BILGI[g.tur].renk } as React.CSSProperties}
-                        title={listeden ? `${FLAG_BILGI[g.tur].ad} (küfür listesinden; model kaçırmıştı)`
-                          : `${FLAG_BILGI[g.tur].ad}${guven != null ? ` · model güveni %${Math.round(guven * 100)}${emin ? '' : ' — emin değil, kontrol edin'}` : ''}`}
+                        style={{ '--renk': bilgi(g.tur).renk } as React.CSSProperties}
+                        title={listeden ? `${bilgi(g.tur).ad} (${kaynak === 'liste' ? 'kelime listesinden' : 'küfür listesinden; model kaçırmıştı'})`
+                          : `${bilgi(g.tur).ad}${guven != null ? ` · model güveni %${Math.round(guven * 100)}${emin ? '' : ' — emin değil, kontrol edin'}` : ''}`}
                       >
                         {kelimeler}
-                        <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}{listeden ? ' · liste' : ''}{!emin ? ' ?' : ''}</sup>
+                        <sup className="flag-etiket">{bilgi(g.tur).kisa}{listeden ? ' · liste' : ''}{!emin ? ' ?' : ''}</sup>
                         {duzenlenebilir && bu && (
                           <button className="flag-kaldir" disabled={calisiyor} title="Bu flag yanlış: kaldır"
-                            aria-label={`${FLAG_BILGI[g.tur].ad} flag'ini kaldır`}
+                            aria-label={`${bilgi(g.tur).ad} flag'ini kaldır`}
                             onClick={(e) => { e.stopPropagation(); flagIslemi(bu, 'flag_sil') }}>×</button>
                         )}
                       </mark>{' '}
@@ -545,12 +548,12 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                 <li key={i}>
                   <div
                     className={`flag-satir ${seciliFlag === f ? 'secili' : ''}`}
-                    style={{ '--renk': FLAG_BILGI[f.tur].renk } as React.CSSProperties}
+                    style={{ '--renk': bilgi(f.tur).renk } as React.CSSProperties}
                   >
                     <button className="flag-ana" onClick={() => git(f)}>
                       <span className="flag-ust">
                         <span className="rozet">
-                          {FLAG_BILGI[f.tur].ad}
+                          {bilgi(f.tur).ad}
                           {sonuc.siralar[f.siraIndex].konusmaci === 'TEMSILCI' && <span className="kim"> · temsilci</span>}
                         </span>
                         <span className="zaman">{sureYaz(f.bas)}</span>
@@ -570,8 +573,8 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                         <select className="mini" value="" disabled={calisiyor} aria-label="Türü değiştir"
                           onChange={(e) => e.target.value && flagIslemi(f, 'flag_tur', e.target.value as FlagTuru)}>
                           <option value="">Tür…</option>
-                          {FLAG_TURLERI.filter((t) => t !== f.tur).map((t) => (
-                            <option key={t} value={t}>{FLAG_BILGI[t].ad}</option>
+                          {FLAG_TURLERI.filter((t) => t !== f.tur && turAranir(t, sonuc.siralar[f.siraIndex].konusmaci)).map((t) => (
+                            <option key={t} value={t}>{bilgi(t).ad}</option>
                           ))}
                         </select>
                       </div>
@@ -625,8 +628,8 @@ function ZamanCizelgesi({ sonuc, flagler, zaman, onGit, onFlag }: {
           <button
             key={i}
             className="cizelge-flag"
-            style={{ left: yuzde(f.bas), width: `max(6px, ${yuzde(f.bit - f.bas)})`, '--renk': FLAG_BILGI[f.tur].renk } as React.CSSProperties}
-            title={`${FLAG_BILGI[f.tur].ad} · ${sureYaz(f.bas)} · ${f.metin}`}
+            style={{ left: yuzde(f.bas), width: `max(6px, ${yuzde(f.bit - f.bas)})`, '--renk': bilgi(f.tur).renk } as React.CSSProperties}
+            title={`${bilgi(f.tur).ad} · ${sureYaz(f.bas)} · ${f.metin}`}
             onClick={(e) => { e.stopPropagation(); onFlag(f) }}
           />
         ))}

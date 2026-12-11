@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ESIKLER, flagAra, type AramaCevabi } from '../api'
-import { FLAG_BILGI, KONULAR, KONU_AD, indir, sureYaz } from '../lib/flagler'
+import { bilgi, KONULAR, KONU_AD, indir, sureYaz } from '../lib/flagler'
 import { FLAG_TURLERI, type FlagTuru } from '../types'
 
 /** Bütün çağrılarda flag arama: tür, sözde geçen metin, dosya adı, konuşmacı, tarih. Satıra tıklayınca çağrı açılır. */
@@ -40,8 +40,8 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
   function csvIndir() {
     if (!cevap) return
     const satirlar = [['tarih', 'dosya', 'tür', 'konu', 'konuşmacı', 'saniye', 'söz', 'güven'],
-      ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, FLAG_BILGI[r.tur].ad, r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : '', r.konusmaci,
-        sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' ? 'liste' : '') : r.guven.toFixed(2)])]
+      ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, bilgi(r.tur).ad, r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : '', r.konusmaci,
+        sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' || r.kaynak === 'liste' ? 'liste' : '') : r.guven.toFixed(2)])]
     const csv = satirlar.map((s) => s.map((h) => `"${String(h).replaceAll('"', '""')}"`).join(';')).join('\n')
     indir('flag_arama.csv', '﻿' + csv, 'text/csv')
   }
@@ -53,8 +53,8 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
         <div className="dugmeler">
           {FLAG_TURLERI.map((t) => (
             <button type="button" key={t} className={`dugme ikincil${turler.includes(t) ? ' etkin' : ''}`}
-              style={{ color: FLAG_BILGI[t].renk }} onClick={() => turDegistir(t)} aria-pressed={turler.includes(t)}>
-              {FLAG_BILGI[t].ad}
+              style={{ color: bilgi(t).renk }} onClick={() => turDegistir(t)} aria-pressed={turler.includes(t)}>
+              {bilgi(t).ad}
             </button>
           ))}
           <span className="soluk kucuk">{turler.length ? '' : 'tür seçilmezse hepsi'}</span>
@@ -71,7 +71,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
             <select value={konu} onChange={(e) => setKonu(e.target.value)} title="Flag'in konusu (kural tabanlı, ilk sürüm)">
               <option value="">hepsi</option>
               {Object.entries(KONULAR).map(([tur, liste]) => (
-                <optgroup key={tur} label={FLAG_BILGI[tur as FlagTuru].ad}>
+                <optgroup key={tur} label={bilgi(tur as FlagTuru).ad}>
                   {liste.filter((k) => k !== 'diger').map((k) => <option key={`${tur}-${k}`} value={k}>{KONU_AD[k]}</option>)}
                 </optgroup>
               ))}
@@ -93,8 +93,8 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
           <div className="arama-ozet">
             <strong>{cevap.toplam}</strong> flag · <strong>{cevap.cagri_sayisi}</strong> çağrıda
             {FLAG_TURLERI.filter((t) => cevap.ozet[t]).map((t) => (
-              <span key={t} className="rozet" style={{ ['--renk' as string]: FLAG_BILGI[t].renk }}>
-                {FLAG_BILGI[t].kisa} {cevap.ozet[t]}
+              <span key={t} className="rozet" style={{ ['--renk' as string]: bilgi(t).renk }}>
+                {bilgi(t).kisa} {cevap.ozet[t]}
               </span>
             ))}
             {cevap.sonuclar.length > 0 && <button className="dugme metin" onClick={csvIndir}>CSV indir (bu sayfa)</button>}
@@ -109,13 +109,13 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
                   <tr key={r.flag_id} onClick={() => cagriAc(r.cagri_id, r.dosya)} title="Çağrıyı aç">
                     <td className="kucuk soluk">{r.tarih.slice(0, 16).replace('T', ' ')}</td>
                     <td>{r.dosya}</td>
-                    <td><span className="rozet" style={{ ['--renk' as string]: FLAG_BILGI[r.tur].renk }}>{FLAG_BILGI[r.tur].kisa}</span></td>
+                    <td><span className="rozet" style={{ ['--renk' as string]: bilgi(r.tur).renk }}>{bilgi(r.tur).kisa}</span></td>
                     <td className="kucuk soluk">{r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : ''}</td>
                     <td className="kucuk">{r.konusmaci === 'MUSTERI' ? 'Müşteri' : r.konusmaci === 'TEMSILCI' ? 'Temsilci' : r.konusmaci}</td>
                     <td className="kucuk">{sureYaz(r.bas)}</td>
                     <td>{r.metin}</td>
                     <td className={`kucuk ${r.guven != null && r.guven < ESIKLER.dusuk_guven ? 'dusuk-guven' : 'soluk'}`}>
-                      {r.guven == null ? (r.kaynak === 'sozluk' ? 'liste' : '—') : `%${Math.round(r.guven * 100)}`}
+                      {r.guven == null ? (r.kaynak === 'sozluk' || r.kaynak === 'liste' ? 'liste' : '—') : `%${Math.round(r.guven * 100)}`}
                     </td>
                   </tr>
                 ))}
