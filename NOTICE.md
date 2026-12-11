@@ -1,5 +1,7 @@
 # Atıflar ve lisanslar
 
+Bu deponun kendi kodu MIT lisanslıdır ([LICENSE](LICENSE)). Aşağıdaki bileşenler kendi lisanslarına tabidir.
+
 Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kaynak belirtmeyi şart koşanlar burada listelenir;
 ürün arayüzünde de kısa atıf gösterilir.
 

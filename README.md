@@ -1,5 +1,7 @@
 # Ses Flag Tespiti
 
+[![testler](https://github.com/Tugbacevikk/ses-flag-tespiti/actions/workflows/testler.yml/badge.svg)](https://github.com/Tugbacevikk/ses-flag-tespiti/actions/workflows/testler.yml)
+
 Çağrı merkezi kayıtlarını metne çevirip müşteri sözlerinde **şikâyet, iptal isteği, küfür ve iade isteği** geçen yerleri
 **kelime düzeyinde** işaretleyen (flag) sistem. Ekran kartı gerekmez; analiz, işlemcide kaydın kendi süresinden kısa sürer.
 
@@ -16,7 +18,7 @@ ses (wav/mp3/…) → whisper-tel (metin + kelime zamanları) → [mono ise] kon
 ```
 
 Ölçümler: [docs/olcumler.md](docs/olcumler.md) · Kararlar ve gerekçeleri: [docs/kararlar.md](docs/kararlar.md) ·
-Etiketleme kuralları: [etiket_kurallari.md](etiket_kurallari.md) · Lisanslar: [NOTICE.md](NOTICE.md)
+Etiketleme kuralları: [etiket_kurallari.md](etiket_kurallari.md) · Kod lisansı: [MIT](LICENSE) · Model, veri ve kütüphane lisansları: [NOTICE.md](NOTICE.md)
 
 ## Kurulum (yerel, Windows / Linux)
 
