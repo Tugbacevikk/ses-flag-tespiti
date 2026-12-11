@@ -63,6 +63,11 @@ docker compose up -d --build
 docker compose up -d --scale isci=4   # yük artınca işçi sayısı (WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
 ```
 
+Not: PostgreSQL şifresi hacim ilk oluşturulurken kaydedilir. Sonradan `.env`'deki `POSTGRES_SIFRE` değişirse API/işçi
+"password authentication failed" verir; hacmi silmeden eşitlemek için:
+`docker compose exec postgres sh -c 'psql -U flag -d flag -c "ALTER USER flag WITH PASSWORD '"'"'$POSTGRES_PASSWORD'"'"'"'` ve
+`docker compose restart api isci alici yedek`.
+
 Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/saglik` (Redis modunda `ayar` ve `son_analiz`).
 
 ## İşletim: yedek, izleme, ölçekleme

@@ -1,0 +1,1 @@
+# Grafana bu klasörü arar; boş olması yeterli (açılıştaki 'no such file' hatasını önler).

@@ -96,6 +96,8 @@ services:
       API_ANAHTARI: ${API_ANAHTARI:-}
     volumes:
       - ${GELEN_DIR_HOST:-./gelen}:/gelen
+    # imajın HEALTHCHECK'i API portunu yoklar; alıcı port dinlemez (yoksa hep "unhealthy" görünür)
+    healthcheck: {disable: true}
     depends_on:
       api: {condition: service_started}
     restart: unless-stopped
@@ -134,6 +136,7 @@ services:
     profiles: [izleme]
     volumes: ["./docker/izleme/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]   # yalnız bu makineden: http://localhost:9090/targets
     depends_on: [api]
     restart: unless-stopped
 
