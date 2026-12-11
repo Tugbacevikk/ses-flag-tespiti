@@ -171,6 +171,7 @@ def main() -> None:
     ap.add_argument("--metin-modeli", default=str(Path(__file__).resolve().parents[1] / "modeller" / "konusmaci-metin"),
                     help="varsa rol modelli ayarlar bir de metinden konuşmacı modeliyle (kelime düzeyi) ölçülür")
     ap.add_argument("--dogru-klasor", help="ses_uret.py --mono çıktısı: doğru rol .json'daki sıra zamanlarından")
+    ap.add_argument("--ayar", help="yalnız adında bu metin geçen ayarlar (ör. \"tam 2\": sistemdeki DIARIZASYON_KISI=2)")
     ap.add_argument("--temsilci-sesleri", help="temsilci ses örnekleri klasörü: her ayar bir de ses tanımayla ölçülür")
     a = ap.parse_args()
     ayar = Ayarlar()
@@ -201,7 +202,9 @@ def main() -> None:
 
     ayiricilar = {ad: KonusmaciAyirici(ayar.diarizasyon_segment, ayar.diarizasyon_gomme, ayar.stt_is_parcacigi,
                                        kisi, esik or 0.3, yum, iki)
-                  for ad, kisi, esik, yum, iki in AYARLAR}
+                  for ad, kisi, esik, yum, iki in AYARLAR if not a.ayar or a.ayar in ad}
+    if not ayiricilar:
+        sys.exit(f"--ayar '{a.ayar}' hiçbir ayara uymuyor: {AYARLAR_ADLARI}")
     rol = None
     if Path(a.rol_modeli, "config.json").exists():
         from rol_modeli import RolModeli
@@ -223,7 +226,7 @@ def main() -> None:
         if not tanima.ornekler:
             sys.exit(f"{a.temsilci_sesleri}: okunabilen temsilci sesi yok")
         turler.append((" + temsilci sesi", "SES", False))
-    taninan = {ad: 0 for ad in AYARLAR_ADLARI} if tanima else {}
+    taninan = {ad: 0 for ad in ayiricilar} if tanima else {}
     toplam = {ad + ek: [0, 0] for ad in ayiricilar for ek, _, _ in turler}  # doğru, sayılan
     if dogrular:
         toplam["sistem (şu anki backend sonucu)"] = [0, 0]
