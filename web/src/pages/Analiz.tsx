@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
+import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
 import { FLAG_BILGI, flagleriCikar, indir, sureYaz } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -494,8 +494,9 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                       <span key={j}>
                         {n > 0 && ' '}
                         <span
-                          className={`kelime ${zaman >= k.bas && zaman < k.bit ? 'su-an' : ''} ${secili ? 'secim' : ''}`}
+                          className={`kelime ${zaman >= k.bas && zaman < k.bit ? 'su-an' : ''} ${secili ? 'secim' : ''} ${k.stt_guven != null && k.stt_guven < ESIKLER.stt_dusuk_guven ? 'stt-supheli' : ''}`}
                           onClick={() => kelimeTikla(i, j, k.bas)}
+                          title={k.stt_guven != null && k.stt_guven < ESIKLER.stt_dusuk_guven ? `Ses tanıma bu kelimeden emin değil (%${Math.round(k.stt_guven * 100)}): sesi dinleyip kontrol edin` : undefined}
                         >
                           {k.metin}
                         </span>
@@ -507,15 +508,19 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
                   const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
                   const listeden = s.kelimeler[g.bas]?.kaynak === 'sozluk'
+                  const gv = s.kelimeler.slice(g.bas, g.bit + 1).map((k) => k.guven).filter((x): x is number => x != null)
+                  const guven = gv.length === g.bit - g.bas + 1 ? gv.reduce((a, b) => a + b, 0) / gv.length : null
+                  const emin = guven == null || guven >= ESIKLER.dusuk_guven
                   return (
                     <span key={g.bas}>
                       <mark
                         className={`flag ${secili ? 'secili' : ''}`}
                         style={{ '--renk': FLAG_BILGI[g.tur].renk } as React.CSSProperties}
-                        title={listeden ? `${FLAG_BILGI[g.tur].ad} (küfür listesinden; model kaçırmıştı)` : FLAG_BILGI[g.tur].ad}
+                        title={listeden ? `${FLAG_BILGI[g.tur].ad} (küfür listesinden; model kaçırmıştı)`
+                          : `${FLAG_BILGI[g.tur].ad}${guven != null ? ` · model güveni %${Math.round(guven * 100)}${emin ? '' : ' — emin değil, kontrol edin'}` : ''}`}
                       >
                         {kelimeler}
-                        <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}{listeden ? ' · liste' : ''}</sup>
+                        <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}{listeden ? ' · liste' : ''}{!emin ? ' ?' : ''}</sup>
                         {duzenlenebilir && bu && (
                           <button className="flag-kaldir" disabled={calisiyor} title="Bu flag yanlış: kaldır"
                             aria-label={`${FLAG_BILGI[g.tur].ad} flag'ini kaldır`}

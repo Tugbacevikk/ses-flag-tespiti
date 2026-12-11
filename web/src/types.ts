@@ -13,6 +13,8 @@ export interface Kelime {
   bit: number // saniye
   etiket: Etiket
   kaynak?: 'sozluk' // model değil küfür listesi buldu (backend KUFUR_SOZLUK)
+  guven?: number // flag modelinin bu kelimenin etiketine güveni (0–1; yalnız flag'li kelimede)
+  stt_guven?: number // ses tanımanın kelimeye güveni (Whisper olasılığı, 0–1)
 }
 
 export interface Sira {

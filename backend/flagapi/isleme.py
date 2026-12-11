@@ -11,7 +11,7 @@ from sqlalchemy import delete
 
 from .ayarlar import KOK, Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira
-from .flag import FlagMotoru
+from .flag import FlagMotoru, guvenli_etiketle
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
@@ -55,8 +55,11 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
     for sp in bilou_to_spans([k["metin"] for k in kelimeler], [k.get("etiket", "O") for k in kelimeler]):
         f = {"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
              "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
-        if any(kelimeler[i].get("kaynak") == "sozluk" for i in range(sp["bas"], sp["bit"] + 1)):
+        araliktaki = [kelimeler[i] for i in range(sp["bas"], sp["bit"] + 1)]
+        if any(k.get("kaynak") == "sozluk" for k in araliktaki):
             f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
+        g = [k.get("guven") for k in araliktaki]
+        f["guven"] = round(sum(g) / len(g), 3) if g and all(x is not None for x in g) else None
         out.append(f)
     return out
 
@@ -252,11 +255,16 @@ class Isleyici:
         """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
-        etiketler = self.flag.etiketle(cumleler, baglamlar=[[]] + cumleler[:-1])  # bağlam: bir önceki sıra
+        etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
         siralar, flagler = [], []
-        for no, (h, et) in enumerate(zip(ham, etiketler)):
+        for no, (h, et, gv) in enumerate(zip(ham, etiketler, guvenler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"])
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
+            for k, eski, g, e in zip(kel, h["kelimeler"], gv, et):
+                if eski.get("stt_guven") is not None:  # STT'nin kelime güveni (Whisper) korunur
+                    k["stt_guven"] = eski["stt_guven"]
+                if g is not None and e != "O":  # flag modelinin güveni yalnız flag'li kelimede saklanır
+                    k["guven"] = g
             if self.sozluk is not None:
                 et, kaynak = sozluk_ekle([k["metin"] for k in kel], et, self.sozluk)
                 for i in kaynak:

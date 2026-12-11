@@ -88,6 +88,8 @@ class Flag(Taban):
     bit: Mapped[float] = mapped_column(Float)
     konusmaci: Mapped[str] = mapped_column(String(32))
     model_surumu: Mapped[str] = mapped_column(String(128))
+    # modelin bu flag'e güveni (0–1, kelimelerin ortalaması); sözlük/elle eklenen flag'de yok
+    guven: Mapped[float | None] = mapped_column(Float, nullable=True)
     cagri: Mapped[Cagri] = relationship(back_populates="flagler")
 
 
@@ -119,4 +121,25 @@ def baglan(db_url: str):
             c.execute("PRAGMA journal_mode=WAL")
             c.close()
     Taban.metadata.create_all(motor)
+    eksik_sutunlari_ekle(motor)
     return motor, sessionmaker(motor, expire_on_commit=False)
+
+
+def eksik_sutunlari_ekle(motor) -> list[str]:
+    """Hafif göç: create_all yeni TABLOYU kurar ama var olan tabloya yeni SÜTUN eklemez. Modelde olup veritabanında
+    olmayan boş bırakılabilir sütunları ALTER TABLE ile ekler (SQLite ve PostgreSQL). Eklenenleri döner."""
+    from sqlalchemy import inspect
+
+    denetci, eklenen = inspect(motor), []
+    with motor.begin() as b:
+        for tablo in Taban.metadata.sorted_tables:
+            if not denetci.has_table(tablo.name):
+                continue
+            var = {s["name"] for s in denetci.get_columns(tablo.name)}
+            for sutun in tablo.columns:
+                if sutun.name in var or not sutun.nullable:
+                    continue
+                tur = sutun.type.compile(dialect=motor.dialect)
+                b.exec_driver_sql(f'ALTER TABLE {tablo.name} ADD COLUMN {sutun.name} {tur}')
+                eklenen.append(f"{tablo.name}.{sutun.name}")
+    return eklenen

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { flagAra, type AramaCevabi } from '../api'
+import { ESIKLER, flagAra, type AramaCevabi } from '../api'
 import { FLAG_BILGI, indir, sureYaz } from '../lib/flagler'
 import { FLAG_TURLERI, type FlagTuru } from '../types'
 
@@ -11,6 +11,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
   const [konusmaci, setKonusmaci] = useState('')
   const [basTarih, setBasTarih] = useState('')
   const [bitTarih, setBitTarih] = useState('')
+  const [dusukGuven, setDusukGuven] = useState(false)
   const [sayfa, setSayfa] = useState(1)
   const [cevap, setCevap] = useState<AramaCevabi | null>(null)
   const [hata, setHata] = useState<string | null>(null)
@@ -20,7 +21,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
     setHata(null)
     setYukleniyor(true)
     try {
-      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s }))
+      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven }))
       setSayfa(s)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -37,9 +38,9 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
 
   function csvIndir() {
     if (!cevap) return
-    const satirlar = [['tarih', 'dosya', 'tür', 'konuşmacı', 'saniye', 'söz'],
+    const satirlar = [['tarih', 'dosya', 'tür', 'konuşmacı', 'saniye', 'söz', 'güven'],
       ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, FLAG_BILGI[r.tur].ad, r.konusmaci,
-        sureYaz(r.bas), r.metin])]
+        sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' ? 'liste' : '') : r.guven.toFixed(2)])]
     const csv = satirlar.map((s) => s.map((h) => `"${String(h).replaceAll('"', '""')}"`).join(';')).join('\n')
     indir('flag_arama.csv', '﻿' + csv, 'text/csv')
   }
@@ -67,6 +68,10 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
           </label>
           <label>Başlangıç<input type="date" value={basTarih} onChange={(e) => setBasTarih(e.target.value)} /></label>
           <label>Bitiş<input type="date" value={bitTarih} onChange={(e) => setBitTarih(e.target.value)} /></label>
+          <label className="onay" title={`Modelin güveni %${Math.round(ESIKLER.dusuk_guven * 100)} altında olan ve henüz kimsenin doğru/yanlış demediği flag'ler; en az emin olunan üstte`}>
+            <input type="checkbox" checked={dusukGuven} onChange={(e) => setDusukGuven(e.target.checked)} />
+            İncelenecekler (düşük güvenli)
+          </label>
           <button className="dugme" type="submit" disabled={yukleniyor}>{yukleniyor ? 'Aranıyor…' : 'Ara'}</button>
         </div>
       </form>
@@ -86,7 +91,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
             <p className="soluk">Bu süzgece uyan flag yok.</p>
           ) : (
             <table className="arama-tablo">
-              <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Kim</th><th>Saniye</th><th>Söz</th></tr></thead>
+              <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Kim</th><th>Saniye</th><th>Söz</th><th>Güven</th></tr></thead>
               <tbody>
                 {cevap.sonuclar.map((r) => (
                   <tr key={r.flag_id} onClick={() => cagriAc(r.cagri_id, r.dosya)} title="Çağrıyı aç">
@@ -96,6 +101,9 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
                     <td className="kucuk">{r.konusmaci === 'MUSTERI' ? 'Müşteri' : r.konusmaci === 'TEMSILCI' ? 'Temsilci' : r.konusmaci}</td>
                     <td className="kucuk">{sureYaz(r.bas)}</td>
                     <td>{r.metin}</td>
+                    <td className={`kucuk ${r.guven != null && r.guven < ESIKLER.dusuk_guven ? 'dusuk-guven' : 'soluk'}`}>
+                      {r.guven == null ? (r.kaynak === 'sozluk' ? 'liste' : '—') : `%${Math.round(r.guven * 100)}`}
+                    </td>
                   </tr>
                 ))}
               </tbody>

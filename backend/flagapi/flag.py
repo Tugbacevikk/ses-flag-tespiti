@@ -23,6 +23,16 @@ class FlagMotoru(Protocol):
     def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]: ...
 
 
+def guvenli_etiketle(motor, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None
+                     ) -> tuple[list[list[str]], list[list[float | None]]]:
+    """(etiketler, kelime güvenleri). Güven: kelimenin seçilen türüne (B/I/L/U toplamı; O için O'ya) verilen
+    olasılık, 0–1. Motor güven veremiyorsa (sahte/boş motor) güvenler None."""
+    if hasattr(motor, "etiketle_guvenli"):
+        return motor.etiketle_guvenli(cumleler, baglamlar)
+    et = motor.etiketle(cumleler, baglamlar=baglamlar)
+    return et, [[None] * len(x) for x in et]
+
+
 class BosFlagMotoru:
     surum = "yok"
 
@@ -56,6 +66,29 @@ class ModelFlagMotoru:
         return pencereli_etiketle(lambda c, bb: self.model.etiketle(c, baglamlar=bb), cumleler, b,
                                   pencere=PENCERE - 10, adim=ADIM - 5)
 
+    def _guvenli(self, cumleler, baglamlar):
+        """Bir pencere grubu: kelime olasılıkları → etiket (eşikler + toparla, etiketle ile aynı) + güven."""
+        q = self.model.kelime_olasiliklari(cumleler, baglamlar if self.model.baglam_kelime else None)
+        etiketler = self.model.coz(cumleler, q)
+        id2 = self.model.modeller[0].id2etiket if hasattr(self.model, "modeller") else self.model.id2etiket
+        tur_no: dict[str, list[int]] = {}
+        for i, e in id2.items():
+            tur_no.setdefault(e.split("-", 1)[-1], []).append(int(i))
+        out = []
+        for et, p in zip(etiketler, q):
+            out.append([(e, round(float(p[j, tur_no[e.split("-", 1)[-1]]].sum()), 3)) for j, e in enumerate(et)])
+        return out
+
+    def etiketle_guvenli(self, cumleler, baglamlar=None):
+        from baglam import normal_kelimeler
+
+        if self.model.baglam_kelime:
+            b = [normal_kelimeler(x, self.model.baglam_kelime) for x in (baglamlar or [[] for _ in cumleler])]
+            sonuc = pencereli_etiketle(self._guvenli, cumleler, b, pencere=PENCERE - 10, adim=ADIM - 5)
+        else:
+            sonuc = pencereli_etiketle(lambda c, bb: self._guvenli(c, None), cumleler)
+        return [[x[0] for x in s] for s in sonuc], [[x[1] for x in s] for s in sonuc]
+
 
 PENCERE, ADIM = 40, 20  # kelime: model en çok 128 alt-kelime görür (~45–55 Türkçe kelime)
 
@@ -88,7 +121,8 @@ def pencereli_etiketle(etiketle, cumleler: list[list[str]], baglamlar: list[list
     for i in range(0, len(parcalar), toplu):
         grup = parcalar[i: i + toplu]
         tahmin += etiketle([cumleler[c][b:e] for c, b, e in grup], [baglam(c, b) for c, b, _ in grup])
-    sonuc = [["O"] * len(k) for k in cumleler]
+    bos = ("O", None) if tahmin and tahmin[0] and isinstance(tahmin[0][0], tuple) else "O"
+    sonuc = [[bos] * len(k) for k in cumleler]
     uzaklik = [[float("inf")] * len(k) for k in cumleler]
     for (c, b, e), et in zip(parcalar, tahmin):
         orta = (b + e - 1) / 2
@@ -96,6 +130,9 @@ def pencereli_etiketle(etiketle, cumleler: list[list[str]], baglamlar: list[list
             u = abs(b + j - orta)
             if u < uzaklik[c][b + j]:
                 uzaklik[c][b + j], sonuc[c][b + j] = u, etiket
+    if bos != "O":  # (etiket, güven) çiftleri: onarım yalnız etiketlere
+        return [list(zip(bilou_onar([x[0] for x in et]), [x[1] for x in et])) if len(k) > pencere else et
+                for k, et in zip(cumleler, sonuc)]
     return [bilou_onar(et) if len(k) > pencere else et for k, et in zip(cumleler, sonuc)]
 
 

@@ -13,7 +13,11 @@ export interface Saglik {
   kuyruk: { tur: string; bekleyen: number; islenmekte: number }
   stt_motoru?: string
   model_surumu?: string
+  esikler?: { dusuk_guven: number; stt_dusuk_guven: number }
 }
+
+/** Güven eşikleri (sunucudan; sağlık kontrolünde güncellenir). */
+export const ESIKLER = { dusuk_guven: 0.6, stt_dusuk_guven: 0.5 }
 
 export interface IsDurumu {
   id: string
@@ -81,7 +85,9 @@ async function istek<T>(yol: string, init?: RequestInit, zamanAsimiMs = 30000, i
 /** Backend ayakta mı? Değilse null. */
 export async function saglikKontrol(): Promise<Saglik | null> {
   try {
-    return await istek<Saglik>('/api/saglik', undefined, 3000)
+    const s = await istek<Saglik>('/api/saglik', undefined, 3000)
+    if (s.esikler) Object.assign(ESIKLER, s.esikler)
+    return s
   } catch {
     return null
   }
@@ -224,6 +230,8 @@ export interface AramaSonucu {
   bas: number
   bit: number
   sira_no: number
+  guven?: number | null // modelin flag'e güveni 0–1 (sözlük/elle eklenende yok)
+  kaynak?: 'model' | 'sozluk'
 }
 
 export interface AramaCevabi {
@@ -237,6 +245,7 @@ export interface AramaCevabi {
 /** Bütün çağrılarda flag arama (GET /api/ara). */
 export async function flagAra(suzgec: {
   turler: FlagTuru[]; q?: string; dosya?: string; konusmaci?: string; basTarih?: string; bitTarih?: string; sayfa?: number
+  dusukGuven?: boolean // yalnız modelin emin olmadığı, henüz incelenmemiş flag'ler (en az emin olunan önce)
 }): Promise<AramaCevabi> {
   const p = new URLSearchParams()
   suzgec.turler.forEach((t) => p.append('tur', t))
@@ -245,6 +254,11 @@ export async function flagAra(suzgec: {
   if (suzgec.konusmaci) p.set('konusmaci', suzgec.konusmaci)
   if (suzgec.basTarih) p.set('bas_tarih', suzgec.basTarih)
   if (suzgec.bitTarih) p.set('bit_tarih', suzgec.bitTarih)
+  if (suzgec.dusukGuven) {
+    p.set('en_cok_guven', String(ESIKLER.dusuk_guven))
+    p.set('incelenmemis', 'true')
+    p.set('sirala', 'guven')
+  }
   p.set('sayfa', String(suzgec.sayfa ?? 1))
   p.set('boyut', '50')
   return istek<AramaCevabi>(`/api/ara?${p.toString()}`)

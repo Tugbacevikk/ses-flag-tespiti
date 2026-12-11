@@ -406,3 +406,7 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .arama-tablo td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
 .arama-tablo tbody tr { cursor: pointer; }
 .arama-tablo tbody tr:hover { background: var(--yuzey-2); }
+
+/* güven: ses tanımanın emin olmadığı kelime, modelin emin olmadığı flag (Flag Arama) */
+.kelime.stt-supheli { text-decoration: underline dotted; text-decoration-color: var(--soluk, #888); text-underline-offset: 3px; }
+.dusuk-guven { color: var(--sikayet); font-weight: 600; }
