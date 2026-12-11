@@ -14,6 +14,7 @@ Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek
   Kaggle/Colab'ın ücretsiz 16 GB ekran kartı önerilir (veri herkese açık, gizli bir şey yüklenmez).
 
     pip install peft av            # + requirements-egitim.txt
+    pip uninstall -y torchao       # Kaggle: eski torchao (0.10) yeni peft'i ImportError ile durduruyor; LoRA'ya gerekmez
     python -u src/whisper_egit.py --adim 3000 --ct2
     # GERÇEK konuşma ekle (YODAS tr000, CC BY 3.0) ve whisper-tel'den devam et:
     python -u src/whisper_egit.py --model <birleşik whisper-tel> --yodas-paket 4 --adim 1500 --cikti modeller/whisper-tel2 --ct2
