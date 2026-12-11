@@ -89,10 +89,9 @@ function KayitliCagrilar({ onAc }: { onAc: (id: string, ad: string | null) => vo
   const [liste, setListe] = useState<CagriOzeti[] | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [ara, setAra] = useState('')
-  const [sirala, setSirala] = useState<'yeni' | 'risk'>('yeni')
   useEffect(() => {
-    cagrilariGetir(200, sirala).then(setListe).catch((e) => setHata(e instanceof Error ? e.message : String(e)))
-  }, [sirala])
+    cagrilariGetir().then(setListe).catch((e) => setHata(e instanceof Error ? e.message : String(e)))
+  }, [])
   if (hata) return <p className="kucuk soluk">Kayıtlı çağrılar alınamadı: {hata}</p>
   if (!liste) return <p className="kucuk soluk">Kayıtlı çağrılar yükleniyor…</p>
   if (!liste.length) return null
@@ -102,11 +101,6 @@ function KayitliCagrilar({ onAc }: { onAc: (id: string, ad: string | null) => vo
     <section className="kayitli" aria-label="Kayıtlı çağrılar">
       <div className="kayitli-ust">
         <h3>Kayıtlı çağrılar ({liste.length})</h3>
-        <select value={sirala} onChange={(e) => setSirala(e.target.value as 'yeni' | 'risk')} aria-label="Sıralama"
-          title="Risk: iptal niyeti, küfür, iade ve şikâyet sayısından 0–100 puan; önce dinlenmesi gerekenler üstte">
-          <option value="yeni">En yeni önce</option>
-          <option value="risk">En riskli önce</option>
-        </select>
         <input type="search" placeholder="Dosya adında ara…" value={ara} onChange={(e) => setAra(e.target.value)} />
       </div>
       <ul>
@@ -116,14 +110,7 @@ function KayitliCagrilar({ onAc }: { onAc: (id: string, ad: string | null) => vo
             <li key={c.id}>
               <button disabled={c.durum !== 'bitti'} onClick={() => onAc(c.id, c.dosya)}
                 title={c.durum !== 'bitti' ? `durum: ${c.durum}` : 'Aç'}>
-                <span className="kayitli-ad">
-                  {c.durum === 'bitti' && c.risk_seviye && c.risk_seviye !== 'dusuk' && (
-                    <span className={`risk risk-${c.risk_seviye}`} title={`Risk puanı ${c.risk}/100`}>
-                      {c.risk_seviye === 'yuksek' ? 'Yüksek risk' : 'Orta risk'}
-                    </span>
-                  )}
-                  {c.dosya ?? c.id}
-                </span>
+                <span className="kayitli-ad">{c.dosya ?? c.id}</span>
                 <span className="soluk kucuk">
                   {c.sure ? sureYaz(c.sure) : '—'} · {c.durum === 'bitti' ? `${toplam} flag` : c.durum}
                   {' · '}{new Date(c.olusturma).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}

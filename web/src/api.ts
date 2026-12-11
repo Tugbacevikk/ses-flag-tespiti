@@ -189,13 +189,11 @@ export interface CagriOzeti {
   sure: number | null
   olusturma: string
   flag_sayilari: Record<string, number>
-  risk?: number // 0–100: iptal 40, küfür 30, iade 10, şikâyet 5'er (en çok 20)
-  risk_seviye?: 'yuksek' | 'orta' | 'dusuk'
 }
 
 /** Kayıtlı çağrılar (en yeni önce). ara: dosya adında geçen metin (istemci tarafında süzülür). */
-export async function cagrilariGetir(boyut = 200, sirala: 'yeni' | 'risk' = 'yeni'): Promise<CagriOzeti[]> {
-  const r = await istek<{ cagrilar: CagriOzeti[] }>(`/api/calls?boyut=${boyut}&sirala=${sirala}`)
+export async function cagrilariGetir(boyut = 200): Promise<CagriOzeti[]> {
+  const r = await istek<{ cagrilar: CagriOzeti[] }>(`/api/calls?boyut=${boyut}`)
   return r.cagrilar
 }
 

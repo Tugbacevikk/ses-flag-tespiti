@@ -406,9 +406,3 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .arama-tablo td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
 .arama-tablo tbody tr { cursor: pointer; }
 .arama-tablo tbody tr:hover { background: var(--yuzey-2); }
-
-/* riskli çağrı etiketi (kayıtlı çağrılar listesi) */
-.risk { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0 0.4rem; margin-right: 0.4rem;
-  border-radius: 999px; vertical-align: 1px; }
-.risk-yuksek { background: color-mix(in srgb, var(--kufur) 18%, transparent); color: var(--kufur); }
-.risk-orta { background: color-mix(in srgb, var(--sikayet) 18%, transparent); color: var(--sikayet); }
