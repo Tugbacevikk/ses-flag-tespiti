@@ -192,6 +192,9 @@ Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --
 
 ## Testler
 
+Her gönderimde GitHub Actions üçünü de çalıştırır (`.github/workflows/testler.yml`). Betik testlerinin hepsi için
+`requirements-egitim.txt` gerekir (torch işlemci sürümü yeter); yalnız backend için `backend/requirements.txt` yeterli.
+
 ```bash
 python -m pytest -q tests            # veri, eğitim hattı, ölçüm araçları
 cd backend && python -m pytest -q    # API, kuyruk, STT, konuşmacı
