@@ -373,6 +373,9 @@ def main() -> None:
         raise SystemExit("YODAS eğitimi için test videoları listesi yok (degerlendirme/stt_gercek_videolar.txt): "
                          "test videoları eğitime sızar. Yerelde: python src/whisper_egit.py --dislanan-yaz")
 
+    # Kaggle "T4 x2": iki kart görünce Trainer DataParallel kurar; autocast kopya iş parçacıklarına geçmez ve fp16
+    # LoRA ağırlıkları float girişle çakışır ("Input type (float) and bias type (c10::Half)"). Tek kart kullan.
+    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
     import torch
     from transformers import Trainer, TrainingArguments
 
