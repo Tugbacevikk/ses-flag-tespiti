@@ -17,6 +17,9 @@ Uçlar:
   POST /api/reviews                  insan incelemesi (flag doğru / yanlış / eksik / türü değişmeli)
   GET  /api/reports/summary          özet: flag sayıları, inceleme doğruluk oranları
   GET  /api/saglik                   sistem durumu
+  GET  /api/islem-gecmisi            audit log: kim ne zaman neyi değiştirdi (yalnız yönetici)
+Her uç /api/v1/... önekiyle de çağrılabilir (sürümlü adres; cevapta API-Version: 1). Kimlik, roller ve istek
+sınırı: flagapi/yetki.py.
   GET  /api/veri                     data/bilou'daki etiketli veri dosyaları (Veri İnceleme)
   GET  /api/veri/{ad}                dosyanın satırları (kontrollü kopyası varsa o: kaldığın yerden)
   PUT  /api/veri/{ad}                incelenmiş satırları data/bilou/<ad>_kontrollu.jsonl olarak kaydet
@@ -24,7 +27,6 @@ Uçlar:
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -42,12 +44,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
 from .ayarlar import Ayarlar
-from .db import Cagri, Flag, Inceleme, Is, Sira, baglan
+from .db import Cagri, Flag, Inceleme, IslemGecmisi, Is, Sira, baglan
 from .flag import FlagMotoru, flag_motoru_kur
 from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
+from .yetki import IstekSiniri, aktif_kullanici, bul, izinli, kullanici_listesi
 
 log = logging.getLogger(__name__)
 UZANTILAR = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".amr", ".webm", ".wma", ".3gp", ".mp4"}
@@ -153,27 +156,70 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             dur.set()
         kuyruk.kapat(bekle=False)
 
-    app = FastAPI(title="Ses Flag Tespiti API", version="0.1.0", lifespan=yasam)
-    if not (a.api_anahtari or a.okur_anahtari):
-        log.warning("API_ANAHTARI tanımlı değil: API kimliksiz (açık) çalışıyor. Yalnız geliştirme için!")
+    app = FastAPI(title="Ses Flag Tespiti API", version="1.0.0", lifespan=yasam)
+    kullanicilar = kullanici_listesi(a)
+    sinir = IstekSiniri(a.istek_siniri, a.yukleme_siniri)
+    if not kullanicilar:
+        log.warning("Kullanıcı/anahtar tanımlı değil: API kimliksiz (açık) çalışıyor. Yalnız geliştirme için!")
+
+    def _gecmise_yaz(kayit: dict) -> None:
+        try:
+            with Oturum() as s:
+                s.add(IslemGecmisi(**kayit))
+                s.commit()
+        except Exception:  # noqa: BLE001 — işlem geçmişi yazılamazsa istek yine tamamlanır
+            log.exception("işlem geçmişi yazılamadı")
 
     @app.middleware("http")
-    async def kimlik(request, call_next):
-        """Authorization: Bearer <anahtar> ya da X-API-Key: <anahtar>. /api/saglik herkese açık."""
+    async def kapi(request, call_next):
+        """Sırayla: /api/v1/... → /api/... (sürüm öneki) · kimlik (Bearer / X-API-Key) · rol yetkisi · istek sınırı
+        · değiştirme isteklerini ve reddedilen girişleri işlem geçmişine yaz. /api/saglik herkese açık."""
+        from starlette.concurrency import run_in_threadpool
+
         yol = request.url.path
-        if (not (a.api_anahtari or a.okur_anahtari) or request.method == "OPTIONS"
-                or not yol.startswith("/api/") or yol == "/api/saglik"):
+        surumlu = yol.startswith("/api/v1/")
+        if surumlu:
+            yol = "/api/" + yol.removeprefix("/api/v1/")
+            request.scope["path"] = yol
+            request.scope["raw_path"] = yol.encode()
+        if request.method == "OPTIONS" or not yol.startswith("/api/"):
             return await call_next(request)
-        verilen = request.headers.get("x-api-key") or request.headers.get("authorization", "").removeprefix("Bearer ")
-        verilen = verilen.strip().encode()
-        if a.api_anahtari and hmac.compare_digest(verilen, a.api_anahtari.encode()):
-            return await call_next(request)
-        if a.okur_anahtari and hmac.compare_digest(verilen, a.okur_anahtari.encode()):
-            if request.method in ("GET", "HEAD"):
-                return await call_next(request)
-            return JSONResponse({"detail": "bu anahtar yalnız okuma yetkili"}, status_code=403)
-        return JSONResponse({"detail": "geçerli API anahtarı gerekli (Authorization: Bearer ...)"}, status_code=401,
-                            headers={"WWW-Authenticate": "Bearer"})
+        ip = request.client.host if request.client else None
+        cagri = re.match(r"^/api/calls/([0-9a-f]{32})", yol)
+        kayit = {"yontem": request.method, "yol": yol[:255], "ip": ip, "cagri_id": cagri.group(1) if cagri else None}
+        kullanici = None
+        if kullanicilar and yol != "/api/saglik":
+            verilen = (request.headers.get("x-api-key")
+                       or request.headers.get("authorization", "").removeprefix("Bearer ")).strip()
+            kullanici = bul(kullanicilar, verilen)
+            if kullanici is None:
+                await run_in_threadpool(_gecmise_yaz, {**kayit, "durum_kodu": 401})
+                return JSONResponse({"detail": "geçerli API anahtarı gerekli (Authorization: Bearer ...)"},
+                                    status_code=401, headers={"WWW-Authenticate": "Bearer"})
+            if not izinli(kullanici.rol, request.method, yol):
+                await run_in_threadpool(_gecmise_yaz, {**kayit, "kullanici": kullanici.ad, "rol": kullanici.rol,
+                                                       "durum_kodu": 403})
+                ad = {"rapor": "yalnız okuma", "kalite": "okuma, yükleme ve inceleme"}.get(kullanici.rol, kullanici.rol)
+                return JSONResponse({"detail": f"bu işlem için yetkin yok (rolün: {kullanici.rol} — {ad})"},
+                                    status_code=403)
+        if yol != "/api/saglik":
+            bekle = sinir.bekle(kullanici.ad if kullanici else f"ip:{ip}",
+                                yukleme=request.method == "POST" and yol == "/api/calls")
+            if bekle:
+                return JSONResponse({"detail": f"çok fazla istek; {bekle:.0f} sn sonra yeniden dene"},
+                                    status_code=429, headers={"Retry-After": str(max(1, int(bekle + 0.5)))})
+        jeton = aktif_kullanici.set(kullanici.ad if kullanici else None)
+        try:
+            yanit = await call_next(request)
+        finally:
+            aktif_kullanici.reset(jeton)
+        if request.method not in ("GET", "HEAD"):
+            await run_in_threadpool(_gecmise_yaz, {**kayit, "kullanici": kullanici.ad if kullanici else None,
+                                                   "rol": kullanici.rol if kullanici else None,
+                                                   "durum_kodu": yanit.status_code})
+        if surumlu:
+            yanit.headers["API-Version"] = "1"
+        return yanit
 
     # CORS en dışta olsun (en son eklenen en dıştadır): 401 cevapları da tarayıcıya okunabilir gelsin
     app.add_middleware(CORSMiddleware, allow_origins=a.cors, allow_methods=["*"], allow_headers=["*"])
@@ -304,7 +350,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
                     s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
                 s.add(Inceleme(cagri_id=c.id, karar="konusmaci", dogru_tur=sira.konusmaci, sira_no=sira.no,
-                               not_="rolleri_degistir", inceleyen=inceleyen))
+                               not_="rolleri_degistir", inceleyen=inceleyen or aktif_kullanici.get()))
             s.commit()
         return transkript(cagri_id)
 
@@ -368,7 +414,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 for f in sira_flaglari(x.no, x.konusmaci, x.kelimeler, x.kanal):
                     s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
             s.add(Inceleme(cagri_id=c.id, karar="bolme" if istek.islem == "bol" else "birlesme",
-                           sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen))
+                           sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen or aktif_kullanici.get()))
             s.commit()
         return transkript(cagri_id)
 
@@ -405,7 +451,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                            dogru_tur=istek.konusmaci if istek.islem == "konusmaci" else istek.tur,
                            sira_no=sira.no, kelime_bas=istek.kelime_bas, kelime_bit=istek.kelime_bit,
                            not_=f"model_tur:{model_tur}" if model_tur and istek.islem != "flag_ekle" else None,
-                           inceleyen=istek.inceleyen))
+                           inceleyen=istek.inceleyen or aktif_kullanici.get()))
             s.commit()
         return transkript(cagri_id)
 
@@ -485,7 +531,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 istek.sira_no, istek.kelime_bas, istek.kelime_bit = f.sira_no, f.kelime_bas, f.kelime_bit
             kayit = Inceleme(cagri_id=istek.cagri_id, flag_id=istek.flag_id, karar=istek.karar,
                              dogru_tur=istek.dogru_tur, sira_no=istek.sira_no, kelime_bas=istek.kelime_bas,
-                             kelime_bit=istek.kelime_bit, not_=istek.not_, inceleyen=istek.inceleyen)
+                             kelime_bit=istek.kelime_bit, not_=istek.not_, inceleyen=istek.inceleyen or aktif_kullanici.get())
             s.add(kayit)
             s.commit()
             return {"id": kayit.id}
@@ -647,6 +693,23 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         return {"kaydedildi": str(hedef), "ad": hedef.name, "satir": len(kayit.satirlar),
                 "kontrol_edilen": sum(1 for x in kayit.satirlar if x.get("kontrol"))}
 
+    @app.get("/api/islem-gecmisi")
+    def islem_gecmisi(kullanici: str | None = None, cagri_id: str | None = None,
+                      sayfa: int = Query(1, ge=1), boyut: int = Query(100, ge=1, le=500)):
+        """Audit log (yalnız yönetici): değiştirme istekleri ve reddedilen girişler, en yeni önce."""
+        with Oturum() as s:
+            q = select(IslemGecmisi)
+            if kullanici:
+                q = q.where(IslemGecmisi.kullanici == kullanici)
+            if cagri_id:
+                q = q.where(IslemGecmisi.cagri_id == cagri_id)
+            toplam = s.scalar(select(func.count()).select_from(q.subquery()))
+            satirlar = s.scalars(q.order_by(IslemGecmisi.id.desc()).offset((sayfa - 1) * boyut).limit(boyut)).all()
+            return {"toplam": toplam, "sayfa": sayfa,
+                    "kayitlar": [{"zaman": x.zaman.isoformat(), "kullanici": x.kullanici, "rol": x.rol,
+                                  "yontem": x.yontem, "yol": x.yol, "durum_kodu": x.durum_kodu, "ip": x.ip,
+                                  "cagri_id": x.cagri_id} for x in satirlar]}
+
     @app.get("/api/saglik")
     def saglik():
         with Oturum() as s:
@@ -654,7 +717,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             son = None if isleyici is not None else s.scalars(
                 select(Cagri).where(Cagri.durum == "bitti").order_by(Cagri.bitis.desc())).first()
         d = {"durum": "ok", "kuyruk": kuyruk.durum(),
-             "kimlik": "anahtar" if (a.api_anahtari or a.okur_anahtari) else "kapali",
+             "kimlik": "anahtar" if kullanicilar else "kapali", "api_surumu": "v1",
              "esikler": {"dusuk_guven": a.dusuk_guven, "stt_dusuk_guven": a.stt_dusuk_guven}}
         if isleyici is not None:
             d |= {"stt_motoru": isleyici.stt.ad, "model_surumu": isleyici.flag.surum}

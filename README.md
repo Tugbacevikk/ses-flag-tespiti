@@ -98,6 +98,9 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
+| `KULLANICILAR` | boş | Kullanıcılar ve roller: `ad:sha256:<özet>:rol;...` (rol: `yonetici` / `kalite` / `rapor`). Yeni kullanıcı: `python -m flagapi.yetki yeni ayse kalite` (backend klasöründen). Boşsa `API_ANAHTARI` (yönetici) / `OKUR_ANAHTARI` (rapor) |
+| `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
+| `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.5` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Küfür listesi güvenlik ağı: modelin kaçırdığı açık küfürü (müşteri + temsilci) KÜFÜR olarak ekler; ek kelimeler dosyaya satır satır |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
 | `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |
@@ -161,7 +164,13 @@ Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --
 
 ## Güvenlik ve KVKK
 
-- **Kimlik:** `API_ANAHTARI` (tam yetki) ve `OKUR_ANAHTARI` (yalnız okuma). Tanımsızsa API açık çalışır (yalnız geliştirme).
+- **Kimlik ve roller:** `KULLANICILAR` ile kişi başına anahtar ve rol: **yönetici** (her şey), **kalite uzmanı** (okuma,
+  yükleme, inceleme/düzeltme), **rapor görüntüleyici** (yalnız okuma). Anahtarlar `.env`'de yalnız özetiyle (sha256)
+  durur. Eski `API_ANAHTARI` / `OKUR_ANAHTARI` da çalışır. Hiçbiri tanımsızsa API açık çalışır (yalnız geliştirme).
+- **İşlem geçmişi (audit log):** her değiştirme isteği (yükleme, inceleme, düzeltme, silme…) ve reddedilen her giriş
+  kim/ne zaman/hangi çağrı/sonuç olarak `islem_gecmisi` tablosuna yazılır; `GET /api/islem-gecmisi` (yalnız yönetici).
+  İnceleme kayıtlarında "inceleyen" giriş yapan kullanıcıdır.
+- **İstek sınırı ve sürüm:** kullanıcı/IP başına dakikada istek sınırı (429); bütün uçlar `/api/v1/...` ile de çağrılabilir.
 - **Maskeleme:** söylenen numara dizileri (kart, TC, telefon, IBAN) ve e-postalar metne yazılmadan `[NUMARA]`/`[EPOSTA]` olur.
 - **Saklama:** ses dosyası varsayılan olarak saklanmaz (analiz bitince silinir; `SES_SAKLA=evet` ile `SES_SAKLAMA_GUN` gün kalır), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
 - Gerçek çağrı kayıtları, veri ve modeller repoya girmez (`.gitignore`).

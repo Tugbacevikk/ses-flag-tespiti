@@ -109,6 +109,20 @@ class Inceleme(Taban):
     zaman: Mapped[datetime] = mapped_column(default=simdi)
 
 
+class IslemGecmisi(Taban):
+    """Audit log: kim, ne zaman, hangi değiştirme isteğini yaptı (okuma istekleri yazılmaz); reddedilen girişler de."""
+    __tablename__ = "islem_gecmisi"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    zaman: Mapped[datetime] = mapped_column(default=simdi, index=True)
+    kullanici: Mapped[str | None] = mapped_column(String(64), index=True)
+    rol: Mapped[str | None] = mapped_column(String(16))
+    yontem: Mapped[str] = mapped_column(String(8))
+    yol: Mapped[str] = mapped_column(String(255))
+    durum_kodu: Mapped[int] = mapped_column(Integer)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    cagri_id: Mapped[str | None] = mapped_column(String(32), index=True)
+
+
 def baglan(db_url: str):
     """(engine, oturum fabrikası) döner ve tabloları oluşturur."""
     kw = {"connect_args": {"check_same_thread": False}} if db_url.startswith("sqlite") else {"pool_pre_ping": True}

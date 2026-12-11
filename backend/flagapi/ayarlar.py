@@ -106,4 +106,20 @@ class Ayarlar:
     # İkisi de boşsa API AÇIK çalışır (yalnız geliştirme için; sağlık ucunda "kimlik": "kapali" görünür).
     api_anahtari: str | None = field(default_factory=lambda: os.getenv("API_ANAHTARI") or None)
     okur_anahtari: str | None = field(default_factory=lambda: os.getenv("OKUR_ANAHTARI") or None)
+    # Kullanıcılar ve roller (flagapi/yetki.py): KULLANICILAR="ad:sha256:<özet>:rol;..." ya da KULLANICILAR_DOSYA
+    kullanicilar: list = field(default_factory=lambda: _kullanicilar())
+    # İstek sınırı (dakikada, kullanıcı ya da IP başına; 0 = sınırsız). Yükleme ayrıca sınırlanır.
+    istek_siniri: int = field(default_factory=lambda: int(os.getenv("ISTEK_SINIRI", "600")))
+    yukleme_siniri: int = field(default_factory=lambda: int(os.getenv("YUKLEME_SINIRI", "120")))
     cors: list[str] = field(default_factory=lambda: os.getenv("CORS", "http://localhost:5173").split(","))
+
+
+def _kullanicilar() -> list:
+    from .yetki import kullanicilari_oku
+
+    metin = os.getenv("KULLANICILAR", "")
+    dosya = os.getenv("KULLANICILAR_DOSYA")
+    if dosya:
+        metin += "\n" + Path(dosya).read_text(encoding="utf-8")
+    return kullanicilari_oku(metin)
+

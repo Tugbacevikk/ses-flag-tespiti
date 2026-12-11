@@ -79,9 +79,13 @@ def main() -> None:
     yuklenen: list[tuple[Path, str]] = []
     for i, yol in enumerate(dosyalar, 1):
         try:
-            with yol.open("rb") as f:
-                r = c.post("/api/calls", files={"dosya": (yol.name, f, "application/octet-stream")},
-                           data={"ek_bilgi": json.dumps({"kaynak_yol": yol.relative_to(a.klasor).as_posix()})})
+            for _ in range(20):  # 429: backend'in istek sınırı (YUKLEME_SINIRI) — bekleyip yeniden dene
+                with yol.open("rb") as f:
+                    r = c.post("/api/calls", files={"dosya": (yol.name, f, "application/octet-stream")},
+                               data={"ek_bilgi": json.dumps({"kaynak_yol": yol.relative_to(a.klasor).as_posix()})})
+                if r.status_code != 429:
+                    break
+                time.sleep(float(r.headers.get("Retry-After", "5")))
             r.raise_for_status()
             d = r.json()
             yuklenen.append((yol, d["cagri_id"]))

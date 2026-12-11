@@ -47,6 +47,9 @@ services:
       WHISPER_ISIN: ${WHISPER_ISIN:-2}
       MIHU_DIR: /modeller/turkish-stt-66m-v2                # yalnız STT_MOTORU=mihu ise gerekir
       API_ANAHTARI: ${API_ANAHTARI:-}   # boşsa API açık çalışır; başkaları erişecekse mutlaka tanımla
+      KULLANICILAR: ${KULLANICILAR:-}   # kişi başına anahtar + rol (yonetici/kalite/rapor)
+      ISTEK_SINIRI: ${ISTEK_SINIRI:-600}
+      YUKLEME_SINIRI: ${YUKLEME_SINIRI:-120}
       OKUR_ANAHTARI: ${OKUR_ANAHTARI:-}
       STT_IS_PARCACIGI: ${STT_IS_PARCACIGI:-4}             # konuşmacı ayırma çekirdeği
       SES_SAKLA: ${SES_SAKLA:-hayir}                     # hayir: ses analizden sonra silinir, sonuç DB'de kalır
