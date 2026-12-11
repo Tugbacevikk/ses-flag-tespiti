@@ -3,7 +3,7 @@
     uvicorn flagapi.api:app --app-dir backend --port 8001
 
 Uçlar:
-  POST /api/calls                    çağrı dosyası yükle → analiz kuyruğa alınır
+  POST /api/calls                    çağrı dosyası yükle → analiz kuyruğa alınır (oncelik=yuksek: sıranın önüne)
   GET  /api/calls                    çağrı listesi (durum / flag türü süzgeci)
   GET  /api/calls/{id}               çağrı ayrıntısı + flag sayıları + iş durumu
   GET  /api/calls/{id}/transcript    zaman damgalı, BILOU etiketli transkript (arayüzün AnalizSonucu biçimi)
@@ -148,8 +148,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     async def yasam(_app):
         if isinstance(kuyruk, ThreadKuyruk):  # kapanışta yarım kalan işleri yeniden kuyruğa al
             with Oturum() as s:
-                for is_id in s.scalars(select(Is.id).where(Is.durum.in_(("sirada", "isleniyor")))):
-                    kuyruk.ekle(is_id)
+                for is_id, oncelik in s.execute(select(Is.id, Is.oncelik).where(Is.durum.in_(("sirada", "isleniyor")))):
+                    kuyruk.ekle(is_id, oncelik or "normal")
         dur = zamanlayici_baslat(a, Oturum) if (a.ses_saklama_gun or a.metin_saklama_gun) else None
         yield
         if dur:
@@ -240,7 +240,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
         return sonuc
 
     @app.post("/api/calls", status_code=202)
-    async def cagri_yukle(dosya: UploadFile = File(...), ek_bilgi: str | None = Form(None)):
+    async def cagri_yukle(dosya: UploadFile = File(...), ek_bilgi: str | None = Form(None),
+                          oncelik: Literal["normal", "yuksek"] = Form("normal")):
         uz = Path(dosya.filename or "").suffix.lower()
         if uz not in UZANTILAR:
             raise HTTPException(415, f"desteklenmeyen biçim: {uz or '?'} (desteklenen: {', '.join(sorted(UZANTILAR))})")
@@ -283,11 +284,11 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             c = Cagri(dosya_adi=Path(dosya.filename).name[:255], sha256=sha, yol=str(hedef), ek_bilgi=ek)
             s.add(c)
             s.flush()
-            is_ = Is(cagri_id=c.id)
+            is_ = Is(cagri_id=c.id, oncelik=oncelik)
             s.add(is_)
             s.commit()
             cagri_id, is_id = c.id, is_.id
-        kuyruk.ekle(is_id)
+        kuyruk.ekle(is_id, oncelik)
         return {"cagri_id": cagri_id, "is_id": is_id, "durum": "sirada", "tekrar": False}
 
     @app.get("/api/calls")
@@ -311,7 +312,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             is_ = s.scalars(select(Is).where(Is.cagri_id == c.id).order_by(Is.olusturma.desc())).first()
             d = _cagri_ozet(c, _flag_sayilari(s, [c.id])[c.id])
             d["is"] = None if is_ is None else {"id": is_.id, "durum": is_.durum, "deneme": is_.deneme,
-                                               "hata": is_.hata, "sureler": is_.sureler}
+                                               "hata": is_.hata, "sureler": is_.sureler,
+                                               "oncelik": is_.oncelik or "normal"}
             return d
 
     @app.get("/api/calls/{cagri_id}/transcript")

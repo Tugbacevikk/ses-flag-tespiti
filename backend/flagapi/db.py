@@ -60,6 +60,7 @@ class Is(Taban):
     baslangic: Mapped[datetime | None] = mapped_column()
     bitis: Mapped[datetime | None] = mapped_column()
     sureler: Mapped[dict] = mapped_column(JSON, default=dict)  # adım başına saniye (ölçüm için)
+    oncelik: Mapped[str | None] = mapped_column(String(8), nullable=True)  # "yuksek" | "normal"
 
 
 class Sira(Taban):

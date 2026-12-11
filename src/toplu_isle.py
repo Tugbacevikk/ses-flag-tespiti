@@ -61,6 +61,8 @@ def main() -> None:
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--cikti", type=Path, help="CSV klasörü (varsayılan: <klasör>/flag_sonuclari)")
     ap.add_argument("--bekle", type=int, default=3600, help="bir çağrı için en çok bekleme (sn)")
+    ap.add_argument("--oncelik", choices=["normal", "yuksek"], default="normal",
+                    help="yuksek: bu klasörün kayıtları kuyrukta bekleyenlerin önüne geçer")
     a = ap.parse_args()
 
     dosyalar = dosyalari_bul(a.klasor)
@@ -82,7 +84,8 @@ def main() -> None:
             for _ in range(20):  # 429: backend'in istek sınırı (YUKLEME_SINIRI) — bekleyip yeniden dene
                 with yol.open("rb") as f:
                     r = c.post("/api/calls", files={"dosya": (yol.name, f, "application/octet-stream")},
-                               data={"ek_bilgi": json.dumps({"kaynak_yol": yol.relative_to(a.klasor).as_posix()})})
+                               data={"ek_bilgi": json.dumps({"kaynak_yol": yol.relative_to(a.klasor).as_posix()}),
+                                     "oncelik": a.oncelik})
                 if r.status_code != 429:
                     break
                 time.sleep(float(r.headers.get("Retry-After", "5")))

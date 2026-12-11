@@ -67,3 +67,42 @@ def test_redis_modunda_saglik_ayar_ve_son_analiz(tmp_path):
     a.flag_model_dir = "/modeller/a+/modeller/b"
     d = TestClient(uygulama_kur(a, kuyruk=RedisKuyruk(fakeredis.FakeRedis()))).get("/api/saglik").json()
     assert d["durum"] == "ok" and d["ayar"]["flag_modeli"] == "a+b" and "son_analiz" not in d
+
+
+def test_thread_kuyruk_oncelik():
+    import threading
+
+    from flagapi.kuyruk import ThreadKuyruk
+
+    kapi, sira = threading.Event(), []
+
+    def isle(i):
+        if i == "ilk":
+            kapi.wait(5)  # tek işçi meşgulken sıra birikir
+        sira.append(i)
+
+    k = ThreadKuyruk(1)
+    k.bagla(isle, lambda *a: None)
+    k.ekle("ilk")
+    for i in ("n1", "n2"):
+        k.ekle(i)
+    k.ekle("acil", "yuksek")
+    kapi.set()
+    k.kapat()
+    assert sira == ["ilk", "acil", "n1", "n2"]
+
+
+def test_redis_oncelik():
+    from flagapi.kuyruk import AKIS_YUKSEK
+
+    r = fakeredis.FakeRedis()
+    islenen = []
+    t = RedisTuketici(r, islenen.append, lambda *a: None, block_ms=10)
+    t.grubu_kur()
+    RedisKuyruk(r).ekle("n1")
+    RedisKuyruk(r).ekle("acil", "yuksek")
+    while t.bir_tur():
+        pass
+    assert islenen == ["acil", "n1"]
+    assert r.xpending(AKIS_YUKSEK, GRUP)["pending"] == 0 and r.xpending(AKIS, GRUP)["pending"] == 0
+    assert RedisKuyruk(r).durum()["bekleyen"] == 0
