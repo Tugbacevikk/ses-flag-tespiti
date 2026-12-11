@@ -140,7 +140,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 |
 | Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
-| Hız (i5-11400H, ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 · stereo RTF 0,04 · flag modeli 0,15 sn/çağrı |
+| Hız (ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 (i5-11400H) · yapay stereo çağrı RTF 0,62–0,70 (Docker, 12 çekirdek) · flag modeli 0,15 sn/çağrı · ekran kartıyla (RTX 3050 Ti) stereo RTF ~0,06 |
 
 Sınırlar: eğitim verisi yapay (LLM); çok gürültülü seste STT kelimeyi bozunca flag kaçar; mono kayıtta 2'den fazla kişi
 ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir. Ayrıntı ve tablolar: [docs/olcumler.md](docs/olcumler.md).

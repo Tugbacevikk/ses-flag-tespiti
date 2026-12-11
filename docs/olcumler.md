@@ -361,3 +361,17 @@ diyaloğun (dlg_00013) temsilci kanalından 60 sn. WeSpeaker resnet34 gömmesi, 
   zamanlarından gelen "kaçan" kısım (sıra sınırları), ayırma hatası değil.
 - **Sonuç iyimser:** sentetik verideki temsilci hep aynı TTS sesi. Gerçek kayıtlarda farklı temsilciler,
   hat gürültüsü ve kısa söz sıraları olacak; eşik gerçek örneklerle yeniden ölçülmeli.
+
+## Hız: ekran kartı mı işlemci mi (11.12.2026)
+
+Aynı iki yapay stereo çağrı (86 ve 69 sn), whisper-tel-ct2 + v6+v4f:
+
+| | STT sn | toplam sn | RTF |
+|---|---|---|---|
+| Docker (WSL, 12 çekirdek, WHISPER_CIHAZ=cpu, beam 2) | 53,0 / 48,0 | 53,3 / 48,3 | 0,62 / 0,70 |
+| Yerel uvicorn (WHISPER_CIHAZ varsayılanı auto → RTX 3050 Ti) | 5,1 / 3,7 | 6,0 / 3,9 | 0,07 / 0,06 |
+
+Fark Docker'ın yavaşlığı değil: yerelde `WHISPER_CIHAZ=auto` ekran kartını buluyor. Daha önce yazılan "stereo RTF
+0,04" ekran kartıyla ölçülmüştü; işlemcide stereo çağrıda Whisper iki kanalı ayrı çözdüğü için RTF ~0,6–0,7 (şart
+< 1 yine sağlanıyor). Gerçek mono çağrılardaki 0,31–0,54 işlemcide ölçüldü. Sunucuda ekran kartı yoksa işçi başına
+çekirdek ve `--scale isci=N` buna göre planlanmalı.
