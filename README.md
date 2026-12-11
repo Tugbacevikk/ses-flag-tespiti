@@ -68,6 +68,10 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
   işaretlenir, kaçan flag "Eksik flag ekle" ile eklenir, satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
   yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar.
+- **Riskli çağrılar:** her çağrıya 0–100 risk puanı (iptal 40, küfür 30, iade 10, şikâyet 5'er, en çok 20). Arayüzdeki
+  kayıtlı çağrılar listesinde "En riskli önce" sıralaması ve Yüksek/Orta risk etiketi; API: `GET /api/calls?sirala=risk&en_az_risk=60`.
+- **Anlık uyarı:** `UYARI_WEBHOOK` verilirse KÜFÜR/İPTAL çıkan her çağrı için Slack/Teams kanalına mesaj gider
+  (flag'ler, dakikaları, konuşmacı ve çağrının arayüz bağlantısı). Gönderim analizi bekletmez; hata analizi bozmaz.
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar;
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını

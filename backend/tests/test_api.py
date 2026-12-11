@@ -534,3 +534,38 @@ def test_sozluk_modelin_etiketini_degistirmez():
     assert et == ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"] and k == set()
     et, _ = sozluk_ekle(["allah", "belanı", "versin"], ["O", "O", "O"], sz)
     assert et == ["O", "B-KUFUR", "L-KUFUR"]
+
+
+def test_risk_puani_ve_siralama(istemci):
+    from flagapi.api import risk_puani, risk_seviyesi
+
+    assert risk_puani({}) == 0 and risk_puani({"SIKAYET": 9}) == 20
+    assert risk_puani({"IPTAL": 2, "KUFUR": 1, "IADE": 1, "SIKAYET": 5}) == 100
+    assert risk_seviyesi(60) == "yuksek" and risk_seviyesi(30) == "orta" and risk_seviyesi(5) == "dusuk"
+
+    class FlagliStt(SahteStt):
+        def __init__(self, sozler):
+            super().__init__()
+            self.sozler = sozler
+
+        def yaz(self, ornekler):
+            kel = self.sozler.split()
+            adim = len(ornekler) / SR / max(1, len(kel))
+            return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+    ids = {}
+    for ad, soz, sn in [("sakin", "teşekkür ederim iyi günler", 3), ("sikayet", "üç gündür internetim çekmiyor", 4),
+                        ("iptal", "aboneliğimi iptal edin artık", 5)]:
+        with istemci(stt=FlagliStt(soz)) as c:
+            r = c.post("/api/calls", files={"dosya": (f"{ad}.wav", ses_uret([(0, 0.5, 1.0)], sn, 1))}).json()
+            bekle(c, r["is_id"])
+            ids[ad] = r["cagri_id"]
+    with istemci() as c:
+        yeni = c.get("/api/calls").json()["cagrilar"]
+        risk = c.get("/api/calls", params={"sirala": "risk"}).json()["cagrilar"]
+        assert [x["id"] for x in risk] == [ids["iptal"], ids["sikayet"], ids["sakin"]]
+        assert [x["id"] for x in yeni][0] == ids["iptal"]  # en yeni de o (son yüklenen)
+        p = {x["id"]: (x["risk"], x["risk_seviye"]) for x in risk}
+        assert p[ids["sakin"]] == (0, "dusuk") and p[ids["iptal"]][0] >= 40
+        # veritabanındaki formül Python'dakiyle aynı: süzgeç
+        assert {x["id"] for x in c.get("/api/calls", params={"en_az_risk": 40}).json()["cagrilar"]} == {ids["iptal"]}

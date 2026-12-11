@@ -4,7 +4,7 @@
 
 Uçlar:
   POST /api/calls                    çağrı dosyası yükle → analiz kuyruğa alınır
-  GET  /api/calls                    çağrı listesi (durum / flag türü süzgeci)
+  GET  /api/calls                    çağrı listesi (durum / flag türü / en az risk süzgeci; sirala=yeni|risk) + risk puanı
   GET  /api/calls/{id}               çağrı ayrıntısı + flag sayıları + iş durumu
   GET  /api/calls/{id}/transcript    zaman damgalı, BILOU etiketli transkript (arayüzün AnalizSonucu biçimi)
   GET  /api/calls/{id}/flags         tespit edilen flag'ler
@@ -39,7 +39,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import case, delete, func, select, text
 
 from .ayarlar import Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira, baglan
@@ -96,11 +96,36 @@ def _motor_turu(stt_ad: str) -> str:
     return stt_ad.split(":")[0].split("-")[0]
 
 
+RISK_PUAN = {"IPTAL": 40, "KUFUR": 30, "IADE": 10}  # türün varlığı; ŞİKAYET her biri 5, en çok 20 → toplam ≤ 100
+SIKAYET_PUAN, SIKAYET_TAVAN = 5, 20
+
+
+def risk_puani(sayilar: dict[str, int]) -> int:
+    """Çağrının öncelik puanı (0–100): yöneticinin önce dinlemesi gerekenler. İptal niyeti en ağır, sonra küfür
+    (müşteri ya da temsilci), iade; şikâyet sayısı küçük katkı. SQL karşılığı: _risk_alt_sorgu (aynı formül)."""
+    p = sum(v for t, v in RISK_PUAN.items() if sayilar.get(t))
+    return p + min(SIKAYET_TAVAN, SIKAYET_PUAN * sayilar.get("SIKAYET", 0))
+
+
+def risk_seviyesi(p: int) -> str:
+    return "yuksek" if p >= 60 else "orta" if p >= 30 else "dusuk"
+
+
+def _risk_alt_sorgu():
+    """cagri_id → risk (risk_puani ile aynı formül, veritabanında; sıralama ve süzme için)."""
+    varlik = sum(func.max(case((Flag.tur == t, v), else_=0)) for t, v in RISK_PUAN.items())
+    sik = func.sum(case((Flag.tur == "SIKAYET", SIKAYET_PUAN), else_=0))
+    risk = (varlik + case((sik > SIKAYET_TAVAN, SIKAYET_TAVAN), else_=sik)).label("risk")
+    return select(Flag.cagri_id.label("cid"), risk).group_by(Flag.cagri_id).subquery()
+
+
 def _cagri_ozet(c: Cagri, sayilar: dict[str, int] | None = None) -> dict:
-    return {"id": c.id, "dosya": c.dosya_adi, "durum": c.durum, "hata": c.hata, "sure": c.sure,
+    sayilar = sayilar if sayilar is not None else {}
+    risk = risk_puani(sayilar)
+    return {"risk": risk, "risk_seviye": risk_seviyesi(risk),"id": c.id, "dosya": c.dosya_adi, "durum": c.durum, "hata": c.hata, "sure": c.sure,
             "kanal_sayisi": c.kanal_sayisi, "stt_motoru": c.stt_motoru, "model_surumu": c.model_surumu,
             "olusturma": c.olusturma.isoformat(), "bitis": c.bitis.isoformat() if c.bitis else None,
-            "flag_sayilari": sayilar if sayilar is not None else {}, "ek_bilgi": c.ek_bilgi}
+            "flag_sayilari": sayilar, "ek_bilgi": c.ek_bilgi}
 
 
 def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: FlagMotoru | None = None,
@@ -246,15 +271,22 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
 
     @app.get("/api/calls")
     def cagrilar(durum: str | None = None, flag: str | None = Query(None, description="SIKAYET|IPTAL|KUFUR|IADE"),
-                 sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=200)):
+                 sirala: str = Query("yeni", pattern="^(yeni|risk)$", description="yeni: en yeni önce; risk: en riskli önce"),
+                 en_az_risk: int = Query(0, ge=0, le=100), sayfa: int = Query(1, ge=1),
+                 boyut: int = Query(50, ge=1, le=200)):
         with Oturum() as s:
-            q = select(Cagri)
+            r = _risk_alt_sorgu()
+            risk = func.coalesce(r.c.risk, 0)
+            q = select(Cagri).outerjoin(r, r.c.cid == Cagri.id)
             if durum:
                 q = q.where(Cagri.durum == durum)
             if flag:
                 q = q.where(Cagri.id.in_(select(Flag.cagri_id).where(Flag.tur == flag.upper())))
+            if en_az_risk:
+                q = q.where(risk >= en_az_risk)
             toplam = s.scalar(select(func.count()).select_from(q.subquery()))
-            liste = list(s.scalars(q.order_by(Cagri.olusturma.desc()).offset((sayfa - 1) * boyut).limit(boyut)))
+            sira = (risk.desc(), Cagri.olusturma.desc()) if sirala == "risk" else (Cagri.olusturma.desc(),)
+            liste = list(s.scalars(q.order_by(*sira).offset((sayfa - 1) * boyut).limit(boyut)))
             sayilar = _flag_sayilari(s, [c.id for c in liste])
             return {"toplam": toplam, "sayfa": sayfa, "cagrilar": [_cagri_ozet(c, sayilar[c.id]) for c in liste]}
 
