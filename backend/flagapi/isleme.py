@@ -51,9 +51,31 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
     """Bir sıranın (görünür) kelime etiketlerinden (BILOU) flag kayıtları."""
     if aranan_turler(konusmaci, kanal) == set() or not kelimeler:
         return []
-    return [{"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
+    out = []
+    for sp in bilou_to_spans([k["metin"] for k in kelimeler], [k.get("etiket", "O") for k in kelimeler]):
+        f = {"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
              "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
-            for sp in bilou_to_spans([k["metin"] for k in kelimeler], [k.get("etiket", "O") for k in kelimeler])]
+        if any(kelimeler[i].get("kaynak") == "sozluk" for i in range(sp["bas"], sp["bit"] + 1)):
+            f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
+        out.append(f)
+    return out
+
+
+def sozluk_ekle(kelimeler: list[str], etiketler: list[str], sozluk) -> tuple[list[str], set[int]]:
+    """Modelin hiç etiketlemediği (hepsi O) yerde sözlükteki küfür geçerse KÜFÜR etiketi (BILOU) ekler.
+    Modelin verdiği hiçbir etiket değişmez. Döner: (yeni etiketler, sözlükten gelen kelime sıraları)."""
+    et, kaynak = list(etiketler), set()
+    for bas, bit in sozluk.bul(kelimeler):
+        if any(et[i] != "O" for i in range(bas, bit + 1)):
+            continue
+        if bas == bit:
+            et[bas] = "U-KUFUR"
+        else:
+            et[bas], et[bit] = "B-KUFUR", "L-KUFUR"
+            for i in range(bas + 1, bit):
+                et[i] = "I-KUFUR"
+        kaynak.update(range(bas, bit + 1))
+    return et, kaynak
 
 
 def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | None = None,
@@ -135,6 +157,13 @@ class Isleyici:
     def __init__(self, ayarlar: Ayarlar, oturum_fabrikasi, stt: Stt, flag: FlagMotoru, ayirici=None):
         self.a, self.oturum, self.stt, self.flag = ayarlar, oturum_fabrikasi, stt, flag
         self.ayirici = ayirici
+        self.sozluk = None
+        if ayarlar.kufur_sozluk:
+            from kufur_sozluk import KOKLER, Sozluk, liste_oku  # src/kufur_sozluk.py
+
+            ek = liste_oku(ayarlar.kufur_listesi) if ayarlar.kufur_listesi else set()
+            self.sozluk = Sozluk(KOKLER | ek)
+            log.info("küfür sözlüğü açık: %d yerleşik + %d ek kelime", len(KOKLER), len(ek))
         self.rol_modeli = None
         self.metin_modeli = None
         if Path(ayarlar.konusmaci_metin_dir, "config.json").exists():
@@ -193,7 +222,7 @@ class Isleyici:
             for sira in siralar:
                 s.add(Sira(cagri_id=cagri_id, **sira))
             for f in flagler:
-                s.add(Flag(cagri_id=cagri_id, model_surumu=self.flag.surum, **f))
+                s.add(Flag(cagri_id=cagri_id, **{"model_surumu": self.flag.surum, **f}))
             cagri.sure, cagri.kanal_sayisi = sure, kanal
             cagri.stt_motoru, cagri.model_surumu = self.stt.ad, self.flag.surum
             cagri.durum, cagri.hata, cagri.bitis = "bitti", None, datetime.now(UTC)
@@ -228,6 +257,10 @@ class Isleyici:
         for no, (h, et) in enumerate(zip(ham, etiketler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"])
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
+            if self.sozluk is not None:
+                et, kaynak = sozluk_ekle([k["metin"] for k in kel], et, self.sozluk)
+                for i in kaynak:
+                    kel[i]["kaynak"] = "sozluk"
             for k, e in zip(kel, et):
                 # anons sözleri flag sayılmaz. Modelin ham çıktısı hata analizi için "model_etiket"te kalır.
                 k["etiket"] = e if _gorunur(e, turler) else "O"
@@ -264,7 +297,7 @@ class Isleyici:
             for x, yeni in zip(cagri.siralar, siralar):
                 x.kelimeler = yeni["kelimeler"]
             for f in flagler:
-                s.add(Flag(cagri_id=cagri_id, model_surumu=self.flag.surum, **f))
+                s.add(Flag(cagri_id=cagri_id, **{"model_surumu": self.flag.surum, **f}))
             cagri.model_surumu = self.flag.surum
             s.commit()
         yeni = {(f["sira_no"], f["kelime_bas"], f["kelime_bit"], f["tur"]) for f in flagler}

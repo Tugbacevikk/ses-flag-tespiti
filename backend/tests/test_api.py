@@ -73,11 +73,12 @@ def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal
 
 @pytest.fixture
 def istemci(tmp_path):
-    def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True):
+    def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True, kufur_listesi=None):
         a = Ayarlar()
         a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
         a.api_anahtari, a.okur_anahtari = anahtar, okur
         a.ses_sakla = ses_sakla  # testlerin çoğu sesi dinliyor; varsayılan (hayir) ayrı testte
+        a.kufur_listesi = kufur_listesi
         app = uygulama_kur(a, stt=stt or SahteStt(), flag=flag or SahteFlag(), kuyruk=ThreadKuyruk(1, max_deneme=2))
         return TestClient(app)
     return kur
@@ -496,3 +497,40 @@ def test_eski_sesler_de_temizlenir(istemci):
         a.ses_sakla = False  # ayar sonradan kapatıldı
         assert temizle(a, Oturum)["ses_silinen"] == 1
         assert c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["ses_var"] is False
+
+
+def test_kufur_sozlugu_modelin_kacirdigini_ekler(istemci, tmp_path):
+    """Model KÜFÜR demese de listedeki küfür eklenir: müşteride ve TEMSİLCİDE; ek liste dosyası da okunur."""
+    class KufurStt(SahteStt):
+        def yaz(self, ornekler):
+            sn = round(len(ornekler) / SR)
+            metin = {1: "salak mısınız siz", 2: "sana ne be zibidi", 3: "sistem çok yavaş"}.get(sn, "")
+            kel = metin.split()
+            adim = len(ornekler) / SR / max(1, len(kel))
+            return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+    ek = tmp_path / "liste.txt"
+    ek.write_text("# ek küfürler\nzibidi\n", encoding="utf-8")
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])  # müşteri, temsilci, müşteri
+    with istemci(stt=KufurStt(), kufur_listesi=str(ek)) as c:
+        r = c.post("/api/calls", files={"dosya": ("k.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        flagler = c.get(f"/api/calls/{r['cagri_id']}/flags").json()
+        kufur = {(f["metin"], f["konusmaci"], f["model_surumu"]) for f in flagler if f["tur"] == "KUFUR"}
+        assert kufur == {("salak", "MUSTERI", "sozluk"), ("zibidi", "TEMSILCI", "sozluk")}
+        ara = c.get("/api/ara", params={"tur": "KUFUR", "konusmaci": "TEMSILCI"}).json()
+        assert ara["toplam"] == 1 and ara["sonuclar"][0]["metin"] == "zibidi"
+
+
+def test_sozluk_modelin_etiketini_degistirmez():
+    from kufur_sozluk import Sozluk
+
+    from flagapi.isleme import sozluk_ekle
+
+    sz = Sozluk({"salak", "belani versin"})
+    et, k = sozluk_ekle(["siz", "salak", "mısınız"], ["O", "O", "O"], sz)
+    assert et == ["O", "U-KUFUR", "O"] and k == {1}
+    et, k = sozluk_ekle(["bu", "salak", "sistem"], ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"], sz)  # model bir şey demiş
+    assert et == ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"] and k == set()
+    et, _ = sozluk_ekle(["allah", "belanı", "versin"], ["O", "O", "O"], sz)
+    assert et == ["O", "B-KUFUR", "L-KUFUR"]

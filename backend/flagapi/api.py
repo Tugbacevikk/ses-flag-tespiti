@@ -302,7 +302,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
                 s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
                 for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
-                    s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+                    s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
                 s.add(Inceleme(cagri_id=c.id, karar="konusmaci", dogru_tur=sira.konusmaci, sira_no=sira.no,
                                not_="rolleri_degistir", inceleyen=inceleyen))
             s.commit()
@@ -366,7 +366,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             s.execute(delete(Flag).where(Flag.cagri_id == c.id))
             for x in c.siralar:
                 for f in sira_flaglari(x.no, x.konusmaci, x.kelimeler, x.kanal):
-                    s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+                    s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
             s.add(Inceleme(cagri_id=c.id, karar="bolme" if istek.islem == "bol" else "birlesme",
                            sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen))
             s.commit()
@@ -400,7 +400,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
             s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
             for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
-                s.add(Flag(cagri_id=c.id, model_surumu=c.model_surumu or "elle", **f))
+                s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
             s.add(Inceleme(cagri_id=c.id, karar=DUZELTME_KARARI[istek.islem],
                            dogru_tur=istek.konusmaci if istek.islem == "konusmaci" else istek.tur,
                            sira_no=sira.no, kelime_bas=istek.kelime_bas, kelime_bit=istek.kelime_bit,

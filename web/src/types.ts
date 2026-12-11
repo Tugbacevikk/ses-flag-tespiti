@@ -12,6 +12,7 @@ export interface Kelime {
   bas: number // saniye
   bit: number // saniye
   etiket: Etiket
+  kaynak?: 'sozluk' // model değil küfür listesi buldu (backend KUFUR_SOZLUK)
 }
 
 export interface Sira {

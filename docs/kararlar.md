@@ -173,3 +173,11 @@ telefon WER'ini %45,4 → %40,8 indirdi, Common Voice'ta etkisi yok (%11,8 → %
 Ama söylenmemiş ipucu kelimesi yazdırdı: ipuçsuz 140 seste 0, ipuçlu 9 (8'i gürültülü telefon sesinde, bir seste 4).
 Çağrı da gürültülü telefon sesidir; uydurulan "iptal/şikayet/iade" doğrudan yanlış flag olur. Bu yüzden kapalı.
 Açılacaksa flag kelimeleri listeden çıkarılıp yeniden ölçülmeli.
+
+## K-026 Küfür listesi çalışan sistemde güvenlik ağı olarak açık (11.12.2026)
+
+Önceden sözlük yalnız eğitim verisini denetliyordu ("kelimeye bağlı kural istemiyoruz"). Gerçek kullanımda modelin
+kaçırdığı açık küfür (özellikle temsilcinin ettiği, eğitimde az görülen) kabul edilemez; bu yüzden `KUFUR_SOZLUK=1`:
+model bir kelimeye hiçbir etiket vermediyse ve kelime listede ise KÜFÜR eklenir (müşteri + temsilci). Modelin verdiği
+etiket asla değişmez ya da silinmez; sözlükten gelen flag `model_surumu="sozluk"`, arayüzde "· liste" işaretli.
+Ek kelimeler `backend/kufur_listesi.txt`. Günlük anlamı olan kelimeler ("mal", "ana") listeye girmez (yanlış alarm).

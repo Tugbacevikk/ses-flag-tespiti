@@ -1,0 +1,6 @@
+# Ek küfür listesi — flag modelinin kaçırdığı küfürleri yakalamak için (müşteri ve temsilci satırlarında).
+# Her satıra bir kelime ya da iki kelimelik ifade. Büyük/küçük harf ve Türkçe karakter fark etmez.
+# 5 harf ve üstü kelime ek alır ("zibidi" → "zibidiler" de yakalanır); daha kısa kelime yalnız tam eşleşir.
+# Yerleşik liste src/kufur_sozluk.py içinde (KOKLER). Normal konuşmada geçen kelimeleri ("mal", "ana") EKLEMEYİN:
+# yanlış alarm verir. Değişiklikten sonra backend'i yeniden başlatın (Docker'da: docker compose up -d --build).
+# Bu dosyayı kullanmamak için KUFUR_LISTESI başka bir dosyayı gösterebilir; sözlüğü kapatmak için KUFUR_SOZLUK=0.

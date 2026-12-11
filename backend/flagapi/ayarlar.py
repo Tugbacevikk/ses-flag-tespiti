@@ -87,6 +87,11 @@ class Ayarlar:
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
     # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
+    # Küfür sözlüğü (güvenlik ağı): modelin kaçırdığı açık küfürleri ekler (müşteri + temsilci). KUFUR_LISTESI: ek
+    # kelime dosyası (her satıra bir kelime/ifade). Sözlükten gelen flag'in model_surumu "sozluk" olur.
+    kufur_sozluk: bool = field(default_factory=lambda: os.getenv("KUFUR_SOZLUK", "1") not in ("0", "hayir", "false"))
+    kufur_listesi: str | None = field(default_factory=lambda: os.getenv("KUFUR_LISTESI") or (
+        str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,
     # yalnız sonuç (maskeli metin, flag'ler) veritabanında kalır. Arayüzde ses oynatmak için SES_SAKLA=evet.
     ses_sakla: bool = field(default_factory=lambda: os.getenv("SES_SAKLA", "hayir").lower() in ("1", "evet", "true", "yes"))

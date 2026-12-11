@@ -506,15 +506,16 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   if (!g.tur || !goster) return <span key={g.bas}>{kelimeler} </span>
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
                   const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
+                  const listeden = s.kelimeler[g.bas]?.kaynak === 'sozluk'
                   return (
                     <span key={g.bas}>
                       <mark
                         className={`flag ${secili ? 'secili' : ''}`}
                         style={{ '--renk': FLAG_BILGI[g.tur].renk } as React.CSSProperties}
-                        title={FLAG_BILGI[g.tur].ad}
+                        title={listeden ? `${FLAG_BILGI[g.tur].ad} (küfür listesinden; model kaçırmıştı)` : FLAG_BILGI[g.tur].ad}
                       >
                         {kelimeler}
-                        <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}</sup>
+                        <sup className="flag-etiket">{FLAG_BILGI[g.tur].kisa}{listeden ? ' · liste' : ''}</sup>
                         {duzenlenebilir && bu && (
                           <button className="flag-kaldir" disabled={calisiyor} title="Bu flag yanlış: kaldır"
                             aria-label={`${FLAG_BILGI[g.tur].ad} flag'ini kaldır`}
