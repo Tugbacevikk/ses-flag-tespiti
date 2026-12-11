@@ -67,8 +67,12 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
   işaretlenir, kaçan flag "Eksik flag ekle" ile eklenir, satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
-  yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar.
-- **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar;
+  yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar. Modelin emin olmadığı flag'ler
+  etikette "?" ile, ses tanımanın emin olmadığı kelimeler noktalı altçizgiyle gösterilir (`DUSUK_GUVEN`, `STT_DUSUK_GUVEN`).
+- **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
+  altın test (%20, çağrı düzeyinde kalıcı ayrım) dosyalarına yazar → `egit.py --ek-egitim`, `karsilastir.py --veri`.
+- **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar
+  ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
   kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
