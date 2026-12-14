@@ -210,3 +210,12 @@ Liste her analizde veritabanından okunur: yeniden başlatma yok, Redis'li çok 
 için ≥4 harfli kelimede önek, kısa kelimede tam (ör. "var" "varsayalım"ı yakalamasın). Eski çağrılara uygulama
 yalnız incelenmemiş çağrılarda (incelenmiş çağrıya toplu işlem dokunmaz). Sınır: liste yalnız yazılan söyleyişi bulur;
 farklı söyleyişler için, listeden gelip onaylanan cümleler eğitim verisine dönüp model eğitilir.
+
+## K-030 Ses tanıma whisper-tel2 (14.12.2026)
+
+`whisper-tel` üstüne gerçek konuşmayla (YODAS, ölçüm setindeki 9 video dışlanarak) ikinci tur ince ayar yapıldı.
+Aynı ölçüm koşullarında (beam 5) WER sonuçları: CV temiz %11,8 → %13,3 · CV telefon %47,1 → %45,8 · gerçek temiz
+%39,0 → %33,7 · gerçek telefon %44,0 → %36,3 (`docs/olcumler.md`). Gerekçe: çağrılar okunmuş cümle değil doğal
+konuşmadır; gerçek konuşma ölçümü belirleyicidir ve karar kuralı (gerçek konuşmada belirgin düşüş, okunmuş cümlede
+en çok 2 puan kötüleşme) sağlanmıştır. Varsayılan model `whisper-tel2-ct2` (Release `modeller-v3`); yoksa
+`whisper-tel-ct2`'ye, o da yoksa `large-v3-turbo`'ya düşer.

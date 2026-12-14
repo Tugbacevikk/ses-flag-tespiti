@@ -46,6 +46,10 @@ def test_model_secimi(tmp_path):
     d.mkdir(parents=True)
     (d / "model.bin").write_bytes(b"0")
     assert whisper_modeli(None, tmp_path) == str(d)
+    d2 = tmp_path / "modeller" / "whisper-tel2-ct2"
+    d2.mkdir(parents=True)
+    (d2 / "model.bin").write_bytes(b"0")
+    assert whisper_modeli(None, tmp_path) == str(d2)
 
 
 def test_yok_motoru():

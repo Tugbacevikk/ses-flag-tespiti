@@ -41,7 +41,7 @@ services:
       FLAG_ONNX: model-int8.onnx
       # STT: kendi ince ayarlı Whisper'ımız (CTranslate2), ekran kartsız
       STT_MOTORU: ${STT_MOTORU:-whisper}
-      WHISPER_MODEL: /modeller/${WHISPER_MODEL_ADI:-whisper-tel-ct2}
+      WHISPER_MODEL: /modeller/${WHISPER_MODEL_ADI:-whisper-tel2-ct2}
       WHISPER_CIHAZ: cpu
       WHISPER_IS_PARCACIGI: ${WHISPER_IS_PARCACIGI:-0}   # 0 = bütün çekirdekler (işçi çoksa işçi başına sayı ver)
       WHISPER_ISIN: ${WHISPER_ISIN:-2}

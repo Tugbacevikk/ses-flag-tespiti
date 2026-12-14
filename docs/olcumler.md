@@ -375,3 +375,19 @@ Fark Docker'ın yavaşlığı değil: yerelde `WHISPER_CIHAZ=auto` ekran kartın
 0,04" ekran kartıyla ölçülmüştü; işlemcide stereo çağrıda Whisper iki kanalı ayrı çözdüğü için RTF ~0,6–0,7 (şart
 < 1 yine sağlanıyor). Gerçek mono çağrılardaki 0,31–0,54 işlemcide ölçüldü. Sunucuda ekran kartı yoksa işçi başına
 çekirdek ve `--scale isci=N` buna göre planlanmalı.
+
+## whisper-tel2: gerçek konuşmayla ikinci tur (14.12.2026)
+
+Kaggle T4 üzerinde, başlangıç ağırlığı `whisper-tel`, `--yodas-paket 4 --adim 1500` ile eğitildi (ölçüm setindeki
+9 YODAS videosu dışlandı). Aynı ölçüm koşullarında (`--cihaz auto`, beam 5):
+
+| Koşul | whisper-tel-ct2 | whisper-tel2-ct2 | Fark |
+|---|---:|---:|---:|
+| CV temiz (100 ses) | %11,8 | %13,3 | +1,5 |
+| CV telefon (100 ses) | %47,1 | %45,8 | −1,3 |
+| Gerçek konuşma, temiz (40 ses) | %39,0 | %33,7 | −5,3 |
+| Gerçek konuşma, telefon (40 ses) | %44,0 | %36,3 | −7,7 |
+
+- Karar kuralı (gerçek konuşmada belirgin düşüş, okunmuş cümlede en çok 2 puan kötüleşme) sağlandı (**K-030**).
+- İşlemci hızı (gerçek konuşma telefon hattı, 40 ses, `--cihaz cpu --isin 2`): `whisper-tel-ct2` **%45,9 · 6,7 sn/ses**,
+  `whisper-tel2-ct2` **%36,4 · 7,6 sn/ses** (beam 2 ile bile telefon doğruluğu korunuyor).

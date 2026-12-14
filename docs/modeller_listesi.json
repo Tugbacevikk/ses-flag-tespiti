@@ -60,8 +60,23 @@
       ]
     },
     {
+      "ad": "whisper-tel2-ct2",
+      "dosya": "whisper-tel2-ct2.zip",
+      "etiket": "modeller-v3",
+      "boyut": 688434806,
+      "sha256": "f01edf06e31098d67a05941a160bf113d62a98ab83384173a76494a841c7ed87",
+      "icerik": [
+        "config.json",
+        "model.bin",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "vocabulary.json"
+      ]
+    },
+    {
       "ad": "whisper-tel-ct2",
       "dosya": "whisper-tel-ct2.zip",
+      "varsayilan": false,
       "boyut": 819057349,
       "sha256": "d940d0fb561a6181dc08a3fd7c782f0fb2fdaeb5fd41dfaaf0ed8db11944a7f6",
       "icerik": [

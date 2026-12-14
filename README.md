@@ -8,12 +8,12 @@
 - **Flag modeli tamamen bizim:** Türkçe dil modeli (60,4 M parametre) sıfırdan eğitildi; flag modeli onun üstüne
   BILOU etiketlemeyle, LLM ile üretilip kurallarla etiketlenmiş çağrı diyaloglarından eğitildi.
 - **Ses tanıma:** açık kaynak Whisper large-v3-turbo, telefon hattını taklit eden bozmayla Common Voice Türkçe üzerinde
-  ince ayarlı (`whisper-tel`): telefon sesinde hata %63,9 → %43,3.
+  ince ayarlı (`whisper-tel`): telefon sesinde hata %63,9 → %43,3; sonra gerçek konuşmayla (YODAS) ikinci tur (`whisper-tel2`, K-030): gerçek konuşma + telefon hattında hata %44,0 → %36,3.
 - **Konuşmacı:** stereo kayıtta kanal = kişi; mono kayıtta konuşmacı ayırma + rol modeli (kim müşteri, kim temsilci).
 - **Uygulama:** FastAPI + kuyruk + veritabanı, inceleme arayüzü, toplu işleme, Docker ile tek komutta kurulum.
 
 ```
-ses (wav/mp3/…) → whisper-tel (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol
+ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol
                 → flag modeli (v6+v4f topluluğu, önceki satırla bağlamlı) → veritabanı → arayüz / CSV / API
 ```
 
@@ -49,7 +49,7 @@ cd web && npm install && npm run dev                            # arayüz: http:
 ```
 
 Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v6+flag-model-kendi-v4f`,
-`stt_motoru` `whisper:whisper-tel-ct2` olmalı.
+`stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
 
 ## Docker ile kurulum (sunucu)
 
@@ -116,7 +116,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 |---|---|---|
 | `FLAG_MODEL_DIR` | `modeller/flag-model` | Flag modeli; `a+b` iki modelin topluluğu; yalnız ad verilirse `modeller/` altında aranır |
 | `STT_MOTORU` | `whisper` | `whisper` · `mihu` · `yok` |
-| `WHISPER_MODEL` | `modeller/whisper-tel-ct2` (yoksa large-v3-turbo) | faster-whisper model klasörü |
+| `WHISPER_MODEL` | `modeller/whisper-tel2-ct2` (yoksa `whisper-tel-ct2`, o da yoksa large-v3-turbo) | faster-whisper model klasörü |
 | `WHISPER_ISIN` | `2` | beam: 5 biraz daha doğru, daha yavaş |
 | `DIARIZASYON_KISI` | `0` | mono kayıtta konuşmacı sayısı; `2` aynı doğrulukta 2 kat hızlı |
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
@@ -137,7 +137,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 |---|---|
 | Flag modeli, **son kör test** (altın test3, hiçbir ayarda kullanılmadı, esnek F1) | ŞİKAYET 0,64 · İPTAL 0,79 · KÜFÜR 0,92 · İADE 0,85 |
 | Flag modeli, elle etiketli geliştirme testi (altın test2, esnek F1) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
-| Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 |
+| Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 → whisper-tel2 %36,3 |
 | Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
 | Hız (ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 (i5-11400H) · yapay stereo çağrı RTF 0,62–0,70 (Docker, 12 çekirdek) · flag modeli 0,15 sn/çağrı · ekran kartıyla (RTX 3050 Ti) stereo RTF ~0,06 |
@@ -147,13 +147,15 @@ ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir. Ayrıntı ve tab
 
 ## Modeller
 
-Kendi modellerimiz GitHub Release'te ([modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2));
+Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v3) ve
+[modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2));
 `src/modelleri_indir.py` indirir ve sha256 ile doğrular ([docs/modeller_listesi.json](docs/modeller_listesi.json)).
 
 | Model | Ne | Boyut |
 |---|---|---|
 | `flag-model-kendi-v6`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
-| `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper (CTranslate2 int8) | 781 MB |
+| `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 657 MB |
+| `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
 | `kendi-dil-modeli-v2-alan` | Sıfırdan eğitilmiş Türkçe dil modeli (yeni model eğitmek için) | 231 MB |
 

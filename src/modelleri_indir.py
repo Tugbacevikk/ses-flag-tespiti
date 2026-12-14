@@ -2,11 +2,12 @@
 
     python src/modelleri_indir.py                  # hepsi (eksik olanlar)
     python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v6
+    python src/modelleri_indir.py --yalniz whisper-tel-ct2   # önceki sürüm
 
-1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki etiket, şu an modeller-v2);
+1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v3, modeller-v2);
    indirilen zip'in sha256'sı listeyle doğrulanır. Repo gizliyse `gh` (GitHub CLI) girişiyle indirilir.
-   flag-model-kendi-v6 + v4f (flag topluluğu), whisper-tel-ct2 (telefon sesine ince ayarlı Whisper),
-   rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü).
+   flag-model-kendi-v6 + v4f (flag topluluğu), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
+   rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü). "varsayilan": false olan eski sürümler yalnız --yalniz ile iner.
 2) Hazır modeller, kendi kaynağından: konuşmacı ayırma (sherpa-onnx sürümleri) → modeller/diarizasyon/ (~33 MB).
    Lisans: pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0.
 
@@ -98,12 +99,15 @@ def kendi_modellerimiz(yalniz: set[str] | None) -> None:
     for m in liste["modeller"]:
         if yalniz and m["ad"] not in yalniz:
             continue
+        if not yalniz and not m.get("varsayilan", True):
+            continue
         if (MODELLER / m["ad"]).is_dir():
             print(f"var: {m['ad']}")
             continue
         zip_yol = MODELLER / m["dosya"]
         print(f"indiriliyor: {m['dosya']} ({m['boyut'] / 1024 ** 2:.0f} MB)")
-        release_indir(liste["etiket"], m["dosya"], zip_yol)
+        etiket = m.get("etiket", liste["etiket"])
+        release_indir(etiket, m["dosya"], zip_yol)
         if ozet(zip_yol) != m["sha256"]:
             zip_yol.unlink()
             sys.exit(f"{m['dosya']}: sha256 tutmadı (bozuk ya da farklı sürüm indirildi)")

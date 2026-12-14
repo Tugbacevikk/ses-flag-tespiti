@@ -265,11 +265,14 @@ class SessizStt:
 
 
 def whisper_modeli(istenen: str | None, kok: Path) -> str:
-    """WHISPER_MODEL verilmediyse: kendi ince ayarımız varsa o, yoksa hazır large-v3-turbo."""
+    """WHISPER_MODEL verilmediyse: önce whisper-tel2-ct2 (K-030), sonra whisper-tel-ct2, yoksa large-v3-turbo."""
     if istenen:
         return istenen
-    kendi = kok / "modeller" / "whisper-tel-ct2"
-    return str(kendi) if (kendi / "model.bin").exists() else "large-v3-turbo"
+    for ad in ("whisper-tel2-ct2", "whisper-tel-ct2"):
+        kendi = kok / "modeller" / ad
+        if (kendi / "model.bin").exists():
+            return str(kendi)
+    return "large-v3-turbo"
 
 
 def stt_kur(motor: str, model_dir: str, is_parcacigi: int, whisper_model: str | None = None,
