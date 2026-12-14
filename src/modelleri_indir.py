@@ -49,9 +49,35 @@ def ozet(yol: Path) -> str:
     return h.hexdigest()
 
 
+def _ssl_baglami():
+    """certifi varsa onun kök sertifikaları: Windows'ta sistem deposu bazen ara sertifikayı bulamıyor
+    (CERTIFICATE_VERIFY_FAILED). Doğrulama hiçbir durumda kapatılmaz."""
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def guvenli_ac(t: tarfile.TarFile, hedef: Path) -> None:
+    """Arşivi hedefin dışına yazmadan açar. Python 3.11.4+/3.12: filter="data"; daha eskide aynı denetim elle."""
+    try:
+        t.extractall(hedef, filter="data")
+        return
+    except TypeError:  # Python < 3.11.4: filter parametresi yok
+        pass
+    kok = hedef.resolve()
+    for uye in t.getmembers():
+        yol = (hedef / uye.name).resolve()
+        if not (uye.isfile() or uye.isdir()) or (yol != kok and kok not in yol.parents):
+            raise ValueError(f"güvensiz arşiv üyesi: {uye.name}")
+    t.extractall(hedef)
+
+
 def indir(url: str, hedef: Path) -> None:
     gecici = hedef.with_suffix(hedef.suffix + ".iniyor")
-    with urllib.request.urlopen(url) as r, gecici.open("wb") as f:
+    with urllib.request.urlopen(url, context=_ssl_baglami()) as r, gecici.open("wb") as f:
         toplam, alinan = int(r.headers.get("Content-Length") or 0), 0
         while parca := r.read(1 << 20):
             f.write(parca)
@@ -75,7 +101,7 @@ def diarizasyon_indir() -> None:
         indir(url, yol)
         if arsiv:
             with tarfile.open(yol, "r:bz2") as t:
-                t.extractall(hedef, filter="data")
+                guvenli_ac(t, hedef)
             yol.unlink()
 
 

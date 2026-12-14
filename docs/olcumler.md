@@ -391,3 +391,9 @@ Kaggle T4 üzerinde, başlangıç ağırlığı `whisper-tel`, `--yodas-paket 4 
 - Karar kuralı (gerçek konuşmada belirgin düşüş, okunmuş cümlede en çok 2 puan kötüleşme) sağlandı (**K-030**).
 - İşlemci hızı (gerçek konuşma telefon hattı, 40 ses, `--cihaz cpu --isin 2`): `whisper-tel-ct2` **%45,9 · 6,7 sn/ses**,
   `whisper-tel2-ct2` **%36,4 · 7,6 sn/ses** (beam 2 ile bile telefon doğruluğu korunuyor).
+
+Temiz kurulum denemesi (14.12.2026, sıfırdan klon, Python 3.11.3, WHISPER_CIHAZ=cpu, whisper-tel2-ct2, i5-11400H yerel):
+t2h_00011.wav (86 sn, stereo) STT 35,1 sn, toplam 35,5 sn, **RTF 0,41**; 8 flag. Yani işlemcide stereo RTF yerelde ~0,4,
+Docker/WSL'de 0,6–0,7. Kurulumda bulunanlar düzeltildi: Python < 3.11.4'te `tarfile filter` yok (elle güvenli açma),
+Windows'ta sertifika zinciri (certifi), PowerShell 5.1'de `&&` (README'de ayrı satırlar), README'ye `WHISPER_CIHAZ`,
+`WHISPER_IS_PARCACIGI`, `BACKEND_URL`, ffmpeg kurulum ipucu.

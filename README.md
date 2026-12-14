@@ -22,13 +22,26 @@ Etiketleme kuralları: [etiket_kurallari.md](etiket_kurallari.md) · Kod lisans�
 
 ## Kurulum (yerel, Windows / Linux)
 
-Python 3.11+, ffmpeg (mp3/m4a/amr için) ve Node.js 20+ (arayüz) gerekir.
+Python 3.11+ (3.12 önerilir), Node.js 20+ (arayüz) ve mp3/m4a/amr dosyaları için ffmpeg gerekir
+(Windows: `winget install Gyan.FFmpeg`; yalnız .wav kullanılacaksa gerekmez). Ekran kartı gerekmez.
+
+Windows PowerShell (her satırı ayrı çalıştır; PowerShell 5.1 `&&` kabul etmez):
+
+```powershell
+git clone https://github.com/Tugbacevikk/ses-flag-tespiti
+cd ses-flag-tespiti
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe src/modelleri_indir.py      # ~1,3 GB: kendi modellerimiz (GitHub Release) + konuşmacı ayırma
+```
+
+Linux / macOS:
 
 ```bash
 git clone https://github.com/Tugbacevikk/ses-flag-tespiti && cd ses-flag-tespiti
-python -m venv .venv && .venv\Scripts\activate          # Linux: source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements.txt
-python src/modelleri_indir.py                            # ~1,3 GB: kendi modellerimiz (GitHub Release) + konuşmacı ayırma
+python src/modelleri_indir.py
 ```
 
 `backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
@@ -38,15 +51,23 @@ FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f
 DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
 DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 DIARIZASYON_KISI=2
-STT_IS_PARCACIGI=8
+# WHISPER_CIHAZ=cpu   # varsayılan auto: ekran kartı (CUDA) varsa onu kullanır; işlemci hızını ölçmek için cpu
 ```
 
-Çalıştırma (iki ayrı pencere):
+Çalıştırma (iki ayrı pencere; Windows'ta komutları satır satır yaz):
 
-```bash
-cd backend && python -m uvicorn flagapi.api:app --port 8001     # API (8000'i kullanma)
-cd web && npm install && npm run dev                            # arayüz: http://localhost:5173
+```powershell
+# 1. pencere: API (8000'i kullanma)
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn flagapi.api:app --port 8001
+
+# 2. pencere: arayüz → http://localhost:5173
+cd web
+npm install
+npm run dev
 ```
+
+API başka bir portta çalışıyorsa (ör. 8002) arayüz için `web/.env` dosyasına `BACKEND_URL=http://localhost:8002` yaz.
 
 Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v6+flag-model-kendi-v4f`,
 `stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
@@ -118,6 +139,8 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `FLAG_MODEL_DIR` | `modeller/flag-model` | Flag modeli; `a+b` iki modelin topluluğu; yalnız ad verilirse `modeller/` altında aranır |
 | `STT_MOTORU` | `whisper` | `whisper` · `mihu` · `yok` |
 | `WHISPER_MODEL` | `modeller/whisper-tel2-ct2` (yoksa `whisper-tel-ct2`, o da yoksa large-v3-turbo) | faster-whisper model klasörü |
+| `WHISPER_CIHAZ` | `auto` | `auto` (ekran kartı varsa onu kullanır) · `cpu` · `cuda`. İşlemcide stereo çağrı RTF ~0,4–0,7, ekran kartında ~0,06 |
+| `WHISPER_IS_PARCACIGI` | `0` (bütün çekirdekler) | Ses tanımanın kullandığı işlemci çekirdeği; Docker'da işçi sayısı artarsa işçi başına çekirdeğe indir |
 | `WHISPER_ISIN` | `2` | beam: 5 biraz daha doğru, daha yavaş |
 | `DIARIZASYON_KISI` | `0` | mono kayıtta konuşmacı sayısı; `2` aynı doğrulukta 2 kat hızlı |
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
@@ -155,7 +178,7 @@ Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevi
 | Model | Ne | Boyut |
 |---|---|---|
 | `flag-model-kendi-v6`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
-| `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 657 MB |
+| `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 781 MB (indirme 657 MB) |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
 | `kendi-dil-modeli-v2-alan` | Sıfırdan eğitilmiş Türkçe dil modeli (yeni model eğitmek için) | 231 MB |
