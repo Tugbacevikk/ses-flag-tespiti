@@ -9,12 +9,16 @@
   BILOU etiketlemeyle, LLM ile üretilip kurallarla etiketlenmiş çağrı diyaloglarından eğitildi.
 - **Ses tanıma:** açık kaynak Whisper large-v3-turbo, telefon hattını taklit eden bozmayla Common Voice Türkçe üzerinde
   ince ayarlı (`whisper-tel`): telefon sesinde hata %63,9 → %43,3; sonra gerçek konuşmayla (YODAS) ikinci tur (`whisper-tel2`, K-030): gerçek konuşma + telefon hattında hata %44,0 → %36,3.
-- **Konuşmacı:** stereo kayıtta kanal = kişi; mono kayıtta konuşmacı ayırma + rol modeli (kim müşteri, kim temsilci).
-- **Uygulama:** FastAPI + kuyruk + veritabanı, inceleme arayüzü, toplu işleme, Docker ile tek komutta kurulum.
+- **Konuşmacı:** stereo kayıtta kanal = kişi; mono kayıtta konuşmacı ayırma + rol modeli (kim müşteri, kim temsilci);
+  isteğe bağlı temsilci ses örnekleriyle rol sesten tanınır.
+- **Kelime listeleri (yeniden eğitim yok):** şirket arayüzden kendi ifadelerini ve kendi flag türlerini (ör. "Rakip
+  firma") ekler; liste modelin üstünde ayrı bir katmandır, değişiklik hemen geçerli.
+- **Uygulama:** FastAPI + kuyruk + veritabanı, inceleme arayüzü, flag arama, toplu işleme, Docker ile tek komutta kurulum.
 
 ```
-ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol
-                → flag modeli (v6+v4f topluluğu, önceki satırla bağlamlı) → veritabanı → arayüz / CSV / API
+ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol → kişisel veri maskeleme
+                → flag modeli (v6+v4f topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
+                → veritabanı → arayüz / CSV / API
 ```
 
 Ölçümler: [docs/olcumler.md](docs/olcumler.md) · Kararlar ve gerekçeleri: [docs/kararlar.md](docs/kararlar.md) ·
@@ -111,16 +115,23 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   etikette "?" ile, ses tanımanın emin olmadığı kelimeler noktalı altçizgiyle gösterilir (`DUSUK_GUVEN`, `STT_DUSUK_GUVEN`).
 - **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
   altın test (%20, çağrı düzeyinde kalıcı ayrım) dosyalarına yazar → `egit.py --ek-egitim`, `karsilastir.py --veri`.
-- **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı ve tarihle flag arar
+- **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı, konu, kaynak (model /
+  kelime listesi / küfür sözlüğü) ve tarihle flag arar
   ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
 - **Arayüz → Kelime Listeleri (yeniden eğitim gerekmez):** her türe "aranacak" ifadeler (geçerse flag eklenir, yalnız
   modelin flag vermediği yere) ve "hariç tutulacak" ifadeler (geçerse o türdeki flag kalkar) eklenir; şirket kendi flag
   türünü de tanımlar (ör. "Rakip firma": ad, renk, müşteride / temsilcide / ikisinde). Değişiklik yeni analizlerde
-  hemen geçerli; "Eski çağrılara uygula" bitmiş, incelenmemiş çağrılara uygular. Uzun liste `.txt`/`.csv` dosyasından
-  (her satıra bir ifade) ya da virgülle ayrılarak tek seferde eklenir (`POST /api/listeler/toplu`). Listeden gelen flag "· liste" ile
-  görünür. Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,
-  `GET/POST /api/listeler`, `DELETE /api/listeler/{id}`, `POST /api/listeler/uygula` (durum: `GET` aynı yol).
+  hemen geçerli; "Eski çağrılara uygula" bitmiş, incelenmemiş çağrılara uygular (ilerleme çubuğu; atlanan incelenmiş
+  çağrılar listelenir ve tek tek yeniden flag'lenebilir). Uzun liste `.txt`/`.csv` dosyasından (her satıra bir ifade) ya
+  da virgülle ayrılarak tek seferde eklenir; hazır örnekler [ornek_listeler/](ornek_listeler/). İfade yazarken
+  **önizleme** kayıtlı çağrılarda kaç kez geçtiğini ve örnek cümleleri gösterir; her ifadenin yanında eşleşme sayısı,
+  türün altında **listeden flag'lenen çağrılar** tablosu (tıklayınca çağrı açılır) vardır. Ses Analizi'nde seçilen
+  kelimeler de "Flag / listeye ekle" ile listeye eklenir. Listeden gelen flag "· liste" ile görünür. Eşleşme: büyük/küçük
+  harf ve Türkçe harf farkı yok, ≥4 harfli kelimeler ekli hâliyle de eşleşir; eş anlamlı bulunmaz (K-029).
+  Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,
+  `GET/POST /api/listeler`, `POST /api/listeler/toplu`, `GET /api/listeler/onizle`, `GET /api/listeler/sayilar`,
+  `DELETE /api/listeler/{id}`, `POST /api/listeler/uygula` (durum: `GET` aynı yol), `GET /api/ara?kaynak=liste`.
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
   kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
   `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
@@ -164,10 +175,12 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 → whisper-tel2 %36,3 |
 | Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
+| Mono kayıtta rol (29 yapay çağrı, temsilci sesi tanımayla) | doğru rol %96,7 → %100 · yanlış kişiye yazılan flag 3 → 0 |
 | Hız (ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 (i5-11400H) · yapay stereo çağrı RTF 0,62–0,70 (Docker, 12 çekirdek) · flag modeli 0,15 sn/çağrı · ekran kartıyla (RTX 3050 Ti) stereo RTF ~0,06 |
 
-Sınırlar: eğitim verisi yapay (LLM); çok gürültülü seste STT kelimeyi bozunca flag kaçar; mono kayıtta 2'den fazla kişi
-ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir. Ayrıntı ve tablolar: [docs/olcumler.md](docs/olcumler.md).
+Sınırlar: eğitim verisi yapay (LLM), gerçek şirket kaydıyla ölçüm henüz yok; çok gürültülü seste STT kelimeyi bozunca
+flag kaçar; mono kayıtta 2'den fazla kişi ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir; kelime listesi yalnız
+yazılan ifadeyi bulur (farklı söyleyiş için model eğitimi gerekir). Ayrıntı ve tablolar: [docs/olcumler.md](docs/olcumler.md).
 
 ## Modeller
 
