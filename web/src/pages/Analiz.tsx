@@ -179,9 +179,10 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
     try {
       const { ozet, sonuc: yeni } = await yenidenFlagle(sonuc.cagriId)
       onGuncelle(yeni)
-      setFlagMesaji(ozet.eski_model === ozet.yeni_model
-        ? `Aynı model (${ozet.yeni_model}); değişiklik yok · ${ozet.sure_ms} ms`
-        : `${ozet.eski_model} → ${ozet.yeni_model}: ${ozet.eklenen} flag eklendi, ${ozet.kalkan} kalktı · ${ozet.sure_ms} ms (ses yeniden çevrilmedi)`)
+      const degisim = `${ozet.eklenen} flag eklendi, ${ozet.kalkan} kalktı · ${ozet.sure_ms} ms (ses yeniden çevrilmedi)`
+      setFlagMesaji(ozet.eski_model !== ozet.yeni_model ? `${ozet.eski_model} → ${ozet.yeni_model}: ${degisim}`
+        : ozet.eklenen || ozet.kalkan ? `Aynı model; kelime listeleri uygulandı: ${degisim}` // listeler model değişmeden de etkiler
+          : `Aynı model (${ozet.yeni_model}); değişiklik yok · ${ozet.sure_ms} ms`)
     } catch (e) {
       setFlagMesaji(e instanceof Error ? e.message : String(e))
     } finally {
