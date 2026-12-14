@@ -156,3 +156,15 @@ def test_toplu_ekleme(istemci):
         d = c.post("/api/listeler/toplu", json={"tur": "RAKIP", "metin": "X Firması\ny firması, z firması;y firması\n\na\n"}).json()
         assert d == {"eklenen": 2, "zaten_var": 2, "gecersiz": ["a"], "gecersiz_sayi": 1}
         assert sorted(x["ifade"] for x in c.get("/api/listeler").json()) == ["x firması", "y firması", "z firması"]
+
+
+def test_ara_kaynak_suzgeci(istemci):
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])
+    with istemci(stt=ListeStt()) as c:
+        c.post("/api/listeler", json={"tur": "SIKAYET", "ifade": "daha ucuz"})
+        r = c.post("/api/calls", files={"dosya": ("k.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        liste = c.get("/api/ara", params={"kaynak": "liste"}).json()
+        assert liste["toplam"] == 1 and liste["cagri_sayisi"] == 1 and liste["sonuclar"][0]["metin"] == "daha ucuz"
+        assert all(x["kaynak"] == "model" for x in c.get("/api/ara", params={"kaynak": "model"}).json()["sonuclar"])
+        assert c.get("/api/ara", params={"kaynak": "yok"}).status_code == 422

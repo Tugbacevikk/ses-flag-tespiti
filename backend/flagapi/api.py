@@ -596,6 +596,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                                     description="yalnız modelin güveni bu değer ve altında olanlar"),
                  incelenmemis: bool = Query(False, description="henüz kimsenin doğru/yanlış demediği flag'ler"),
                  alt_kategori: list[str] = Query(default=[], description="konu: urun, gecikme, fiyat, abonelik, …"),
+                 kaynak: str | None = Query(None, pattern="^(model|liste|sozluk)$",
+                                            description="flag'i ne buldu: model, liste (kelime listesi), sozluk (küfür)"),
                  sirala: str = Query("yeni", pattern="^(yeni|guven)$",
                                      description="yeni: en yeni çağrı önce; guven: en emin olunmayan önce"),
                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
@@ -633,6 +635,10 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             kosul.append(Flag.guven <= en_cok_guven)
         if alt_kategori:
             kosul.append(Flag.alt_kategori.in_([x.lower() for x in alt_kategori if x]))
+        if kaynak in ("liste", "sozluk"):
+            kosul.append(Flag.model_surumu == kaynak)
+        elif kaynak == "model":
+            kosul.append(Flag.model_surumu.not_in(["liste", "sozluk"]))
         if incelenmemis:
             kosul.append(~Flag.id.in_(select(Inceleme.flag_id).where(Inceleme.flag_id.is_not(None))))
         with Oturum() as s:

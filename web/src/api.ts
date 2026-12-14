@@ -248,6 +248,8 @@ export async function flagAra(suzgec: {
   turler: FlagTuru[]; q?: string; dosya?: string; konusmaci?: string; basTarih?: string; bitTarih?: string; sayfa?: number
   dusukGuven?: boolean // yalnız modelin emin olmadığı, henüz incelenmemiş flag'ler (en az emin olunan önce)
   konu?: string // alt kategori
+  kaynak?: 'model' | 'liste' | 'sozluk' // flag'i ne buldu
+  boyut?: number
 }): Promise<AramaCevabi> {
   const p = new URLSearchParams()
   suzgec.turler.forEach((t) => p.append('tur', t))
@@ -257,13 +259,14 @@ export async function flagAra(suzgec: {
   if (suzgec.basTarih) p.set('bas_tarih', suzgec.basTarih)
   if (suzgec.bitTarih) p.set('bit_tarih', suzgec.bitTarih)
   if (suzgec.konu) p.set('alt_kategori', suzgec.konu)
+  if (suzgec.kaynak) p.set('kaynak', suzgec.kaynak)
   if (suzgec.dusukGuven) {
     p.set('en_cok_guven', String(ESIKLER.dusuk_guven))
     p.set('incelenmemis', 'true')
     p.set('sirala', 'guven')
   }
   p.set('sayfa', String(suzgec.sayfa ?? 1))
-  p.set('boyut', '50')
+  p.set('boyut', String(suzgec.boyut ?? 50))
   return istek<AramaCevabi>(`/api/ara?${p.toString()}`)
 }
 

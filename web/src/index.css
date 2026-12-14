@@ -470,3 +470,7 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .dosya-yukle input { display: none; }
 .bilgi-mesaji { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--yuzey-2); }
 .secim-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; width: 100%; padding-top: 0.4rem; border-top: 1px dashed var(--cizgi); }
+.liste-cagrilari { display: flex; flex-direction: column; gap: 0.45rem; padding-top: 0.75rem; border-top: 1px solid var(--cizgi); }
+.liste-cagrilari h4 { margin: 0; font-size: 0.9rem; }
+.liste-cagrilari p { margin: 0; }
+.liste-ornek { display: inline-block; margin-right: 0.75rem; }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  flagTurleri, ifadeSil, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
-  type ListeIfadesi, type TurBilgisi, type UygulamaDurumu,
+  flagAra, flagTurleri, ifadeSil, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  type AramaSonucu, type ListeIfadesi, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
-import { bilgi, OZEL_RENKLER } from '../lib/flagler'
+import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
 
 const KIMDE_AD: Record<TurBilgisi['kimde'], string> = {
   MUSTERI: 'Müşteri sözünde', TEMSILCI: 'Temsilci sözünde', HEPSI: 'Müşteri ve temsilcide',
@@ -19,7 +19,10 @@ function renkOf(t: TurBilgisi): string {
  * tanımlar (ör. "Rakip firma"). Değişiklik yeni analizlerde hemen geçerli; eski çağrılara "Uygula" ile.
  * Yazma yalnız yönetici rolüyle (diğer roller görür).
  */
-export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }) {
+export default function KelimeListeleri({ onDegisti, cagriAc }: {
+  onDegisti: () => void
+  cagriAc: (id: string, dosya: string) => void
+}) {
   const [turler, setTurler] = useState<TurBilgisi[] | null>(null)
   const [ifadeler, setIfadeler] = useState<ListeIfadesi[]>([])
   const [secili, setSecili] = useState('SIKAYET')
@@ -147,6 +150,9 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
               onEkle={(m) => ekle('haric', m)} onSil={(id) => yap(() => ifadeSil(id))} />
           </div>
 
+          <ListeCagrilari tur={tur.kod} cagriAc={cagriAc}
+            yenile={`${buTurun.length}|${uygulama?.durum ?? ''}|${uygulama?.yapilan ?? ''}`} />
+
           <p className="soluk kucuk">
             Eşleşme: büyük/küçük harf ve Türkçe harfler fark etmez. 4 harf ve uzun kelimeler ekli hâliyle de
             eşleşir (“kampanya” → “kampanyanız”), kısa kelimeler tam eşleşir. Çok kelimeli ifadede kelimeler art
@@ -177,6 +183,65 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
           {uygulama?.durum === 'calisiyor' ? 'Uygulanıyor…' : 'Uygula'}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Bu türde kelime listesinden gelen flag'lerin geçtiği çağrılar (GET /api/ara?kaynak=liste). */
+function ListeCagrilari({ tur, cagriAc, yenile }: {
+  tur: string; cagriAc: (id: string, dosya: string) => void; yenile: string
+}) {
+  const [veri, setVeri] = useState<{ toplam: number; satirlar: AramaSonucu[] } | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  useEffect(() => {
+    let iptal = false
+    flagAra({ turler: [tur], kaynak: 'liste', boyut: 500 })
+      .then((c) => { if (!iptal) { setVeri({ toplam: c.toplam, satirlar: c.sonuclar }); setHata(null) } })
+      .catch((e) => { if (!iptal) setHata(e instanceof Error ? e.message : String(e)) })
+    return () => { iptal = true }
+  }, [tur, yenile])
+
+  if (hata) return <p className="hata kucuk">{hata}</p>
+  if (!veri) return null
+  // çağrı başına topla (en yeni çağrı önce gelir)
+  const cagrilar: { id: string; dosya: string; tarih: string; flagler: AramaSonucu[] }[] = []
+  for (const f of veri.satirlar) {
+    const c = cagrilar.find((x) => x.id === f.cagri_id)
+    if (c) c.flagler.push(f)
+    else cagrilar.push({ id: f.cagri_id, dosya: f.dosya, tarih: f.tarih, flagler: [f] })
+  }
+  return (
+    <div className="liste-cagrilari">
+      <h4>
+        Bu listeden flag'lenen çağrılar{' '}
+        <span className="soluk kucuk">({cagrilar.length} çağrı · {veri.toplam} flag{veri.toplam > veri.satirlar.length ? `, ilk ${veri.satirlar.length} gösteriliyor` : ''})</span>
+      </h4>
+      {!cagrilar.length ? (
+        <p className="soluk kucuk">
+          Henüz yok. Yeni analizlerde kendiliğinden bulunur; eski çağrılar için aşağıdaki “Uygula”ya bas.
+        </p>
+      ) : (
+        <table className="arama-tablo kucuk">
+          <thead><tr><th>Çağrı</th><th>Tarih</th><th>Flag</th><th>Geçen ifadeler</th></tr></thead>
+          <tbody>
+            {cagrilar.map((c) => (
+              <tr key={c.id} onClick={() => cagriAc(c.id, c.dosya)} title="Çağrıyı aç">
+                <td>{c.dosya}</td>
+                <td>{new Date(c.tarih).toLocaleDateString('tr-TR')}</td>
+                <td>{c.flagler.length}</td>
+                <td>
+                  {c.flagler.slice(0, 3).map((f) => (
+                    <span key={f.flag_id} className="liste-ornek">
+                      “{f.metin}” <span className="soluk">{f.konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} · {sureYaz(f.bas)}</span>
+                    </span>
+                  ))}
+                  {c.flagler.length > 3 && <span className="soluk"> +{c.flagler.length - 3}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
