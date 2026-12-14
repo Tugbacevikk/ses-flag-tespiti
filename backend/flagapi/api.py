@@ -87,6 +87,13 @@ class IfadeIstegi(BaseModel):
     ifade: str = Field(min_length=2, max_length=200)
 
 
+class TopluIfadeIstegi(BaseModel):
+    """Dosyadan ya da yapıştırılan metinden çok ifade: satır, virgül ya da noktalı virgülle ayrılmış."""
+    tur: str = Field(pattern=TUR_KALIBI)
+    tip: Literal["ara", "haric"] = "ara"
+    metin: str = Field(min_length=1, max_length=200_000)
+
+
 class VeriKaydi(BaseModel):
     satirlar: list[dict] = Field(..., max_length=200_000)
 
@@ -751,6 +758,35 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             s.commit()
             return {"id": x.id, "tur": x.tur, "tip": x.tip, "ifade": x.yazilis, "ekleyen": x.ekleyen,
                     "zaman": x.zaman.isoformat()}
+
+    @app.post("/api/listeler/toplu", status_code=201)
+    def liste_toplu_ekle(istek: TopluIfadeIstegi):
+        """Çok ifadeyi tek seferde ekler; var olan, çok kısa ya da çok uzun ifadeler atlanır (hata vermez)."""
+        parcalar = [" ".join(p.split()) for p in re.split(r"[\n\r,;]+", istek.metin)]
+        with Oturum() as s:
+            if istek.tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.tur}")
+            var = set(s.scalars(select(ListeIfadesi.ifade).where(ListeIfadesi.tur == istek.tur,
+                                                                 ListeIfadesi.tip == istek.tip)))
+            eklenen, zaten, gecersiz = [], 0, []
+            for p in parcalar:
+                if not p:
+                    continue
+                normal = ifade_normal(p)
+                if len(normal) < 2 or len(normal.split()) > 8 or len(p) > 200:
+                    gecersiz.append(p[:60])
+                    continue
+                if normal in var:
+                    zaten += 1
+                    continue
+                var.add(normal)
+                s.add(ListeIfadesi(tur=istek.tur, tip=istek.tip, ifade=normal, yazilis=p,
+                                   ekleyen=aktif_kullanici.get()))
+                eklenen.append(p)
+            if len(eklenen) > 5000:
+                raise HTTPException(422, "tek seferde en çok 5000 ifade")
+            s.commit()
+        return {"eklenen": len(eklenen), "zaten_var": zaten, "gecersiz": gecersiz[:20], "gecersiz_sayi": len(gecersiz)}
 
     @app.delete("/api/listeler/{ifade_id}")
     def liste_sil(ifade_id: int):

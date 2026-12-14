@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
+import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, topluEkle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
 import { bilgi, flagleriCikar, indir, sureYaz, turAranir } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../types'
@@ -174,19 +174,40 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
   const [flagMesaji, setFlagMesaji] = useState<string | null>(null)
   const [flagleniyor, setFlagleniyor] = useState(false)
   async function flagle() {
-    if (!sonuc.cagriId) return
+    if (!sonuc.cagriId) return null
     setFlagleniyor(true)
     try {
       const { ozet, sonuc: yeni } = await yenidenFlagle(sonuc.cagriId)
       onGuncelle(yeni)
-      const degisim = `${ozet.eklenen} flag eklendi, ${ozet.kalkan} kalktı · ${ozet.sure_ms} ms (ses yeniden çevrilmedi)`
-      setFlagMesaji(ozet.eski_model !== ozet.yeni_model ? `${ozet.eski_model} → ${ozet.yeni_model}: ${degisim}`
-        : ozet.eklenen || ozet.kalkan ? `Aynı model; kelime listeleri uygulandı: ${degisim}` // listeler model değişmeden de etkiler
-          : `Aynı model (${ozet.yeni_model}); değişiklik yok · ${ozet.sure_ms} ms`)
+      flagMesajiYaz(ozet)
+      return ozet
     } catch (e) {
       setFlagMesaji(e instanceof Error ? e.message : String(e))
+      return null
     } finally {
       setFlagleniyor(false)
+    }
+  }
+  function flagMesajiYaz(ozet: { eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }) {
+    const degisim = `${ozet.eklenen} flag eklendi, ${ozet.kalkan} kalktı · ${ozet.sure_ms} ms (ses yeniden çevrilmedi)`
+    setFlagMesaji(ozet.eski_model !== ozet.yeni_model ? `${ozet.eski_model} → ${ozet.yeni_model}: ${degisim}`
+      : ozet.eklenen || ozet.kalkan ? `Aynı model; kelime listeleri uygulandı: ${degisim}` // listeler model değişmeden de etkiler
+        : `Aynı model (${ozet.yeni_model}); değişiklik yok · ${ozet.sure_ms} ms`)
+  }
+  // transkriptte seçilen kelimeleri kelime listesine ekler ve bu çağrıyı hemen yeniden flag'ler (etkisi görünsün)
+  const [listeTuru, setListeTuru] = useState('SIKAYET')
+  const [listeMesaji, setListeMesaji] = useState<string | null>(null)
+  async function listeyeEkle(tip: 'ara' | 'haric') {
+    if (!secim) return
+    const metin = sonuc.siralar[secim.sira].kelimeler.slice(secim.bas, secim.bit + 1).map((k) => k.metin).join(' ')
+    try {
+      const x = await topluEkle(listeTuru, tip, metin)
+      setSecim(null)
+      const ozet = await flagle()
+      const liste = `“${metin}” → ${bilgi(listeTuru).ad} · ${tip === 'ara' ? 'aranacak' : 'hariç'} listesi`
+      setListeMesaji(`${x.eklenen ? liste + ' eklendi' : liste + ' (zaten vardı)'}${ozet ? ` · çağrı yeniden flag'lendi: ${ozet.eklenen} eklendi, ${ozet.kalkan} kalktı` : ''}`)
+    } catch (e) {
+      setListeMesaji(e instanceof Error ? e.message : String(e))
     }
   }
   const [silOnay, setSilOnay] = useState(false)
@@ -346,7 +367,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             <p className="kucuk soluk">
               Düzeltmek için: flag kartındaki <b>✓ Doğru</b> / <b>✗ Yanlış</b> / <b>Tür</b>, konuşmacı adındaki
               açılır liste, iki kişi karışmışsa <b>Satır böl</b> (ya da <b>⤒</b> ile birleştir), kaçan flag için{' '}
-              <b>Eksik flag ekle</b>.
+              <b>Flag / listeye ekle</b> (seçilen kelimeler bütün çağrılar için kelime listesine de eklenebilir).
             </p>
           )}
           {duzenlenebilir && (() => {
@@ -395,7 +416,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
             <button className={`dugme ikincil${ekleMod ? ' etkin' : ''}`} aria-pressed={ekleMod}
               onClick={() => { setEkleMod(!ekleMod); setBolMod(false); setSecim(null) }}
               title="Modelin kaçırdığı flag'i ekle: metinde ilk ve son kelimeye tıkla, sonra türü seç">
-              {ekleMod ? 'Eklemeyi bitir' : 'Eksik flag ekle'}
+              {ekleMod ? 'Eklemeyi bitir' : 'Flag / listeye ekle'}
             </button>
           )}
           <button className="dugme ikincil" onClick={jsonIndir}>JSON indir</button>
@@ -458,8 +479,25 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                       disabled={calisiyor} onClick={() => flagEkle(t)}>{bilgi(t).ad}</button>
                   ))}
                   <button className="mini" onClick={() => setSecim(null)}>Vazgeç</button>
+                  {sonuc.cagriId && (
+                    <div className="secim-liste">
+                      <span className="soluk kucuk">Bütün çağrılar için kelime listesine ekle:</span>
+                      <select className="mini" value={listeTuru} onChange={(e) => setListeTuru(e.target.value)} aria-label="Liste türü">
+                        {FLAG_TURLERI.map((t) => <option key={t} value={t}>{bilgi(t).ad}</option>)}
+                      </select>
+                      <button className="mini" disabled={calisiyor || flagleniyor} onClick={() => void listeyeEkle('ara')}>Aranacaklara ekle</button>
+                      <button className="mini" disabled={calisiyor || flagleniyor} onClick={() => void listeyeEkle('haric')}>Hariç tut</button>
+                      {!turAranir(listeTuru, sonuc.siralar[secim.sira].konusmaci) && (
+                        <span className="soluk kucuk">
+                          Not: {bilgi(listeTuru).ad} {sonuc.siralar[secim.sira].konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} sözünde
+                          aranmıyor; bu satırda flag çıkmaz. Kelime Listeleri'nde “Müşteri ve temsilcide” aranan bir tür kullan.
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
+              {!secim && listeMesaji && <span className="kucuk">{listeMesaji}</span>}
             </div>
           )}
           {sonuc.siralar.map((s, i) => (

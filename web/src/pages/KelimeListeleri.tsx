@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  flagTurleri, ifadeEkle, ifadeSil, listeleriGetir, listeleriUygula, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  flagTurleri, ifadeSil, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
   type ListeIfadesi, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER } from '../lib/flagler'
@@ -26,6 +26,7 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
   const [hata, setHata] = useState<string | null>(null)
   const [mesgul, setMesgul] = useState(false)
   const [uygulama, setUygulama] = useState<UygulamaDurumu | null>(null)
+  const [bilgiMesaji, setBilgiMesaji] = useState<string | null>(null)
 
   const yenile = useCallback(async () => {
     try {
@@ -50,6 +51,7 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
   async function yap(is: () => Promise<unknown>, turlerDegisti = false) {
     setMesgul(true)
     setHata(null)
+    setBilgiMesaji(null)
     try {
       await is()
       await yenile()
@@ -64,6 +66,13 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
   if (!turler) return hata ? <p className="hata">{hata}</p> : <p className="soluk kucuk">Listeler yükleniyor…</p>
   const tur = turler.find((t) => t.kod === secili) ?? turler[0]
   const renk = renkOf(tur)
+  const ekle = (tip: ListeIfadesi['tip'], metin: string) => yap(async () => {
+    const x = await topluEkle(tur.kod, tip, metin)
+    const parca = [`${x.eklenen} ifade eklendi`]
+    if (x.zaten_var) parca.push(`${x.zaten_var} zaten vardı`)
+    if (x.gecersiz_sayi) parca.push(`${x.gecersiz_sayi} atlandı (2 harften kısa ya da 8 kelimeden uzun)`)
+    setBilgiMesaji(`${tur.ad} · ${tip === 'ara' ? 'aranacak' : 'hariç'}: ${parca.join(' · ')}`)
+  })
   const buTurun = ifadeler.filter((x) => x.tur === tur.kod)
 
   return (
@@ -74,6 +83,7 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
         modelin üstüne eklenir. Değişiklik yeni analizlerde hemen geçerli.
       </div>
       {hata && <p className="hata">{hata}</p>}
+      {bilgiMesaji && <p className="bilgi-mesaji kucuk">{bilgiMesaji}</p>}
 
       <div className="listeler">
         <aside className="tur-liste" aria-label="Flag türleri">
@@ -130,11 +140,11 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
             <IfadeListesi baslik="Aranacak ifadeler" aciklama="Geçerse bu türde flag eklenir."
               ornek={tur.yerlesik ? 'ör. aboneliğimi dondurun' : 'ör. X firması daha ucuz'}
               ifadeler={buTurun.filter((x) => x.tip === 'ara')} mesgul={mesgul}
-              onEkle={(m) => yap(() => ifadeEkle(tur.kod, 'ara', m))} onSil={(id) => yap(() => ifadeSil(id))} />
+              onEkle={(m) => ekle('ara', m)} onSil={(id) => yap(() => ifadeSil(id))} />
             <IfadeListesi baslik="Hariç tutulacaklar" aciklama="Geçerse bu türdeki flag kaldırılır (modelden gelse de)."
               ornek={tur.kod === 'KUFUR' ? 'ör. ürün adınız' : 'ör. iptal etmeyin'}
               ifadeler={buTurun.filter((x) => x.tip === 'haric')} mesgul={mesgul}
-              onEkle={(m) => yap(() => ifadeEkle(tur.kod, 'haric', m))} onSil={(id) => yap(() => ifadeSil(id))} />
+              onEkle={(m) => ekle('haric', m)} onSil={(id) => yap(() => ifadeSil(id))} />
           </div>
 
           <p className="soluk kucuk">
@@ -173,7 +183,7 @@ export default function KelimeListeleri({ onDegisti }: { onDegisti: () => void }
 
 function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil }: {
   baslik: string; aciklama: string; ornek: string; ifadeler: ListeIfadesi[]; mesgul: boolean
-  onEkle: (metin: string) => Promise<void>; onSil: (id: number) => void
+  onEkle: (metin: string) => Promise<unknown>; onSil: (id: number) => void
 }) {
   const [metin, setMetin] = useState('')
   return (
@@ -182,15 +192,22 @@ function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil
       <p className="soluk kucuk">{aciklama}</p>
       <form className="ifade-form" onSubmit={(e) => {
         e.preventDefault()
-        // virgül ya da satır sonuyla birden çok ifade yapıştırılabilir
-        const parcalar = metin.split(/[,\n]/).map((x) => x.trim()).filter((x) => x.length >= 2)
-        if (!parcalar.length) return
-        void (async () => { for (const p of parcalar) await onEkle(p); setMetin('') })()
+        if (metin.trim().length < 2) return
+        // virgülle birden çok ifade yazılabilir; sunucu ayırır, var olanları atlar
+        void onEkle(metin).then(() => setMetin(''))
       }}>
         <input value={metin} onChange={(e) => setMetin(e.target.value)} placeholder={ornek} disabled={mesgul}
           aria-label={`${baslik}: yeni ifade`} />
         <button className="dugme" type="submit" disabled={mesgul || metin.trim().length < 2}>Ekle</button>
       </form>
+      <label className={`dosya-yukle kucuk${mesgul ? ' pasif' : ''}`}>
+        Dosyadan yükle (.txt / .csv, her satıra bir ifade)
+        <input type="file" accept=".txt,.csv,text/plain" disabled={mesgul} onChange={(e) => {
+          const dosya = e.target.files?.[0]
+          e.target.value = '' // aynı dosya tekrar seçilebilsin
+          if (dosya) void dosya.text().then((t) => onEkle(t))
+        }} />
+      </label>
       <ul className="ifade-cipler">
         {ifadeler.map((x) => (
           <li key={x.id} className="ifade-cip" title={x.ekleyen ? `ekleyen: ${x.ekleyen}` : undefined}>

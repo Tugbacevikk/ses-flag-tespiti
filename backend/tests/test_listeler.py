@@ -121,3 +121,38 @@ def test_liste_yazma_yalniz_yonetici(istemci):
     assert c.post("/api/flag-turleri", json={"ad": "Rakip"}, headers=yon).status_code == 201
     assert c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x"}, headers=yon).status_code == 422  # çok kısa
     assert c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x firma"}, headers=okur).status_code == 403
+
+
+class TemsilciStt(SahteStt):
+    """Temsilci satırında modelin (sahte) İPTAL dediği kelime; liste "temsilcide de" aranan özel türle bulmalı."""
+    def yaz(self, ornekler):
+        sn = round(len(ornekler) / SR)
+        metin = {1: "merhaba", 2: "iptal onayınızınızı ile göndereceğim"}
+        kel = metin.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+def test_temsilcide_gizli_model_etiketi_listeyi_engellemez(istemci):
+    from test_api import SahteFlag
+
+    class IptalDiyen(SahteFlag):
+        KALIP = {("iptal", "onayınızınızı"): "IPTAL"}
+
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0)])  # müşteri, temsilci
+    with istemci(stt=TemsilciStt(), flag=IptalDiyen()) as c:  # model temsilci satırında İPTAL der (gizlenir)
+        c.post("/api/flag-turleri", json={"ad": "İptal onayı", "kimde": "HEPSI"})
+        assert c.post("/api/listeler", json={"tur": "IPTAL_ONAYI", "ifade": "iptal onayı"}).status_code == 201
+        r = c.post("/api/calls", files={"dosya": ("t.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        flagler = {(f["tur"], f["metin"], f["konusmaci"]) for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
+        assert ("IPTAL_ONAYI", "iptal onayınızınızı", "TEMSILCI") in flagler
+
+
+def test_toplu_ekleme(istemci):
+    with istemci() as c:
+        c.post("/api/flag-turleri", json={"ad": "Rakip"})
+        c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x firması"})
+        d = c.post("/api/listeler/toplu", json={"tur": "RAKIP", "metin": "X Firması\ny firması, z firması;y firması\n\na\n"}).json()
+        assert d == {"eklenen": 2, "zaten_var": 2, "gecersiz": ["a"], "gecersiz_sayi": 1}
+        assert sorted(x["ifade"] for x in c.get("/api/listeler").json()) == ["x firması", "y firması", "z firması"]

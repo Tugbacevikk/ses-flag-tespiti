@@ -85,7 +85,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 ## Kullanım
 
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
-  işaretlenir, kaçan flag "Eksik flag ekle" ile eklenir, satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
+  işaretlenir, kaçan flag "Flag / listeye ekle" ile eklenir (seçilen kelimeler aynı yerden bütün çağrılar için kelime listesine de eklenir), satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
   yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar. Modelin emin olmadığı flag'ler
   etikette "?" ile, ses tanımanın emin olmadığı kelimeler noktalı altçizgiyle gösterilir (`DUSUK_GUVEN`, `STT_DUSUK_GUVEN`).
 - **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
@@ -96,7 +96,8 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Arayüz → Kelime Listeleri (yeniden eğitim gerekmez):** her türe "aranacak" ifadeler (geçerse flag eklenir, yalnız
   modelin flag vermediği yere) ve "hariç tutulacak" ifadeler (geçerse o türdeki flag kalkar) eklenir; şirket kendi flag
   türünü de tanımlar (ör. "Rakip firma": ad, renk, müşteride / temsilcide / ikisinde). Değişiklik yeni analizlerde
-  hemen geçerli; "Eski çağrılara uygula" bitmiş, incelenmemiş çağrılara uygular. Listeden gelen flag "· liste" ile
+  hemen geçerli; "Eski çağrılara uygula" bitmiş, incelenmemiş çağrılara uygular. Uzun liste `.txt`/`.csv` dosyasından
+  (her satıra bir ifade) ya da virgülle ayrılarak tek seferde eklenir (`POST /api/listeler/toplu`). Listeden gelen flag "· liste" ile
   görünür. Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,
   `GET/POST /api/listeler`, `DELETE /api/listeler/{id}`, `POST /api/listeler/uygula` (durum: `GET` aynı yol).
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını

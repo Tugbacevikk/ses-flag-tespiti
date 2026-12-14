@@ -464,3 +464,9 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 @media (max-width: 820px) {
   .listeler, .liste-iki { grid-template-columns: 1fr; }
 }
+.dosya-yukle { color: var(--soluk); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+.dosya-yukle:hover { color: var(--metin); }
+.dosya-yukle.pasif { pointer-events: none; opacity: 0.5; }
+.dosya-yukle input { display: none; }
+.bilgi-mesaji { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--yuzey-2); }
+.secim-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; width: 100%; padding-top: 0.4rem; border-top: 1px dashed var(--cizgi); }

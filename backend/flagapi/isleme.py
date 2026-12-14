@@ -314,8 +314,13 @@ class Isleyici:
                 for i in kaynak:
                     kel[i]["kaynak"] = "sozluk"
             if not katman.bos:  # arayüzdeki kelime listeleri (yeniden eğitim gerekmez)
+                # bu konuşmacıda görünmeyecek model etiketi (ör. temsilci satırında İPTAL) listeyi engellemesin:
+                # liste onları yokmuş gibi görür; liste bir şey eklemediyse gizli etiket hata analizi için geri konur
+                gizli = {i: e for i, e in enumerate(et) if e != "O" and not _gorunur(e, turler)}
                 once = et
-                et, eklenen, kalkan = katman.uygula([k["metin"] for k in kel], et)
+                yeni, eklenen, kalkan = katman.uygula([k["metin"] for k in kel],
+                                                      ["O" if i in gizli else e for i, e in enumerate(et)])
+                et = [gizli[i] if i in gizli and i not in eklenen else e for i, e in enumerate(yeni)]
                 for i in eklenen:
                     kel[i]["kaynak"] = "liste"
                 for i in kalkan:
