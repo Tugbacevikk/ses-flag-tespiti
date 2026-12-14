@@ -51,7 +51,7 @@ from .db import Cagri, Flag, FlagTuruKaydi, Inceleme, IslemGecmisi, Is, ListeIfa
 from .flag import FlagMotoru, flag_motoru_kur
 from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
-from .listeler import YERLESIK, ifade_normal, katman_yukle, tur_kodu, tur_listesi
+from .listeler import YERLESIK, ifade_normal, katman_yukle, tara, tur_kimde, tur_kodu, tur_listesi
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
 from .olcum import IstekSayaci
@@ -764,6 +764,36 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             s.commit()
             return {"id": x.id, "tur": x.tur, "tip": x.tip, "ifade": x.yazilis, "ekleyen": x.ekleyen,
                     "zaman": x.zaman.isoformat()}
+
+    @app.get("/api/listeler/onizle")
+    def liste_onizle(tur: str = Query(pattern=TUR_KALIBI), ifade: str = Query(min_length=2, max_length=200),
+                     en_cok_cagri: int = Query(1000, ge=1, le=20000)):
+        """Eklemeden önce: ifade son çağrılarda (türün arandığı konuşmacıda) kaç yerde geçiyor, örnek cümleler."""
+        kimde = tur_kimde(Oturum, tur)
+        if kimde is None:
+            raise HTTPException(422, f"bilinmeyen flag türü: {tur}")
+        normal = ifade_normal(ifade)
+        if len(normal) < 2:
+            raise HTTPException(422, "ifade en az 2 harf olmalı")
+        x = tara(Oturum, kimde, [tuple(normal.split())], en_cok_cagri, ornek=6)
+        return {"taranan_cagri": x["taranan_cagri"], "eslesme": x["eslesme"][0], "cagri": x["cagri"][0],
+                "ornekler": x["ornekler"]}
+
+    @app.get("/api/listeler/sayilar")
+    def liste_sayilari(tur: str = Query(pattern=TUR_KALIBI), en_cok_cagri: int = Query(1000, ge=1, le=20000)):
+        """Türün her ifadesi son çağrılarda kaç yerde / kaç çağrıda geçiyor (arayüzde ifade etiketindeki sayı)."""
+        kimde = tur_kimde(Oturum, tur)
+        if kimde is None:
+            raise HTTPException(422, f"bilinmeyen flag türü: {tur}")
+        with Oturum() as s:
+            kayitlar = list(s.scalars(select(ListeIfadesi).where(ListeIfadesi.tur == tur)))
+        out = {}
+        for tip in ("ara", "haric"):
+            liste = [x for x in kayitlar if x.tip == tip]
+            if liste:
+                t = tara(Oturum, kimde, [tuple(x.ifade.split()) for x in liste], en_cok_cagri)
+                out.update({str(x.id): {"eslesme": e, "cagri": c} for x, e, c in zip(liste, t["eslesme"], t["cagri"])})
+        return {"taranan_cagri": t["taranan_cagri"] if kayitlar else 0, "ifadeler": out}
 
     @app.post("/api/listeler/toplu", status_code=201)
     def liste_toplu_ekle(istek: TopluIfadeIstegi):

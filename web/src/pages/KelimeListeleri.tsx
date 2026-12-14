@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  flagAra, flagTurleri, ifadeSil, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
-  type AramaSonucu, type ListeIfadesi, type TurBilgisi, type UygulamaDurumu,
+  flagAra, flagTurleri, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
 
@@ -43,6 +43,22 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
   }, [])
 
   useEffect(() => { void yenile(); void uygulamaDurumu().then(setUygulama).catch(() => {}) }, [yenile])
+
+  // bilgi mesajı birkaç saniye sonra kaybolur
+  useEffect(() => {
+    if (!bilgiMesaji) return
+    const t = setTimeout(() => setBilgiMesaji(null), 8000)
+    return () => clearTimeout(t)
+  }, [bilgiMesaji])
+
+  // her ifadenin kayıtlı çağrılarda kaç yerde geçtiği (etiketteki sayı)
+  const [sayilar, setSayilar] = useState<Record<string, { eslesme: number; cagri: number }>>({})
+  const sayiAnahtari = `${secili}|${ifadeler.filter((x) => x.tur === secili).map((x) => x.id).join(',')}`
+  useEffect(() => {
+    let iptal = false
+    ifadeSayilari(secili).then((x) => { if (!iptal) setSayilar(x.ifadeler) }).catch(() => {})
+    return () => { iptal = true }
+  }, [sayiAnahtari, secili])
 
   // uygulama sürerken durumu izle
   useEffect(() => {
@@ -142,10 +158,12 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
           <div className="liste-iki">
             <IfadeListesi baslik="Aranacak ifadeler" aciklama="Geçerse bu türde flag eklenir."
               ornek={tur.yerlesik ? 'ör. aboneliğimi dondurun' : 'ör. X firması daha ucuz'}
+              tur={tur.kod} sayilar={sayilar} cagriAc={cagriAc}
               ifadeler={buTurun.filter((x) => x.tip === 'ara')} mesgul={mesgul}
               onEkle={(m) => ekle('ara', m)} onSil={(id) => yap(() => ifadeSil(id))} />
             <IfadeListesi baslik="Hariç tutulacaklar" aciklama="Geçerse bu türdeki flag kaldırılır (modelden gelse de)."
               ornek={tur.kod === 'KUFUR' ? 'ör. ürün adınız' : 'ör. iptal etmeyin'}
+              tur={tur.kod} sayilar={sayilar} cagriAc={cagriAc}
               ifadeler={buTurun.filter((x) => x.tip === 'haric')} mesgul={mesgul}
               onEkle={(m) => ekle('haric', m)} onSil={(id) => yap(() => ifadeSil(id))} />
           </div>
@@ -170,6 +188,9 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
           </p>
           {uygulama && uygulama.durum !== 'hic' && (
             <p className="kucuk">
+              {uygulama.durum === 'calisiyor' && (
+                <progress className="uygula-cubuk" value={uygulama.yapilan ?? 0} max={uygulama.toplam || 1} />
+              )}
               {uygulama.durum === 'calisiyor' ? `Uygulanıyor: ${uygulama.yapilan} / ${uygulama.toplam} çağrı`
                 : uygulama.durum === 'hata' ? `Durdu: ${uygulama.mesaj ?? ''}`
                   : `Son uygulama: ${uygulama.toplam} çağrı · ${uygulama.eklenen} flag eklendi · ${uygulama.kalkan} kalktı`}
@@ -246,11 +267,27 @@ function ListeCagrilari({ tur, cagriAc, yenile }: {
   )
 }
 
-function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil }: {
+function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil, tur, sayilar, cagriAc }: {
   baslik: string; aciklama: string; ornek: string; ifadeler: ListeIfadesi[]; mesgul: boolean
   onEkle: (metin: string) => Promise<unknown>; onSil: (id: number) => void
+  tur: string; sayilar: Record<string, { eslesme: number; cagri: number }>; cagriAc: (id: string, dosya: string) => void
 }) {
   const [metin, setMetin] = useState('')
+  // yazarken canlı önizleme: ifade kayıtlı çağrılarda nerede geçiyor (virgüllü çoklu girişte yok)
+  const [onizleme, setOnizleme] = useState<Onizleme | null>(null)
+  const [bakiliyor, setBakiliyor] = useState(false)
+  const aranan = metin.trim()
+  const onizlenir = aranan.length >= 3 && !/[,;\n]/.test(aranan)
+  useEffect(() => {
+    if (!onizlenir) { setOnizleme(null); return }
+    let iptal = false
+    setBakiliyor(true)
+    const t = setTimeout(() => {
+      onizle(tur, aranan).then((x) => { if (!iptal) setOnizleme(x) }).catch(() => { if (!iptal) setOnizleme(null) })
+        .finally(() => { if (!iptal) setBakiliyor(false) })
+    }, 400)
+    return () => { iptal = true; clearTimeout(t) }
+  }, [aranan, onizlenir, tur])
   return (
     <div className="ifade-liste">
       <h4>{baslik} <span className="soluk kucuk">({ifadeler.length})</span></h4>
@@ -265,6 +302,27 @@ function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil
           aria-label={`${baslik}: yeni ifade`} />
         <button className="dugme" type="submit" disabled={mesgul || metin.trim().length < 2}>Ekle</button>
       </form>
+      {onizlenir && (
+        <div className="onizleme kucuk" aria-live="polite">
+          {bakiliyor && !onizleme ? <span className="soluk">Kayıtlı çağrılarda aranıyor…</span>
+            : onizleme && (onizleme.eslesme === 0 ? (
+              <span className="soluk">Son {onizleme.taranan_cagri} çağrıda geçmiyor (yeni çağrılarda yine aranır).</span>
+            ) : (
+              <>
+                <b>{onizleme.cagri} çağrıda {onizleme.eslesme} kez geçiyor</b>
+                <span className="soluk"> · son {onizleme.taranan_cagri} çağrı tarandı</span>
+                <ul>
+                  {onizleme.ornekler.map((o, i) => (
+                    <li key={i} onClick={() => cagriAc(o.cagri_id, o.dosya)} title={`${o.dosya} · çağrıyı aç`}>
+                      <span className="soluk">{o.konusmaci === 'TEMSILCI' ? 'Temsilci' : 'Müşteri'}:</span>{' '}
+                      {o.bas_kesik && '… '}{o.once} <mark>{o.eslesen}</mark> {o.sonra}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ))}
+        </div>
+      )}
       <label className={`dosya-yukle kucuk${mesgul ? ' pasif' : ''}`}>
         Dosyadan yükle (.txt / .csv, her satıra bir ifade)
         <input type="file" accept=".txt,.csv,text/plain" disabled={mesgul} onChange={(e) => {
@@ -275,8 +333,11 @@ function IfadeListesi({ baslik, aciklama, ornek, ifadeler, mesgul, onEkle, onSil
       </label>
       <ul className="ifade-cipler">
         {ifadeler.map((x) => (
-          <li key={x.id} className="ifade-cip" title={x.ekleyen ? `ekleyen: ${x.ekleyen}` : undefined}>
+          <li key={x.id} className={`ifade-cip${sayilar[x.id]?.eslesme === 0 ? ' bulunmadi' : ''}`}
+            title={[sayilar[x.id] ? (sayilar[x.id].eslesme ? `${sayilar[x.id].cagri} çağrıda ${sayilar[x.id].eslesme} kez geçiyor` : 'kayıtlı çağrılarda hiç geçmiyor') : '',
+              x.ekleyen ? `ekleyen: ${x.ekleyen}` : ''].filter(Boolean).join(' · ') || undefined}>
             {x.ifade}
+            {sayilar[x.id] && <span className="cip-sayi">{sayilar[x.id].eslesme}</span>}
             <button className="cip-sil" disabled={mesgul} aria-label={`${x.ifade} sil`} onClick={() => onSil(x.id)}>×</button>
           </li>
         ))}

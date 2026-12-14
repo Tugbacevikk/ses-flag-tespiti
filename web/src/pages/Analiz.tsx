@@ -160,9 +160,9 @@ function Yukleme({ onSec, onAc, hata }: {
       {hata && <div className="hata">{hata}</div>}
       <KayitliCagrilar onAc={onAc} />
       <div className="adimlar">
-        <div><span>1</span>Ses kanallara ayrılır ve metne çevrilir (mihu)</div>
-        <div><span>2</span>Model her kelimeyi BILOU ile etiketler</div>
-        <div><span>3</span>Şikâyet, iptal ve küfür zamanlarıyla listelenir</div>
+        <div><span>1</span>Konuşmacılar ayrılır, ses metne çevrilir (Whisper, kendi ince ayarımız)</div>
+        <div><span>2</span>Kendi modelimiz her kelimeyi etiketler; kelime listeleri üstüne eklenir</div>
+        <div><span>3</span>Şikâyet, iptal, küfür ve iade saniyesiyle listelenir</div>
       </div>
     </div>
   )

@@ -168,3 +168,22 @@ def test_ara_kaynak_suzgeci(istemci):
         assert liste["toplam"] == 1 and liste["cagri_sayisi"] == 1 and liste["sonuclar"][0]["metin"] == "daha ucuz"
         assert all(x["kaynak"] == "model" for x in c.get("/api/ara", params={"kaynak": "model"}).json()["sonuclar"])
         assert c.get("/api/ara", params={"kaynak": "yok"}).status_code == 422
+
+
+def test_onizle_ve_ifade_sayilari(istemci):
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])  # müşteri "x firması…", temsilci "kampanyamız…"
+    with istemci(stt=ListeStt()) as c:
+        r = c.post("/api/calls", files={"dosya": ("o.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        o = c.get("/api/listeler/onizle", params={"tur": "SIKAYET", "ifade": "X Firması"}).json()
+        assert o["eslesme"] == 1 and o["cagri"] == 1 and o["taranan_cagri"] == 1
+        assert o["ornekler"][0]["eslesen"] == "x firması" and o["ornekler"][0]["sonra"] == "daha ucuz veriyor"
+        # temsilci sözü: Şikâyet temsilcide aranmaz, temsilcide aranan özel türde bulunur
+        assert c.get("/api/listeler/onizle", params={"tur": "SIKAYET", "ifade": "kampanya"}).json()["eslesme"] == 0
+        c.post("/api/flag-turleri", json={"ad": "Kampanya", "kimde": "HEPSI"})
+        assert c.get("/api/listeler/onizle", params={"tur": "KAMPANYA", "ifade": "kampanya"}).json()["eslesme"] == 1
+        c.post("/api/listeler/toplu", json={"tur": "KAMPANYA", "metin": "kampanya\nyok böyle bir şey"})
+        say = c.get("/api/listeler/sayilar", params={"tur": "KAMPANYA"}).json()
+        idler = {x["ifade"]: str(x["id"]) for x in c.get("/api/listeler").json()}
+        assert say["ifadeler"][idler["kampanya"]] == {"eslesme": 1, "cagri": 1}
+        assert say["ifadeler"][idler["yok böyle bir şey"]]["eslesme"] == 0

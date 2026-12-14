@@ -474,3 +474,11 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .liste-cagrilari h4 { margin: 0; font-size: 0.9rem; }
 .liste-cagrilari p { margin: 0; }
 .liste-ornek { display: inline-block; margin-right: 0.75rem; }
+.cip-sayi { font-size: 0.72rem; font-weight: 600; padding: 0 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--renk) 22%, var(--yuzey)); }
+.ifade-cip.bulunmadi { opacity: 0.55; border-style: dashed; }
+.onizleme { padding: 0.5rem 0.65rem; border-radius: 8px; background: var(--yuzey-2); line-height: 1.45; }
+.onizleme ul { list-style: none; margin: 0.35rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.onizleme li { cursor: pointer; border-radius: 5px; padding: 0.1rem 0.25rem; }
+.onizleme li:hover { background: var(--yuzey); }
+.onizleme mark { background: color-mix(in srgb, var(--renk) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 0.15rem; }
+.uygula-cubuk { display: block; width: min(420px, 100%); height: 8px; margin: 0.3rem 0; accent-color: var(--renk, #444); }

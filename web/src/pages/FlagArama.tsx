@@ -13,6 +13,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
   const [bitTarih, setBitTarih] = useState('')
   const [dusukGuven, setDusukGuven] = useState(false)
   const [konu, setKonu] = useState('')
+  const [kaynak, setKaynak] = useState<'' | 'model' | 'liste' | 'sozluk'>('')
   const [sayfa, setSayfa] = useState(1)
   const [cevap, setCevap] = useState<AramaCevabi | null>(null)
   const [hata, setHata] = useState<string | null>(null)
@@ -22,7 +23,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
     setHata(null)
     setYukleniyor(true)
     try {
-      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven, konu }))
+      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven, konu, kaynak: kaynak || undefined }))
       setSayfa(s)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -76,6 +77,12 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
                 </optgroup>
               ))}
               <option value="diger">Diğer</option>
+            </select>
+          </label>
+          <label>Kaynak
+            <select value={kaynak} onChange={(e) => setKaynak(e.target.value as typeof kaynak)} title="Flag'i ne buldu">
+              <option value="">hepsi</option><option value="model">Model</option>
+              <option value="liste">Kelime listesi</option><option value="sozluk">Küfür sözlüğü</option>
             </select>
           </label>
           <label>Başlangıç<input type="date" value={basTarih} onChange={(e) => setBasTarih(e.target.value)} /></label>

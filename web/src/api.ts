@@ -323,3 +323,17 @@ export interface TopluSonuc { eklenen: number; zaten_var: number; gecersiz: stri
 /** Çok ifade tek seferde (satır, virgül ya da noktalı virgülle ayrılmış); var olanlar atlanır. */
 export const topluEkle = (tur: string, tip: ListeIfadesi['tip'], metin: string) =>
   istek<TopluSonuc>('/api/listeler/toplu', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify({ tur, tip, metin }) })
+
+export interface Onizleme {
+  taranan_cagri: number
+  eslesme: number
+  cagri: number
+  ornekler: { cagri_id: string; dosya: string; konusmaci: string; saniye: number | null; once: string; eslesen: string; sonra: string; bas_kesik: boolean }[]
+}
+/** Eklemeden önce: ifade son çağrılarda kaç yerde geçiyor (GET /api/listeler/onizle). */
+export const onizle = (tur: string, ifade: string) =>
+  istek<Onizleme>(`/api/listeler/onizle?${new URLSearchParams({ tur, ifade })}`)
+/** Türün her ifadesinin son çağrılarda kaç yerde / kaç çağrıda geçtiği (anahtar: ifade id). */
+export const ifadeSayilari = (tur: string) =>
+  istek<{ taranan_cagri: number; ifadeler: Record<string, { eslesme: number; cagri: number }> }>(
+    `/api/listeler/sayilar?${new URLSearchParams({ tur })}`)

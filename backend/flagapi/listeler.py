@@ -20,9 +20,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from .db import FlagTuruKaydi, ListeIfadesi
+from .db import Cagri, FlagTuruKaydi, ListeIfadesi, Sira
 
 YERLESIK = {
     "SIKAYET": {"ad": "Şikâyet", "kisa": "ŞİK", "kimde": "MUSTERI"},
@@ -155,3 +155,49 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
                         "yerlesik": False, "aktif": t.aktif,
                         "ara": sayi.get((t.kod, "ara"), 0), "haric": sayi.get((t.kod, "haric"), 0)})
     return out
+
+
+def _aranir(kimde: str, konusmaci: str) -> bool:
+    """isleme.aranan_turler ile aynı kural: anons hiç, temsilci yalnız TEMSILCI/HEPSI türlerinde, diğerleri MUSTERI/HEPSI."""
+    if konusmaci == "SISTEM":
+        return False
+    return kimde in ("TEMSILCI", "HEPSI") if konusmaci == "TEMSILCI" else kimde != "TEMSILCI"
+
+
+def tur_kimde(oturum_fabrikasi, tur: str) -> str | None:
+    if tur in YERLESIK:
+        return YERLESIK[tur]["kimde"]
+    with oturum_fabrikasi() as s:
+        t = s.get(FlagTuruKaydi, tur)
+        return t.kimde if t else None
+
+
+def tara(oturum_fabrikasi, kimde: str, ifadeler: list[tuple[str, ...]], en_cok_cagri: int = 1000,
+         ornek: int = 0) -> dict:
+    """İfadeler kayıtlı metinlerde (son en_cok_cagri bitmiş çağrı, türün arandığı konuşmacılarda) kaç yerde ve kaç
+    çağrıda geçiyor. Etiketlere bakmaz: "liste eklense nerelerde eşleşir" önizlemesidir (model o kelimeye zaten flag
+    vermişse liste orada flag eklemez). ornek > 0 ise ilk eşleşmelerden örnek cümleler (eşleşen parça ayrı)."""
+    from sqlalchemy import select
+
+    sayi, cagrilar, ornekler = [0] * len(ifadeler), [set() for _ in ifadeler], []
+    with oturum_fabrikasi() as s:
+        son = (select(Cagri.id).where(Cagri.durum == "bitti").order_by(Cagri.olusturma.desc())
+               .limit(en_cok_cagri).subquery())
+        taranan = s.scalar(select(func.count()).select_from(son))
+        q = (select(Sira.cagri_id, Cagri.dosya_adi, Sira.konusmaci, Sira.kelimeler)
+             .join(Cagri, Cagri.id == Sira.cagri_id).where(Sira.cagri_id.in_(select(son.c.id)))
+             .order_by(Cagri.olusturma.desc(), Sira.no))
+        for cagri_id, dosya, konusmaci, kelimeler in s.execute(q):
+            if not _aranir(kimde, konusmaci) or not kelimeler:
+                continue
+            metinler = [k["metin"] for k in kelimeler]
+            for bas, bit, j in ifade_bul(ifadeler, metinler):
+                sayi[j] += 1
+                cagrilar[j].add(cagri_id)
+                if len(ornekler) < ornek:
+                    sol = max(0, bas - 8)
+                    ornekler.append({"cagri_id": cagri_id, "dosya": dosya, "konusmaci": konusmaci,
+                                     "saniye": kelimeler[bas].get("bas"), "once": " ".join(metinler[sol:bas]),
+                                     "eslesen": " ".join(metinler[bas:bit + 1]),
+                                     "sonra": " ".join(metinler[bit + 1:bit + 9]), "bas_kesik": sol > 0})
+    return {"taranan_cagri": taranan, "eslesme": sayi, "cagri": [len(c) for c in cagrilar], "ornekler": ornekler}
