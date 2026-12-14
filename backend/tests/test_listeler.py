@@ -111,6 +111,7 @@ def test_incelenmis_cagriya_toplu_uygulama_dokunmaz(istemci):
         c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "ucuz"})
         d = c.post("/api/listeler/uygula").json()
         assert d["toplam"] == 0 and d["atlanan_incelenmis"] == 1
+        assert d["atlananlar"] == [{"cagri_id": r["cagri_id"], "dosya": "i.wav"}]
 
 
 def test_liste_yazma_yalniz_yonetici(istemci):

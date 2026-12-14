@@ -482,3 +482,11 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .onizleme li:hover { background: var(--yuzey); }
 .onizleme mark { background: color-mix(in srgb, var(--renk) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 0.15rem; }
 .uygula-cubuk { display: block; width: min(420px, 100%); height: 8px; margin: 0.3rem 0; accent-color: var(--renk, #444); }
+.atlananlar { margin-top: 0.4rem; }
+.atlananlar summary { cursor: pointer; width: fit-content; }
+.atlananlar p { margin: 0.35rem 0; }
+.atlananlar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.atlananlar li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.metin-dugme { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.metin-dugme:hover { color: var(--metin); }
+.metin-dugme:focus-visible { outline: 2px solid var(--metin); border-radius: 3px; }

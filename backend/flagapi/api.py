@@ -846,12 +846,14 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 raise HTTPException(409, "uygulama zaten sürüyor")
             with Oturum() as s:
                 incelenmis = set(s.scalars(select(Inceleme.cagri_id).distinct()))
-                bitmis = list(s.scalars(select(Cagri.id).where(Cagri.durum == "bitti")))
-            idler = [i for i in bitmis if i not in incelenmis]
+                bitmis = s.execute(select(Cagri.id, Cagri.dosya_adi).where(Cagri.durum == "bitti")
+                                   .order_by(Cagri.olusturma.desc())).all()
+            idler = [i for i, _ in bitmis if i not in incelenmis]
+            atlanan = [{"cagri_id": i, "dosya": d} for i, d in bitmis if i in incelenmis]
             uygulama.clear()
             uygulama.update(durum="calisiyor", toplam=len(idler), yapilan=0, eklenen=0, kalkan=0, hata=0,
-                            atlanan_incelenmis=len(bitmis) - len(idler), baslangic=simdi().isoformat(),
-                            baslatan=aktif_kullanici.get())
+                            atlanan_incelenmis=len(atlanan), atlananlar=atlanan[:500],
+                            baslangic=simdi().isoformat(), baslatan=aktif_kullanici.get())
 
         def calis():
             try:

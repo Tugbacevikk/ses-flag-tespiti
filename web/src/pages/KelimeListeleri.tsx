@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  flagAra, flagTurleri, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  flagAra, flagTurleri, yenidenFlagle, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
   type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
@@ -194,10 +194,10 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
               {uygulama.durum === 'calisiyor' ? `Uygulanıyor: ${uygulama.yapilan} / ${uygulama.toplam} çağrı`
                 : uygulama.durum === 'hata' ? `Durdu: ${uygulama.mesaj ?? ''}`
                   : `Son uygulama: ${uygulama.toplam} çağrı · ${uygulama.eklenen} flag eklendi · ${uygulama.kalkan} kalktı`}
-              {uygulama.atlanan_incelenmis ? ` · ${uygulama.atlanan_incelenmis} incelenmiş çağrı atlandı` : ''}
               {uygulama.hata ? ` · ${uygulama.hata} hata` : ''}
             </p>
           )}
+          {!!uygulama?.atlananlar?.length && <AtlananCagrilar cagrilar={uygulama.atlananlar} cagriAc={cagriAc} />}
         </div>
         <button className="dugme" disabled={mesgul || uygulama?.durum === 'calisiyor'}
           onClick={() => yap(async () => setUygulama(await listeleriUygula()))}>
@@ -205,6 +205,40 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
         </button>
       </div>
     </div>
+  )
+}
+
+/** Uygula'nın dokunmadığı incelenmiş çağrılar: tek tek açılır ya da yeniden flag'lenir (incelemeler korunur). */
+function AtlananCagrilar({ cagrilar, cagriAc }: {
+  cagrilar: { cagri_id: string; dosya: string }[]; cagriAc: (id: string, dosya: string) => void
+}) {
+  const [sonuc, setSonuc] = useState<Record<string, string>>({})
+  async function flagle(id: string) {
+    setSonuc((x) => ({ ...x, [id]: '…' }))
+    try {
+      const { ozet } = await yenidenFlagle(id)
+      setSonuc((x) => ({ ...x, [id]: `${ozet.eklenen} eklendi, ${ozet.kalkan} kalktı` }))
+    } catch (e) {
+      setSonuc((x) => ({ ...x, [id]: e instanceof Error ? e.message : String(e) }))
+    }
+  }
+  return (
+    <details className="atlananlar kucuk">
+      <summary>{cagrilar.length} incelenmiş çağrı atlandı — göster</summary>
+      <p className="soluk">
+        Bunlarda biri ✓ / ✗ ya da düzeltme yapmış; toplu işlem onlara dokunmaz. Listeyi bu çağrılara da uygulamak
+        istersen tek tek “Yeniden flag'le”ye bas: insan düzeltmeleri korunur, yalnız liste flag'leri güncellenir.
+      </p>
+      <ul>
+        {cagrilar.map((c) => (
+          <li key={c.cagri_id}>
+            <button className="metin-dugme" onClick={() => cagriAc(c.cagri_id, c.dosya)} title="Çağrıyı aç">{c.dosya}</button>
+            <button className="mini" disabled={sonuc[c.cagri_id] === '…'} onClick={() => void flagle(c.cagri_id)}>Yeniden flag'le</button>
+            {sonuc[c.cagri_id] && <span className="soluk">{sonuc[c.cagri_id]}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

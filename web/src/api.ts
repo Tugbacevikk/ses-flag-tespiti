@@ -302,6 +302,7 @@ export interface UygulamaDurumu {
   kalkan?: number
   hata?: number
   atlanan_incelenmis?: number
+  atlananlar?: { cagri_id: string; dosya: string }[] // incelenmiş olduğu için atlanan çağrılar
   mesaj?: string
 }
 
