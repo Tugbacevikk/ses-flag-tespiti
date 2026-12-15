@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 sys.path.insert(0, str(Path(__file__).parent))
-from flagapi.anlam import AnlamBulucu, bilou_araligi, olasiliklar  # noqa: E402
+from flagapi.anlam import AnlamBulucu, bilou_araligi, karar, olasiliklar, sicaklik_oku  # noqa: E402
 from flagapi.stt import Kelime  # noqa: E402
 from test_api import SR, SahteStt, bekle, istemci, ses_uret  # noqa: E402,F401
 
@@ -75,11 +75,27 @@ def test_olasiliklar_bicimleri():
     assert olasiliklar({}) == {}
 
 
+def test_karar_yaris_ve_ayri(tmp_path):
+    # "hiçbiri" de yüksekse: ayrı yöntem flag verir, yarış vermez (gerçek çağrıdaki yanlış alarmın kaynağı)
+    o = {"RAKIP": 0.8, "HICBIRI": 0.9}
+    assert karar(o, ["RAKIP"], 0.7, "ayri") == {"RAKIP": 0.8}
+    assert karar(o, ["RAKIP"], 0.7, "yaris") == {}
+    # açık kazanan: yarışta tek tür, payı eşiği geçer
+    r = karar({"RAKIP": 0.95, "KAMPANYA": 0.3, "HICBIRI": 0.05}, ["RAKIP", "KAMPANYA"], 0.7)
+    assert list(r) == ["RAKIP"] and r["RAKIP"] > 0.7
+    # kararsız (iki tür başa baş): eşiği geçen yok
+    assert karar({"A": 0.9, "B": 0.9, "HICBIRI": 0.1}, ["A", "B"], 0.7) == {}
+    # sıcaklık büyüdükçe paylar yumuşar
+    assert karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, sicaklik=1.0) and not karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, sicaklik=5.0)
+    (tmp_path / "calibration.json").write_text('{"classification": {"temperature": 1.7, "platt": {"a": 1}}}')
+    assert sicaklik_oku(str(tmp_path)) == 1.7 and sicaklik_oku(str(tmp_path / "yok")) == 1.0
+
+
 def test_bulucu_kapali_ve_esik(sahte_gliner):
     assert AnlamBulucu(None).bul(["x"], {"R": "r"}) == [{}]  # model verilmemiş: kapalı
     b = AnlamBulucu("sahte/model", esik=0.7)
     sonuc = b.bul(["rakibe gidiyorum", "fatura ne zaman"], {"RAKIP_FIRMA": "başka firmaya geçme"})
-    assert sonuc == [{"RAKIP_FIRMA": 0.95}, {}]
+    assert list(sonuc[0]) == ["RAKIP_FIRMA"] and sonuc[0]["RAKIP_FIRMA"] > 0.9 and sonuc[1] == {}
     assert sahte_gliner.yuklenen == ["sahte/model"]
     b.bul(["rakip"], {"RAKIP_FIRMA": "x"})
     assert sahte_gliner.yuklenen == ["sahte/model"]  # bir kez yüklenir
@@ -113,7 +129,7 @@ def test_anlamdan_bul_analizde(istemci, sahte_gliner):
         # yalnız müşteri cümlesi (temsilcideki "rakip firmaların" aranmaz: tür müşteride)
         assert [(f["metin"], f["konusmaci"], f["model_surumu"]) for f in flagler] == \
             [("artık rakibinize gidiyorum", "MUSTERI", "anlam")]
-        assert flagler[0]["guven"] == pytest.approx(0.95)
+        assert flagler[0]["guven"] > 0.9
         ara = c.get("/api/ara", params={"kaynak": "anlam"}).json()
         assert ara["toplam"] == 1 and ara["sonuclar"][0]["kaynak"] == "anlam"
         assert c.get("/api/ara", params={"kaynak": "model", "tur": "RAKIP_FIRMA"}).json()["toplam"] == 0

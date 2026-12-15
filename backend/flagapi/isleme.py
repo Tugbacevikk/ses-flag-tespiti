@@ -222,7 +222,7 @@ class Isleyici:
                 log.exception("konuşmacı ayırma yüklenemedi; mono kayıtlar tek rol olarak işlenecek")
         from .anlam import AnlamBulucu
 
-        self.anlam = AnlamBulucu(ayarlar.anlam_modeli, ayarlar.anlam_esik)
+        self.anlam = AnlamBulucu(ayarlar.anlam_modeli, ayarlar.anlam_esik, yontem=ayarlar.anlam_yontem)
         self.temsilci_tanima = None
         self._yerel = threading.local()  # iş parçacığı başına ölçüm (birden çok işçi aynı İşleyici'yi paylaşır)
         if ayarlar.temsilci_sesleri and ayarlar.diarizasyon_gomme:

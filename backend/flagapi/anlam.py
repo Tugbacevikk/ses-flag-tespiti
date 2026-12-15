@@ -10,8 +10,11 @@ Model yerelde çalışır; çağrı metni dışarı gitmez (internet yalnız mod
 """
 from __future__ import annotations
 
+import json
 import logging
+import math
 import threading
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -56,11 +59,56 @@ def olasiliklar(sonuc: dict, gorev: str = "tur") -> dict[str, float]:
     return out
 
 
+def sicaklik_oku(model: str) -> float:
+    """Model klasöründeki calibration.json'dan sıcaklık (temperature); yoksa 1. Biçim bilinmediği için adında
+    "temp" geçen ilk sayısal alan alınır."""
+    yol = Path(model) / "calibration.json"
+    if not yol.exists():
+        return 1.0
+
+    def ara(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if "temp" in str(k).lower() and isinstance(v, (int, float)) and v > 0:
+                    return float(v)
+            for v in x.values():
+                if (b := ara(v)) is not None:
+                    return b
+        return None
+
+    try:
+        return ara(json.loads(yol.read_text(encoding="utf-8"))) or 1.0
+    except Exception:  # noqa: BLE001
+        return 1.0
+
+
+def karar(olas: dict[str, float], turler, esik: float, yontem: str = "yaris",
+          sicaklik: float = 1.0) -> dict[str, float]:
+    """Bir cümlenin ham olasılıklarından (türler + HICBIRI) bulunan türler.
+    yaris (varsayılan, model sayfasının önerisi): seçenekler birbiriyle yarışır; olasılıklar logit/sıcaklık ile
+      softmax'a çevrilir, kazanan "hiçbiri" değilse ve payı eşiği geçerse o tür. Cümle başına en çok bir tür.
+    ayri: her tür kendi olasılığıyla eşiğe bakar ("hiçbiri" yarışmaz; gerçek çağrıda yanlış alarmı çok, K-031)."""
+    turler = list(turler)
+    if yontem == "ayri":
+        return {t: round(olas.get(t, 0.0), 3) for t in turler if olas.get(t, 0.0) >= esik}
+    adlar = turler + ["HICBIRI"]
+    lg = [math.log(max(min(olas.get(a, 0.0), 1 - 1e-6), 1e-6) / (1 - max(min(olas.get(a, 0.0), 1 - 1e-6), 1e-6)))
+          / sicaklik for a in adlar]
+    m = max(lg)
+    us = [math.exp(x - m) for x in lg]
+    pay = [u / sum(us) for u in us]
+    en = max(range(len(adlar)), key=lambda i: pay[i])
+    if adlar[en] == "HICBIRI" or pay[en] < esik:
+        return {}
+    return {adlar[en]: round(pay[en], 3)}
+
+
 class AnlamBulucu:
     """Tembel yüklenir (ilk kullanımda); yüklenemezse bir kez uyarır ve kapalı kalır."""
 
-    def __init__(self, model: str | None, esik: float = 0.7, toplu: int = 8):
-        self.model_adi, self.esik, self.toplu = (model or "").strip(), esik, toplu
+    def __init__(self, model: str | None, esik: float = 0.7, toplu: int = 8, yontem: str = "yaris"):
+        self.model_adi, self.esik, self.toplu, self.yontem = (model or "").strip(), esik, toplu, yontem
+        self.sicaklik = sicaklik_oku(self.model_adi) if self.model_adi else 1.0
         self._model = None
         self._hata = False
         self._kilit = threading.Lock()
@@ -76,7 +124,8 @@ class AnlamBulucu:
                     from gliner2 import AutoExtractor
 
                     self._model = AutoExtractor.from_pretrained(self.model_adi, map_location="cpu")
-                    log.info("anlamdan bul açık: %s (eşik %.2f)", self.model_adi, self.esik)
+                    log.info("anlamdan bul açık: %s (eşik %.2f, yöntem %s, sıcaklık %.2f)", self.model_adi,
+                             self.esik, self.yontem, self.sicaklik)
                 except Exception:  # noqa: BLE001 — paket ya da model yoksa sistem anlamsız devam eder
                     self._hata = True
                     log.exception("anlam modeli yüklenemedi (%s); anlamdan bul kapalı. Kurulum: "
@@ -97,8 +146,4 @@ class AnlamBulucu:
             ham = model.batch_extract(cumleler, sema, batch_size=self.toplu, include_confidence=True)
         else:
             ham = [model.extract(c, sema, include_confidence=True) for c in cumleler]
-        out = []
-        for h in ham:
-            o = olasiliklar(h)
-            out.append({t: round(p, 3) for t, p in o.items() if t in tanimlar and p >= self.esik})
-        return out
+        return [karar(olasiliklar(h), tanimlar, self.esik, self.yontem, self.sicaklik) for h in ham]

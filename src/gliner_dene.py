@@ -217,6 +217,45 @@ def gliner_olasiliklari(model, metinler: list[str], tanimlar: dict, toplu: int,
     return [_olasilik(h, tanimlar, soru) for h in ham], sure
 
 
+def rakip_olc(a, satirlar: list[dict], diyalog_sayisi: int) -> None:
+    """Anlamdan bul (K-031) karar yöntemi ve eşiği: yapay gitme/ilgisiz cümleler + doğrulamanın GERÇEK müşteri
+    cümlelerinde "rakip firma" alarm oranı (o cümlelerin çok azında rakip söz konusudur: alarmın çoğu yanlıştır)."""
+    from flagapi.anlam import HICBIRI as HICBIRI_TANIM
+    from flagapi.anlam import SORU, karar, olasiliklar, sicaklik_oku
+    from gliner2 import AutoExtractor
+
+    gl = AutoExtractor.from_pretrained(a.gliner, map_location="cpu")
+    T = sicaklik_oku(a.gliner)
+    tanim = {"RAKIP": RAKIP_TANIM["RAKIP"]}
+    sema = gl.create_schema().classification("tur", {**tanim, "HICBIRI": HICBIRI_TANIM}, multi_label=True,
+                                             cls_threshold=0.0, prompt=SORU)
+    gercek = [" ".join(s["tokenler"]) for s in satirlar]
+    metinler = GITME + ILGISIZ + gercek
+    bas = time.perf_counter()
+    ham = [olasiliklar(h) for h in gl.batch_extract(metinler, sema, batch_size=a.toplu, include_confidence=True)]
+    ms = 1000 * (time.perf_counter() - bas) / len(metinler)
+    ng, ni = len(GITME), len(ILGISIZ)
+    esikler = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
+    s = ["# Anlamdan bul: \"rakip firma\" karar yöntemi ve eşik (doğrulama, işlemci)", "",
+         f"- GLiNER: `{a.gliner}` · calibration.json sıcaklığı: {T:.2f} · cümle başına ~{ms:.0f} ms",
+         f"- Yapay: {ng} gitme + {ni} ilgisiz cümle. Gerçek: doğrulamadaki {len(gercek)} müşteri cümlesi "
+         f"({diyalog_sayisi} diyalog); bunların çok azında rakip firmadan söz edilir, alarmın çoğu yanlış alarmdır.",
+         "- **ayri**: tür kendi olasılığıyla (şu anki davranış) · **yaris**: tür ile \"hiçbiri\" yarışır (model sayfasının önerisi)",
+         "", "| Yöntem | Eşik | Yakalanan gitme | Yanlış alarm (ilgisiz) | Gerçek cümlede alarm | Oran |",
+         "| --- | --- | --- | --- | --- | --- |"]
+    for yontem in ("ayri", "yaris"):
+        for e in esikler:
+            k = [bool(karar(o, ["RAKIP"], e, yontem, T)) for o in ham]
+            alarm = sum(k[ng + ni:])
+            s.append(f"| {yontem} | {e} | {sum(k[:ng])} / {ng} | {sum(k[ng:ng + ni])} / {ni} | {alarm} / {len(gercek)} | "
+                     f"%{100 * alarm / max(len(gercek), 1):.1f} |")
+    metin = "\n".join(s) + "\n"
+    print(metin)
+    if a.rapor:
+        Path(a.rapor).write_text(metin, encoding="utf-8")
+        print(f"yazıldı → {a.rapor}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", help="bizim flag modeli: klasör ya da klasör1+klasör2")
@@ -230,6 +269,8 @@ def main() -> None:
     ap.add_argument("--is-parcacigi", type=int, default=0, help="torch iş parçacığı (0 = varsayılan)")
     ap.add_argument("--liste", default="ornek_listeler/gitme_niyeti.txt", help="eş anlamlı testi için kelime listesi")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
+    ap.add_argument("--yalniz-rakip", action="store_true",
+                    help="yalnız 'rakip firma' alarm ölçümü (yarış / ayrı yöntem, eşik taraması); dört tür kıyası atlanır")
     a = ap.parse_args()
 
     import torch
@@ -244,6 +285,10 @@ def main() -> None:
     cumle_per_cagri = len(satirlar) / max(len(diyalog), 1)
     gercek = [cumle_turleri(s["etiketler"]) for s in satirlar]
     print(f"{len(satirlar)} doğrulama müşteri cümlesi, {len(diyalog)} diyalog")
+
+    if a.yalniz_rakip:
+        rakip_olc(a, satirlar, len(diyalog))
+        return
 
     # bizim model (eşikleri klasördeki esikler.json / toplu_esikler.json'dan)
     bizim = model_ac(a.model, onnx=a.onnx or None)

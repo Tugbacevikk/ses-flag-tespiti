@@ -168,6 +168,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
 | `ANLAM_MODELI` | boş (kapalı) | anlamdan bul modeli: klasör ya da `sevket09/GLiNER2.5-Decide-TR`; `requirements-anlam.txt` gerekir |
 | `ANLAM_ESIK` | `0.7` | anlamdan bulunan flag için en düşük olasılık (düşürünce daha çok bulur, daha çok yanlış alarm) |
+| `ANLAM_YONTEM` | `yaris` | `yaris`: türler ve "hiçbiri" yarışır (model sayfasının önerisi, calibration.json sıcaklığıyla) · `ayri`: her tür kendi olasılığıyla (gerçek çağrıda yanlış alarmı çok) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |

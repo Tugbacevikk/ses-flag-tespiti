@@ -96,6 +96,8 @@ class Ayarlar:
     # Kurulum: pip install -r backend/requirements-anlam.txt. ANLAM_ESIK: flag eklenecek en düşük olasılık.
     anlam_modeli: str | None = field(default_factory=lambda: os.getenv("ANLAM_MODELI") or None)
     anlam_esik: float = field(default_factory=lambda: float(os.getenv("ANLAM_ESIK", "0.7")))
+    # yaris: seçenekler ve "hiçbiri" yarışır (varsayılan); ayri: her tür kendi olasılığıyla (yanlış alarmı çok)
+    anlam_yontem: str = field(default_factory=lambda: os.getenv("ANLAM_YONTEM", "yaris"))
     dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.5")))
     stt_dusuk_guven: float = field(default_factory=lambda: float(os.getenv("STT_DUSUK_GUVEN", "0.5")))
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
