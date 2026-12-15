@@ -8,6 +8,8 @@ Veri: Common Voice 17 Türkçe (düzeltilmiş sürüm, CC0) — https://huggingf
   Gerçek insan sesi; her örnek eğitim sırasında HER SEFERİNDE farklı bozulur (ses_uret.telefon_boz: G.711 8 kHz hat,
   gürültü, kırpılma, uğultu, arkada başka konuşma). mihu çıktıları KULLANILMAZ (mihu lisansı: çıktıları ses modeli
   eğitmek için kullanılamaz). Gerçek çağrı kayıtları da eğitime girmez (yalnız yerel ölçüm: whisper_olc.py).
+  Ek gerçek ses: YODAS (--yodas-paket) ve ISSAI Turkish Speech Corpus (--issai-saat; dev/test bölümü ve CV
+  doğrulama/test cümleleriyle aynı metinler alınmaz). MediaSpeech yalnız ölçümdür, eğitime KATILMAZ.
 
 Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek, hızlı) → sonunda modele katılır (merge).
   4 GB ekran kartında (RTX 3050 Ti) large-v3-turbo + LoRA ancak --batch 1 ile sığar ve yavaştır;
@@ -18,6 +20,10 @@ Yöntem: varsayılan LoRA (modelin küçük ek katmanlarını eğitir: az bellek
     python -u src/whisper_egit.py --adim 3000 --ct2
     # GERÇEK konuşma ekle (YODAS tr000, CC BY 3.0) ve whisper-tel'den devam et:
     python -u src/whisper_egit.py --model <birleşik whisper-tel> --yodas-paket 4 --adim 1500 --cikti modeller/whisper-tel2 --ct2
+    # ISSAI Turkish Speech Corpus (218 sa gerçek ses, MIT) ekle, whisper-tel2'den devam et (arşiv akıştan okunur):
+    python -u src/whisper_egit.py --issai-incele 40      # önce arşiv düzenine bak
+    python -u src/whisper_egit.py --model <birleşik whisper-tel2> --issai-saat 60 --yodas-paket 4 --adim 2000 \
+        --cikti modeller/whisper-tel3 --ct2
     # yerelde 4 GB:  --batch 1 --birikim 16
     # kesilirse aynı komut + --devam
 
@@ -192,6 +198,120 @@ def yodas_oku(paket_sayisi: int, alt_kume: str = "tr000", en_cok_sn: float = 29.
     return out
 
 
+ISSAI_DEPO = "issai/Turkish_Speech_Corpus"
+ISSAI_DOSYA = "ISSAI_TSC_218.tar.gz"
+SES_UZANTI = (".wav", ".flac", ".mp3", ".ogg")
+
+
+def metin_anahtari(metin: str) -> str:
+    """Cümle karşılaştırması için: küçük harf, yalnız harf/rakam, tek boşluk (CV test sızıntısı denetimi)."""
+    import re
+
+    m = metin.replace("I", "ı").replace("İ", "i").lower()
+    return " ".join(re.findall(r"\w+", m))
+
+
+def issai_secilir(kok: str, oran: float, tohum: int) -> bool:
+    """Kayıt kökünün özetine göre sabit seçim (her çalıştırmada aynı alt küme; arşiv sırasından bağımsız)."""
+    import hashlib
+
+    h = int(hashlib.md5(f"{tohum}:{kok}".encode()).hexdigest(), 16) % 10_000 / 10_000
+    return h < oran
+
+
+def issai_test_mi(yol: str) -> bool:
+    """Arşivdeki dev/test bölümleri eğitime alınmaz (klasör adında test/dev/valid geçen yollar)."""
+    parcalar = [p.lower() for p in Path(yol).parts[:-1]]
+    return any(p.startswith(("test", "dev", "valid", "val_")) or p in ("val", "eval") for p in parcalar)
+
+
+def issai_oku(saat: float, oran: float = 0.4, en_cok_sn: float = 29.0, en_az_sn: float = 1.0, tohum: int = 7,
+              dislanan_metinler: set[str] | None = None, incele: int = 0) -> list[dict]:
+    """ISSAI Turkish Speech Corpus (218 sa, MIT / CC BY 4.0) gerçek insan sesi: [{ses: bayt (FLAC), metin}].
+    21 GB arşiv AKIŞTAN okunur, diske yazılmaz. Kayıtların sabit bir oranı (oran) aday olur; toplam süre saat'e
+    ulaşınca durur. Arşivin dev/test klasörleri ve Common Voice doğrulama/test cümleleriyle aynı metinler atılır.
+    incele > 0: yalnız ilk o kadar arşiv üyesinin adını yazdırır (arşiv düzenini görmek için) ve [] döndürür."""
+    import io as _io
+    import tarfile
+
+    import requests
+    import soundfile as sf
+    from huggingface_hub import hf_hub_url
+
+    dislanan_metinler = dislanan_metinler or set()
+    basliklar = {"Authorization": f"Bearer {os.environ['HF_TOKEN']}"} if os.getenv("HF_TOKEN") else {}
+    url = hf_hub_url(ISSAI_DEPO, ISSAI_DOSYA, repo_type="dataset")
+    sesler: dict[str, bytes] = {}
+    metinler: dict[str, str] = {}
+    out: list[dict] = []
+    toplam_sn = 0.0
+    sayac = {"uye": 0, "test": 0, "sizinti": 0, "sure": 0, "bozuk": 0}
+
+    def ekle(kok: str) -> bool:
+        nonlocal toplam_sn
+        metin = " ".join(metinler.pop(kok).split())
+        veri = sesler.pop(kok)
+        if not metin or metin_anahtari(metin) in dislanan_metinler:
+            sayac["sizinti"] += bool(metin)
+            return False
+        try:
+            x, sr = sf.read(_io.BytesIO(veri), dtype="int16", always_2d=True)
+        except Exception:  # noqa: BLE001 — açılamayan ses atlanır
+            sayac["bozuk"] += 1
+            return False
+        sure = len(x) / sr
+        if not en_az_sn <= sure <= en_cok_sn:
+            sayac["sure"] += 1
+            return False
+        b = _io.BytesIO()
+        sf.write(b, x.mean(axis=1).astype("int16") if x.shape[1] > 1 else x[:, 0], sr, format="FLAC")
+        out.append({"ses": b.getvalue(), "metin": metin})
+        toplam_sn += sure
+        return True
+
+    with requests.get(url, headers=basliklar, stream=True, timeout=60) as r:
+        r.raise_for_status()
+        with tarfile.open(fileobj=r.raw, mode="r|gz") as tar:
+            for uye in tar:
+                sayac["uye"] += 1
+                if incele:
+                    print(f"  {'D' if uye.isdir() else 'F'} {uye.name} ({uye.size} B)", flush=True)
+                    if sayac["uye"] >= incele:
+                        return []
+                    continue
+                if not uye.isfile():
+                    continue
+                yol = Path(uye.name)
+                uzanti, kok = yol.suffix.lower(), yol.stem
+                if uzanti not in SES_UZANTI + (".txt",):
+                    continue
+                if issai_test_mi(uye.name):
+                    sayac["test"] += 1
+                    continue
+                if not issai_secilir(kok, oran, tohum):
+                    continue
+                veri = tar.extractfile(uye).read()
+                if uzanti == ".txt":
+                    metinler[kok] = veri.decode("utf-8", errors="replace").strip()
+                else:
+                    sesler[kok] = veri
+                if kok in metinler and kok in sesler:
+                    if ekle(kok) and len(out) % 2000 == 0:
+                        print(f"  ISSAI: {len(out)} kesit, {toplam_sn / 3600:.1f} sa", flush=True)
+                    if toplam_sn >= saat * 3600:
+                        break
+                elif not out and len(sesler) > 5000:  # sesin metni hiç gelmiyor: bellek dolmadan dur
+                    raise SystemExit("ISSAI: 5000 ses okundu ama eşleşen <kök>.txt yok; arşiv düzeni farklı. "
+                                     "Bakmak için: python src/whisper_egit.py --issai-incele 40")
+    print(f"  ISSAI: {len(out)} kesit, {toplam_sn / 3600:.1f} sa · arşiv üyesi {sayac['uye']} · dev/test atlanan "
+          f"{sayac['test']} · CV test/doğrulama ile aynı metin {sayac['sizinti']} · süre dışı {sayac['sure']} · "
+          f"açılamayan {sayac['bozuk']} · eşsiz kalan ses {len(sesler)} / metin {len(metinler)}", flush=True)
+    if not out:
+        raise SystemExit("ISSAI'den kesit alınamadı: arşiv düzeni beklenenden farklı olabilir "
+                         "(<kök>.wav/.flac + <kök>.txt). Düzeni görmek için: --issai-incele 40")
+    return out
+
+
 def bozulmus_ses(ornekler: list[dict], i: int, r: random.Random, g: np.random.Generator,
                  temiz_orani: float, zorluk: str = "karisik") -> np.ndarray:
     """i. örneğin sesi; temiz_orani kadarı bozulmadan, kalanı telefon hattından geçmiş gibi."""
@@ -362,12 +482,20 @@ def main() -> None:
     ap.add_argument("--optim", default="adamw_torch", help="bellek azsa: adamw_bnb_8bit (bitsandbytes)")
     ap.add_argument("--yodas-paket", type=int, default=0,
                     help="GERÇEK konuşma: YODAS tr000'dan bu kadar ses paketi (~1 GB, birkaç bin kesit) ekle; 0 = yok")
+    ap.add_argument("--issai-saat", type=float, default=0,
+                    help="ISSAI Turkish Speech Corpus'tan eklenecek gerçek konuşma (saat; 0 = yok). Akıştan okunur")
+    ap.add_argument("--issai-oran", type=float, default=0.4,
+                    help="ISSAI kayıtlarının aday olan payı (sabit, kök adına göre); saat dolunca durur")
+    ap.add_argument("--issai-incele", type=int, default=0, help="ISSAI arşivinin ilk N üyesinin adını yazdır ve çık")
     ap.add_argument("--tohum", type=int, default=7)
     ap.add_argument("--dislanan-yaz", action="store_true",
                     help="test videolarının kimliklerini degerlendirme/stt_gercek_videolar.txt'ye yaz ve çık")
     a = ap.parse_args()
     if a.dislanan_yaz:
         print(f"{dislanan_yaz()} video → {DISLANAN_DOSYA}")
+        return
+    if a.issai_incele:
+        issai_oku(0, incele=a.issai_incele)
         return
     if a.yodas_paket and not dislanan_videolar():
         raise SystemExit("YODAS eğitimi için test videoları listesi yok (degerlendirme/stt_gercek_videolar.txt): "
@@ -387,6 +515,12 @@ def main() -> None:
         print(f"YODAS gerçek konuşma: {len(yodas)} kesit (test videoları dışlandı)", flush=True)
         egitim += yodas
     dogrulama = cv_oku(cv_indir("validation"), en_cok=a.dogrulama_adet)
+    if a.issai_saat:
+        # CV doğrulama/test cümleleri ISSAI'de de geçebilir: aynı metinli kayıtlar eğitime alınmaz (ölçüm sızmasın)
+        dislanan = {metin_anahtari(o["metin"]) for b in ("validation", "test") for o in cv_oku(cv_indir(b))}
+        issai = issai_oku(a.issai_saat, a.issai_oran, tohum=a.tohum, dislanan_metinler=dislanan)
+        print(f"ISSAI gerçek konuşma: {len(issai)} kesit (dev/test ve CV test cümleleri dışlandı)", flush=True)
+        egitim += issai
     print(f"eğitim {len(egitim)} · doğrulama {len(dogrulama)} örnek", flush=True)
 
     model, islemci = model_hazirla(a.model, a.yontem, a.lora_r, cuda, katman=a.ogrenci_katman)

@@ -22,12 +22,19 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 |---|---|---|
 | Common Voice 17 Türkçe (düzeltilmiş sürüm) — Whisper telefon ince ayarı | https://huggingface.co/datasets/ysdede/commonvoice_17_tr_fixed (Mozilla Common Voice) | CC0-1.0 · veri yeniden paylaşılmaz, konuşmacı kimliği aranmaz |
 | YODAS (Türkçe altyazı + ses) | https://huggingface.co/datasets/espnet/yodas | CC BY 3.0 |
+| ISSAI Turkish Speech Corpus (TSC) — Whisper ince ayarında gerçek insan sesi (`--issai-saat`) | https://huggingface.co/datasets/issai/Turkish_Speech_Corpus · Mussakhojayeva vd., "Multilingual Speech Recognition for Turkic Languages", Information 2023 | MIT (Hugging Face) / CC BY 4.0 (ISSAI) |
 | Türkçe Vikipedi (dil modeli ön eğitim metni) | https://huggingface.co/datasets/wikimedia/wikipedia | CC BY-SA 4.0 |
 | nanelimon şikâyet metinleri | https://huggingface.co/datasets/nanelimon/complaint-classification-dataset | Apache-2.0 |
 | OffensEval-TR 2020 | https://huggingface.co/datasets/stefan-it/offenseval2020_tr | CC BY 2.0 |
 | Yapay diyaloglar ve etiketler | Gemini API ile üretildi | Google Gemini API kullanım şartları |
 | Ek küfür listesi (`backend/kufur_listesi.txt`, uyarlanmış) | https://github.com/ooguz/turkce-kufur-karaliste | CC BY-SA 4.0 (uyarlanan dosya da) |
 | Örnek veri sesleri (Release ornek-veri-v1) | Seslen TTS sesleri, https://huggingface.co/seslen-tr | CC BY-SA 4.0 |
+
+## Yalnız ölçümde kullanılan veriler (eğitime girmez)
+
+| Veri | Kaynak | Lisans |
+|---|---|---|
+| MediaSpeech Türkçe — bağımsız ses tanıma testi (`whisper_olc.py --gercek`) | https://www.openslr.org/108/ (NTR Lab) | CC BY 4.0 |
 
 Kendi dil modelimiz (`modeller/kendi-dil-modeli`) yukarıdaki verilerin metinleriyle sıfırdan eğitilmiştir; hazır model
 ağırlığı içermez.
