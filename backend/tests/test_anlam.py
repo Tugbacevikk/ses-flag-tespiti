@@ -81,19 +81,20 @@ def test_karar_yaris_ve_ayri(tmp_path):
     assert karar(o, ["RAKIP"], 0.7, "ayri") == {"RAKIP": 0.8}
     assert karar(o, ["RAKIP"], 0.7, "yaris") == {}
     # açık kazanan: yarışta tek tür, payı eşiği geçer
-    r = karar({"RAKIP": 0.95, "KAMPANYA": 0.3, "HICBIRI": 0.05}, ["RAKIP", "KAMPANYA"], 0.7)
+    r = karar({"RAKIP": 0.95, "KAMPANYA": 0.3, "HICBIRI": 0.05}, ["RAKIP", "KAMPANYA"], 0.7, "yaris")
     assert list(r) == ["RAKIP"] and r["RAKIP"] > 0.7
     # kararsız (iki tür başa baş): eşiği geçen yok
-    assert karar({"A": 0.9, "B": 0.9, "HICBIRI": 0.1}, ["A", "B"], 0.7) == {}
+    assert karar({"A": 0.9, "B": 0.9, "HICBIRI": 0.1}, ["A", "B"], 0.7, "yaris") == {}
     # sıcaklık büyüdükçe paylar yumuşar
-    assert karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, sicaklik=1.0) and not karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, sicaklik=5.0)
+    assert karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, "yaris", 1.0) and not karar({"A": 0.9, "HICBIRI": 0.3}, ["A"], 0.9, "yaris", 5.0)
+    assert karar({"A": 0.95, "B": 0.5}, ["A", "B"], 0.9) == {"A": 0.95}  # varsayılan: ayri
     (tmp_path / "calibration.json").write_text('{"classification": {"temperature": 1.7, "platt": {"a": 1}}}')
     assert sicaklik_oku(str(tmp_path)) == 1.7 and sicaklik_oku(str(tmp_path / "yok")) == 1.0
 
 
 def test_bulucu_kapali_ve_esik(sahte_gliner):
     assert AnlamBulucu(None).bul(["x"], {"R": "r"}) == [{}]  # model verilmemiş: kapalı
-    b = AnlamBulucu("sahte/model", esik=0.7)
+    b = AnlamBulucu("sahte/model", esik=0.7, yontem="yaris")
     sonuc = b.bul(["rakibe gidiyorum", "fatura ne zaman"], {"RAKIP_FIRMA": "başka firmaya geçme"})
     assert list(sonuc[0]) == ["RAKIP_FIRMA"] and sonuc[0]["RAKIP_FIRMA"] > 0.9 and sonuc[1] == {}
     assert sahte_gliner.yuklenen == ["sahte/model"]

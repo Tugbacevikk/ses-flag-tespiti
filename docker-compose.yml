@@ -67,7 +67,8 @@ services:
       KONUSMACI_METIN_DIR: /modeller/konusmaci-metin
       # anlamdan bul (K-031, isteğe bağlı): imaj ANLAM=1 ile kurulmalı; model /modeller altında (internetsiz)
       ANLAM_MODELI: ${ANLAM_MODELI:-}
-      ANLAM_ESIK: ${ANLAM_ESIK:-0.7}
+      ANLAM_ESIK: ${ANLAM_ESIK:-0.9}
+      ANLAM_YONTEM: ${ANLAM_YONTEM:-ayri}
     volumes:
       - ${MODELLER_DIR:?MODELLER_DIR .env içinde tanımlanmalı}:/modeller:ro
       - sesler:/veri/sesler

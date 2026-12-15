@@ -167,8 +167,8 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `DIARIZASYON_KISI` | `0` | mono kayıtta konuşmacı sayısı; `2` aynı doğrulukta 2 kat hızlı |
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
 | `ANLAM_MODELI` | boş (kapalı) | anlamdan bul modeli: klasör ya da `sevket09/GLiNER2.5-Decide-TR`; `requirements-anlam.txt` gerekir |
-| `ANLAM_ESIK` | `0.7` | anlamdan bulunan flag için en düşük olasılık (düşürünce daha çok bulur, daha çok yanlış alarm) |
-| `ANLAM_YONTEM` | `yaris` | `yaris`: türler ve "hiçbiri" yarışır (model sayfasının önerisi, calibration.json sıcaklığıyla) · `ayri`: her tür kendi olasılığıyla (gerçek çağrıda yanlış alarmı çok) |
+| `ANLAM_ESIK` | `0.9` | anlamdan bulunan flag için en düşük olasılık (düşürünce daha çok bulur, daha çok yanlış alarm; [docs/gliner_rakip.md](docs/gliner_rakip.md)) |
+| `ANLAM_YONTEM` | `ayri` | `ayri`: her tür kendi olasılığıyla · `yaris`: türler ve "hiçbiri" yarışır (doğrulamada daha çok alarm verdi) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |

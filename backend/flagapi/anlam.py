@@ -82,12 +82,13 @@ def sicaklik_oku(model: str) -> float:
         return 1.0
 
 
-def karar(olas: dict[str, float], turler, esik: float, yontem: str = "yaris",
+def karar(olas: dict[str, float], turler, esik: float, yontem: str = "ayri",
           sicaklik: float = 1.0) -> dict[str, float]:
     """Bir cümlenin ham olasılıklarından (türler + HICBIRI) bulunan türler.
-    yaris (varsayılan, model sayfasının önerisi): seçenekler birbiriyle yarışır; olasılıklar logit/sıcaklık ile
-      softmax'a çevrilir, kazanan "hiçbiri" değilse ve payı eşiği geçerse o tür. Cümle başına en çok bir tür.
-    ayri: her tür kendi olasılığıyla eşiğe bakar ("hiçbiri" yarışmaz; gerçek çağrıda yanlış alarmı çok, K-031)."""
+    ayri (varsayılan): her tür kendi olasılığıyla eşiğe bakar.
+    yaris (model sayfasının önerisi): seçenekler birbiriyle yarışır; olasılıklar logit/sıcaklık ile softmax'a
+      çevrilir, kazanan "hiçbiri" değilse ve payı eşiği geçerse o tür. Doğrulamada aynı yakalamada daha çok alarm
+      verdi (model "hiçbiri"ye düşük olasılık veriyor), bu yüzden varsayılan değil (K-031, docs/gliner_rakip.md)."""
     turler = list(turler)
     if yontem == "ayri":
         return {t: round(olas.get(t, 0.0), 3) for t in turler if olas.get(t, 0.0) >= esik}
@@ -106,7 +107,7 @@ def karar(olas: dict[str, float], turler, esik: float, yontem: str = "yaris",
 class AnlamBulucu:
     """Tembel yüklenir (ilk kullanımda); yüklenemezse bir kez uyarır ve kapalı kalır."""
 
-    def __init__(self, model: str | None, esik: float = 0.7, toplu: int = 8, yontem: str = "yaris"):
+    def __init__(self, model: str | None, esik: float = 0.9, toplu: int = 8, yontem: str = "ayri"):
         self.model_adi, self.esik, self.toplu, self.yontem = (model or "").strip(), esik, toplu, yontem
         self.sicaklik = sicaklik_oku(self.model_adi) if self.model_adi else 1.0
         self._model = None

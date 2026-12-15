@@ -233,4 +233,11 @@ alarm oranına göre seçilir. Ayrı evet/hayır sorusu biçimi bu iş için zay
 Uygulama (15.12.2026): `backend/flagapi/anlam.py`; tür tablosunda `tanim` alanı; `ANLAM_MODELI` boşsa ya da gliner2
 kurulu değilse kapalı (Docker imajı `ANLAM=1` ile kurulursa torch + gliner2 eklenir, ~1 GB). Flag, cümlenin etiketsiz
 en uzun bölümüne konur (diğer türlerin flag'ine dokunmaz), kaynağı `anlam`, güveni modelin olasılığıdır; varsayılan
-eşik 0,7 (`ANLAM_ESIK`).
+eşik 0,7 (`ANLAM_ESIK`; sonra 0,9, aşağıya bakın).
+Eşik ve karar yöntemi (15.12.2026): ilk denemede (her tür kendi olasılığıyla, eşik 0,7) yerel veritabanındaki 256
+çağrının 130'unda "rakip firma" alarmı çıktı (290 flag; liste 4). Doğrulamanın 683 gerçek müşteri cümlesinde ölçüldü
+(`docs/gliner_rakip.md`): "hiçbiri"yle yarıştırma (model sayfasının önerisi) aynı yakalamada daha çok alarm verdi
+(model "hiçbiri"ye düşük olasılık veriyor). Seçilen: `ayri`, eşik **0,9** → yapay gitme 20/30, ilgisiz 1/30, gerçek
+cümlede %5,1 alarm (0,7'de %12,9). Gerçek cümlelerdeki alarmların bir kısmı doğru olabilir (iptal çağrılarında
+"başka operatöre geçeceğim" sık); kesinlik arayüzde elle bakılarak ölçülmeli. Sınır: hazır modelle bu iş kesin değil;
+anlam flag'leri "kontrol edin" diye gösterilir, onaylananlar zamanla eğitim verisine döner.
