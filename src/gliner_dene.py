@@ -3,7 +3,7 @@ Yol haritası Aşama 2. test3 KULLANILMAZ: cümleler ilk modelin bolum.json'unda
 
     pip install gliner2
     python src/gliner_dene.py modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f \\
-        --gliner <hf-kimliği-ya-da-klasör> --rapor docs/gliner_deneme.md
+        --gliner sevket09/GLiNER2.5-Decide-TR --rapor docs/gliner_deneme.md
 
 Ölçülenler (hepsi yalnız işlemcide):
   1. Cümle düzeyi kıyas: her müşteri cümlesinde "hangi türler var?" (ŞİKAYET / İPTAL / KÜFÜR / İADE).
@@ -175,15 +175,46 @@ def dogrulama_cumleleri(model_adi: str, veri: list[str] | None, en_cok: int) -> 
     return satirlar
 
 
-def gliner_olasiliklari(model, metinler: list[str], tanimlar: dict, toplu: int) -> tuple[list[dict], float]:
-    gorev = {"tur": {"labels": tanimlar, "multi_label": True, "cls_threshold": 0.0}}
-    bas = time.perf_counter()
-    if hasattr(model, "batch_classify_text"):
-        ham = model.batch_classify_text(metinler, gorev, batch_size=toplu, include_confidence=True)
+HICBIRI = {"HICBIRI": "Bunların hiçbiri yok: sıradan bir soru, bilgi verme, onay ya da teşekkür"}
+SORU_COKLU = "Müşterinin bu cümlesinde hangileri var?"
+
+
+def _sema(model, tanimlar: dict, soru: str):
+    """soru = "coklu": tek soruda çok etiket (+ "hiçbiri"); "evet-hayir": her tür için ayrı evet/hayır sorusu
+    (aynı şemada, tek geçişte). Model sayfasının önerisi: sınırları açık tanımlar, "hiçbiri" seçeneği, eşik 0."""
+    sema = model.create_schema()
+    if soru == "coklu":
+        sema = sema.classification("tur", {**tanimlar, **HICBIRI}, multi_label=True, cls_threshold=0.0,
+                                   prompt=SORU_COKLU)
     else:
-        ham = [model.classify_text(m, gorev, include_confidence=True) for m in metinler]
+        for t, tanim in tanimlar.items():
+            sema = sema.classification(t, {"yes": tanim, "no": "Hayır, bu cümlede böyle bir şey yok"},
+                                       multi_label=True, cls_threshold=0.0, prompt=f"{tanim} mu?")
+    return sema
+
+
+def _olasilik(sonuc: dict, tanimlar: dict, soru: str) -> dict[str, float]:
+    if soru == "coklu":
+        o = sonuc_olasiliklari(sonuc, "tur")
+        return {t: o.get(t, 0.0) for t in tanimlar}
+    out = {}
+    for t in tanimlar:
+        o = sonuc_olasiliklari(sonuc, t)
+        evet, hayir = o.get("yes", 0.0), o.get("no", 0.0)
+        out[t] = evet / (evet + hayir) if evet + hayir else 0.0
+    return out
+
+
+def gliner_olasiliklari(model, metinler: list[str], tanimlar: dict, toplu: int,
+                        soru: str = "coklu") -> tuple[list[dict], float]:
+    sema = _sema(model, tanimlar, soru)
+    bas = time.perf_counter()
+    if len(metinler) > 1 and hasattr(model, "batch_extract"):
+        ham = model.batch_extract(metinler, sema, batch_size=toplu, include_confidence=True)
+    else:
+        ham = [model.extract(m, sema, include_confidence=True) for m in metinler]
     sure = time.perf_counter() - bas
-    return [sonuc_olasiliklari(h, "tur") for h in ham], sure
+    return [_olasilik(h, tanimlar, soru) for h in ham], sure
 
 
 def main() -> None:
@@ -194,13 +225,15 @@ def main() -> None:
     ap.add_argument("--onnx", default="model-int8.onnx")
     ap.add_argument("--en-cok", type=int, default=0, help="en çok kaç doğrulama cümlesi (0 = hepsi)")
     ap.add_argument("--toplu", type=int, default=8, help="GLiNER toplu işleme boyu")
+    ap.add_argument("--soru", choices=["coklu", "evet-hayir", "ikisi"], default="ikisi",
+                    help="coklu: tek soruda tüm türler; evet-hayir: her tür için ayrı soru; ikisi: ikisini de ölç")
     ap.add_argument("--is-parcacigi", type=int, default=0, help="torch iş parçacığı (0 = varsayılan)")
     ap.add_argument("--liste", default="ornek_listeler/gitme_niyeti.txt", help="eş anlamlı testi için kelime listesi")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
 
     import torch
-    from gliner2 import GLiNER2
+    from gliner2 import AutoExtractor
     from tahmin import model_ac
 
     if a.is_parcacigi:
@@ -223,62 +256,68 @@ def main() -> None:
     bizim_tahmin = [cumle_turleri(e) for e in bizim.coz(cumleler, olas)]
     bizim_skor = cumle_skoru(gercek, bizim_tahmin)
 
-    # GLiNER
-    gl = GLiNER2.from_pretrained(a.gliner, map_location="cpu")
+    # GLiNER: her soru biçimi için ayrı ölçüm
+    gl = AutoExtractor.from_pretrained(a.gliner, map_location="cpu")
     metinler = [" ".join(s["tokenler"]) for s in satirlar]
-    gl_olas, gl_sure = gliner_olasiliklari(gl, metinler, TANIMLAR, a.toplu)
-    tek_sure = []
-    for m in metinler[: min(30, len(metinler))]:  # toplu olmadan, tek tek (canlı kullanıma yakın)
-        b = time.perf_counter()
-        gliner_olasiliklari(gl, [m], TANIMLAR, 1)
-        tek_sure.append(time.perf_counter() - b)
-    gl_skorlar = {}
-    for e in ESIKLER:
-        tahmin = [{t for t, p in o.items() if p >= e} for o in gl_olas]
-        gl_skorlar[e] = cumle_skoru(gercek, tahmin)
-    en_iyi_esik = max(ESIKLER, key=lambda e: statistics.mean(gl_skorlar[e][t]["f1"] for t in TURLER))
-    gl_skor = gl_skorlar[en_iyi_esik]
-
-    # eş anlamlı testi
     ifadeler = [x.strip() for x in Path(a.liste).read_text(encoding="utf-8").splitlines() if x.strip()]
     liste_gitme = sum(liste_yakalar(ifadeler, c) for c in GITME)
     liste_ilgisiz = sum(liste_yakalar(ifadeler, c) for c in ILGISIZ)
-    r_olas, _ = gliner_olasiliklari(gl, GITME + ILGISIZ, RAKIP_TANIM, a.toplu)
-    rakip = {}
-    for e in ESIKLER:
-        evet = [o.get("RAKIP", 0.0) >= e for o in r_olas]
-        rakip[e] = (sum(evet[: len(GITME)]), sum(evet[len(GITME):]))
+    bicimler = ["coklu", "evet-hayir"] if a.soru == "ikisi" else [a.soru]
+    sonuc = {}
+    for bicim in bicimler:
+        print(f"GLiNER ({bicim}) ölçülüyor…", flush=True)
+        gl_olas, gl_sure = gliner_olasiliklari(gl, metinler, TANIMLAR, a.toplu, bicim)
+        tek_sure = []
+        for m in metinler[: min(30, len(metinler))]:  # toplu olmadan, tek tek (canlı kullanıma yakın)
+            b = time.perf_counter()
+            gliner_olasiliklari(gl, [m], TANIMLAR, 1, bicim)
+            tek_sure.append(time.perf_counter() - b)
+        skorlar = {e: cumle_skoru(gercek, [{t for t, p in o.items() if p >= e} for o in gl_olas]) for e in ESIKLER}
+        esik = max(ESIKLER, key=lambda e: statistics.mean(skorlar[e][t]["f1"] for t in TURLER))
+        r_olas, _ = gliner_olasiliklari(gl, GITME + ILGISIZ, RAKIP_TANIM, a.toplu, bicim)
+        rakip = {}
+        for e in ESIKLER:
+            evet = [o.get("RAKIP", 0.0) >= e for o in r_olas]
+            rakip[e] = (sum(evet[: len(GITME)]), sum(evet[len(GITME):]))
+        sonuc[bicim] = {"skorlar": skorlar, "esik": esik, "rakip": rakip,
+                        "ms": 1000 * gl_sure / len(metinler), "ms_tek": 1000 * statistics.mean(tek_sure)}
 
     # rapor (yalnız sayılar)
-    ms_gl = 1000 * gl_sure / len(metinler)
-    ms_tek = 1000 * statistics.mean(tek_sure)
     ms_biz = 1000 * bizim_sure / len(metinler)
     s = ["# GLiNER2.5-Decide-TR denemesi (doğrulama seti, işlemci)", "",
          f"- Bizim model: `{Path(a.model.split('+')[0]).name}{'+…' if '+' in a.model else ''}` · GLiNER: `{a.gliner}`",
-         f"- {len(satirlar)} müşteri cümlesi, {len(diyalog)} diyalog (çağrı başına ~{cumle_per_cagri:.1f} müşteri cümlesi). test3 kullanılmadı.",
-         f"- GLiNER eşiği doğrulamada seçildi: **{en_iyi_esik}** (bizim modelin eşikleri de doğrulamada seçilmişti).", "",
-         "## 1. Cümle düzeyi kıyas", "",
-         "| Tür | Gerçek cümle | Bizim P / R / F1 | GLiNER P / R / F1 | Yanlış alarm (bizim / GLiNER) |",
-         "| --- | --- | --- | --- | --- |"]
+         f"- {len(satirlar)} müşteri cümlesi, {len(diyalog)} diyalog (çağrı başına ~{cumle_per_cagri:.1f} müşteri cümlesi). "
+         "test3 kullanılmadı.",
+         "- Soru biçimleri: **coklu** = tek soruda tüm türler (+ \"hiçbiri\"); **evet-hayir** = her tür için ayrı soru.",
+         "- GLiNER eşiği doğrulamada seçildi: " + " · ".join(f"{b} **{v['esik']}**" for b, v in sonuc.items())
+         + " (bizim modelin eşikleri de doğrulamada seçilmişti).", "",
+         "## 1. Cümle düzeyi kıyas (P / R / F1 · yanlış alarm)", "",
+         "| Tür | Gerçek cümle | Bizim | " + " | ".join(f"GLiNER {b}" for b in sonuc) + " |",
+         "| --- | --- | --- | " + " | ".join("---" for _ in sonuc) + " |"]
     for t in TURLER:
-        b, g = bizim_skor[t], gl_skor[t]
-        s.append(f"| {t} | {b['gercek']} | {b['p']:.2f} / {b['r']:.2f} / **{b['f1']:.2f}** | "
-                 f"{g['p']:.2f} / {g['r']:.2f} / **{g['f1']:.2f}** | {b['yanlis']} / {g['yanlis']} |")
-    s += ["", (f"Cümlenin tür kümesini tam doğru bilme: bizim %{100 * bizim_skor['tam_dogru']:.1f} · "
-               f"GLiNER %{100 * gl_skor['tam_dogru']:.1f}"), "",
-          "GLiNER eşik taraması (ortalama F1): " + " · ".join(
-              f"{e}: {statistics.mean(gl_skorlar[e][t]['f1'] for t in TURLER):.2f}" for e in ESIKLER), "",
-          "## 2. Eş anlamlı testi (\"başka firmaya geçme\")", "",
+        b = bizim_skor[t]
+        hucre = [f"{b['p']:.2f} / {b['r']:.2f} / **{b['f1']:.2f}** · {b['yanlis']}"]
+        for v in sonuc.values():
+            g = v["skorlar"][v["esik"]][t]
+            hucre.append(f"{g['p']:.2f} / {g['r']:.2f} / **{g['f1']:.2f}** · {g['yanlis']}")
+        s.append(f"| {t} | {b['gercek']} | " + " | ".join(hucre) + " |")
+    s += ["", "Cümlenin tür kümesini tam doğru bilme: bizim %" + f"{100 * bizim_skor['tam_dogru']:.1f}" + "".join(
+        f" · {b} %{100 * v['skorlar'][v['esik']]['tam_dogru']:.1f}" for b, v in sonuc.items()), ""]
+    for b, v in sonuc.items():
+        s.append(f"Eşik taraması, {b} (ortalama F1): " + " · ".join(
+            f"{e}: {statistics.mean(v['skorlar'][e][t]['f1'] for t in TURLER):.2f}" for e in ESIKLER))
+    s += ["", "## 2. Eş anlamlı testi (\"başka firmaya geçme\")", "",
           f"{len(GITME)} gitme cümlesi (listedeki ifadeler kullanılmadan) + {len(ILGISIZ)} ilgisiz cümle, hepsi yapay.", "",
           "| Yöntem | Yakalanan gitme | Yanlış alarm (ilgisiz) |", "| --- | --- | --- |",
           f"| Kelime listesi ({len(ifadeler)} ifade) | {liste_gitme} / {len(GITME)} | {liste_ilgisiz} / {len(ILGISIZ)} |"]
-    for e in ESIKLER:
-        s.append(f"| GLiNER, eşik {e} | {rakip[e][0]} / {len(GITME)} | {rakip[e][1]} / {len(ILGISIZ)} |")
-    s += ["", "## 3. Hız (işlemci)", "",
-          f"- Bizim model: cümle başına ~{ms_biz:.1f} ms (toplu)",
-          f"- GLiNER: cümle başına ~{ms_gl:.0f} ms (toplu {a.toplu}), tek tek ~{ms_tek:.0f} ms",
-          f"- Ortalama çağrıya ek süre (GLiNER, toplu): ~{ms_gl * cumle_per_cagri / 1000:.1f} sn",
-          f"- torch iş parçacığı: {torch.get_num_threads()}", ""]
+    for b, v in sonuc.items():
+        for e in ESIKLER:
+            s.append(f"| GLiNER {b}, eşik {e} | {v['rakip'][e][0]} / {len(GITME)} | {v['rakip'][e][1]} / {len(ILGISIZ)} |")
+    s += ["", "## 3. Hız (işlemci)", "", f"- Bizim model: cümle başına ~{ms_biz:.1f} ms (toplu)"]
+    for b, v in sonuc.items():
+        s += [f"- GLiNER {b}: cümle başına ~{v['ms']:.0f} ms (toplu {a.toplu}), tek tek ~{v['ms_tek']:.0f} ms; "
+              f"ortalama çağrıya ek ~{v['ms'] * cumle_per_cagri / 1000:.1f} sn"]
+    s += [f"- torch iş parçacığı: {torch.get_num_threads()}", ""]
     metin = "\n".join(s)
     print(metin)
     if a.rapor:
