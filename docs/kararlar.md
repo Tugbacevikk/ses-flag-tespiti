@@ -219,3 +219,14 @@ Aynı ölçüm koşullarında (beam 5) WER sonuçları: CV temiz %11,8 → %13,3
 konuşmadır; gerçek konuşma ölçümü belirleyicidir ve karar kuralı (gerçek konuşmada belirgin düşüş, okunmuş cümlede
 en çok 2 puan kötüleşme) sağlanmıştır. Varsayılan model `whisper-tel2-ct2` (Release `modeller-v3`); yoksa
 `whisper-tel-ct2`'ye, o da yoksa `large-v3-turbo`'ya düşer.
+
+## K-031 GLiNER2.5-Decide-TR: ana türlerde hayır, özel türlerde "anlamdan bul" (15.12.2026)
+
+Hazır karar modeli `sevket09/GLiNER2.5-Decide-TR` (Apache-2.0, 0,3B, mDeBERTa) doğrulama setinde (683 müşteri cümlesi,
+test3 kullanılmadan) bizim modelle cümle düzeyinde kıyaslandı (`docs/gliner_deneme.md`). Ana dört türde bizim model
+her türde daha iyi (ortalama F1 ~0,88'e karşı ~0,64; küfürde yanlış alarm 1'e karşı 81): ana türler bizim modelde kalır.
+Kelime listesinde olmayan "başka firmaya geçme" söyleyişlerinde ise liste 0/30, GLiNER (tek soru + "hiçbiri") 26–30/30
+yakaladı, ilgisiz 30 cümlede 3–4 yanlış alarm. Karar: GLiNER yalnız **tanımı yazılmış özel türler** için, yalnız
+müşteri cümlelerinde, ayrı bir "anlam" kaynağı olarak eklenecek (Aşama 3); bulduğu flag kelime listesi ve modelden
+ayrı gösterilir ve eşiğin altında kalanlar incelemeye düşer. Eşik, doğrulama setinin gerçek cümlelerindeki yanlış
+alarm oranına göre seçilir. Ayrı evet/hayır sorusu biçimi bu iş için zayıf (6–11/30) ve iki kat yavaş: kullanılmaz.
