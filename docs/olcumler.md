@@ -397,3 +397,20 @@ t2h_00011.wav (86 sn, stereo) STT 35,1 sn, toplam 35,5 sn, **RTF 0,41**; 8 flag.
 Docker/WSL'de 0,6–0,7. Kurulumda bulunanlar düzeltildi: Python < 3.11.4'te `tarfile filter` yok (elle güvenli açma),
 Windows'ta sertifika zinciri (certifi), PowerShell 5.1'de `&&` (README'de ayrı satırlar), README'ye `WHISPER_CIHAZ`,
 `WHISPER_IS_PARCACIGI`, `BACKEND_URL`, ffmpeg kurulum ipucu.
+
+## Bağımsız ses tanıma testi: MediaSpeech Türkçe (15.12.2026)
+
+MediaSpeech TR (OpenSLR 108, CC BY 4.0; haber ve program kesitleri, insanların elle yazdığı metin; 2.513 kesit) Whisper
+eğitiminde hiç kullanılmadı, yalnız test içindir. Sabit tohumla seçilen 500 kesit, `--cihaz cpu`, beam 5:
+
+    python src/whisper_olc.py modeller/whisper-tel2-ct2 --adet 0 --gercek data/mediaspeech/TR --gercek-ad mediaspeech \
+        --gercek-adet 500 --cihaz cpu --jiwer
+
+| Model | MediaSpeech WER | Hız (işlemci, i5-11400H) |
+|---|---:|---:|
+| whisper-tel2-ct2 | **%15,4** | 9,2 sn/kesit |
+
+- Kendi WER hesabımız ile standart `jiwer` kütüphanesi aynı sonucu verdi (%15,4 / %15,4).
+- Yorum: haber ve program konuşması temiz ve düzgün; sonuç Common Voice temiz okumaya (%13,3) yakın, gerçek gündelik
+  konuşmadan (%33,7) çok daha iyi. Yani asıl zorluk ses kalitesi değil, gündelik konuşma ve telefon hattı.
+- whisper-tel3 (ISSAI eklenmiş) aynı 500 kesitte bu satırla karşılaştırılacak.

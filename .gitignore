@@ -14,6 +14,7 @@ backend/.env
 data/ses/
 data/yodas/
 data/youtube/
+data/mediaspeech/
 .env
 data/metin/
 data/stt/
