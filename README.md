@@ -222,8 +222,10 @@ setleri repoda: [degerlendirme/](degerlendirme/). Paketlemek: `python src/ornek_
 3. Flag modeli: `src/kural_v4_duzelt.py` (kötüleme → ŞİKAYET) → `src/egit.py --baglam 15 --ek-egitim <şablon v6>`
    (tam komut model klasöründe `egitim_komutu.json`) → `src/onnx_cevir.py` → `src/esik_ayarla.py`.
 4. Whisper: `src/whisper_egit.py --ct2` (Kaggle T4; `--yodas-paket` ile gerçek konuşma).
-5. Ölçüm: `src/karsilastir.py` (metin), `src/whisper_olc.py` (STT), `src/uctan_uca.py` (ses), `src/gercek_olc.py`
-   (arayüzde incelenmiş gerçek çağrılar), `src/konusmaci_olc.py` (konuşmacı).
+5. Ölçüm: `src/karsilastir.py` (metin), `src/whisper_olc.py` (STT; `--gercek` ile MediaSpeech gibi bağımsız set,
+   `--jiwer` ile çapraz kontrol), `src/uctan_uca.py` (ses), `src/gercek_olc.py` (arayüzde incelenmiş gerçek çağrılar),
+   `src/konusmaci_olc.py` (konuşmacı), `src/gliner_dene.py` (hazır karar modeli GLiNER ile doğrulama setinde kıyas;
+   `pip install gliner2`).
 
 Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --help`).
 

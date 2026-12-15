@@ -2,7 +2,9 @@
 
     python src/whisper_olc.py mihu large-v3-turbo modeller/whisper-tel-ct2 --adet 150
     # gerçek çağrılar (yalnız yerel; elle yazılmış doğru metinle): --gercek data/youtube/dogru
-    #   klasörde <ad>.wav + <ad>.txt (doğru metin) çiftleri
+    #   klasörde <ad>.wav (ya da .flac) + <ad>.txt (doğru metin) çiftleri
+    # bağımsız test (MediaSpeech TR, OpenSLR 108): --adet 0 --gercek data/mediaspeech/TR --gercek-ad mediaspeech
+    #   --gercek-adet 500 --jiwer   (jiwer: aynı WER'i standart kütüphaneyle de hesaplar, iki sonuç aynı çıkmalı)
 
 Modeller: "mihu" (şu anki STT), faster-whisper adı (large-v3-turbo) ya da CTranslate2 klasörü (whisper_egit.py --ct2).
 Test sesi: Common Voice Türkçe TEST bölümü (eğitimde görülmez); her örnek iki hâlde ölçülür:
@@ -76,16 +78,21 @@ def test_sesleri(adet: int, tohum: int) -> dict[str, list[tuple[np.ndarray, str]
     return {"temiz": temiz, "telefon": tel}
 
 
-def gercek_sesler(klasor: Path) -> list[tuple[np.ndarray, str]]:
+def gercek_sesler(klasor: Path, adet: int = 0, tohum: int = 11) -> list[tuple[np.ndarray, str]]:
+    """<ad>.txt + <ad>.wav/.flac çiftleri. adet > 0: sabit tohumla rastgele o kadar çift (hep aynı seçim)."""
     import soundfile as sf
 
     from ses_uret import yeniden_ornekle
 
-    out = []
+    ciftler = []
     for txt in sorted(klasor.glob("*.txt")):
-        wav = txt.with_suffix(".wav")
-        if not wav.exists():
-            continue
+        wav = next((txt.with_suffix(u) for u in (".wav", ".flac") if txt.with_suffix(u).exists()), None)
+        if wav is not None:
+            ciftler.append((txt, wav))
+    if adet and adet < len(ciftler):
+        ciftler = sorted(random.Random(tohum).sample(ciftler, adet))
+    out = []
+    for txt, wav in ciftler:
         x, oran = sf.read(str(wav), dtype="float32", always_2d=True)
         out.append((yeniden_ornekle(x.mean(axis=1), oran, SR), txt.read_text(encoding="utf-8")))
     return out
@@ -101,7 +108,8 @@ def uydurma_say(dogru: str, tahmin: str, kelimeler: list[str]) -> int:
 
 
 def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0,
-        izle: list[str] | None = None) -> tuple[float, float, int]:
+        izle: list[str] | None = None, ciftler: list[tuple[str, str]] | None = None) -> tuple[float, float, int]:
+    """ciftler verilirse (normalleştirilmiş doğru, tahmin) metinleri eklenir (jiwer ile çapraz kontrol için)."""
     hata = toplam = uydurma = 0
     sure = 0.0
     for k, (x, dogru) in enumerate(sesler):
@@ -109,6 +117,8 @@ def olc(yaz, sesler: list[tuple[np.ndarray, str]], ornek_goster: int = 0,
         tahmin = yaz(x)
         sure += time.time() - t
         h, n = wer(normal(dogru), normal(tahmin))
+        if ciftler is not None and normal(dogru):
+            ciftler.append((" ".join(normal(dogru)), " ".join(normal(tahmin))))
         hata, toplam = hata + h, toplam + n
         if izle:
             u = uydurma_say(dogru, tahmin, izle)
@@ -124,7 +134,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("modeller", nargs="+")
     ap.add_argument("--adet", type=int, default=150, help="Common Voice test örneği sayısı")
-    ap.add_argument("--gercek", help="<ad>.wav + <ad>.txt klasörü (yalnız yerel)")
+    ap.add_argument("--gercek", help="<ad>.wav/.flac + <ad>.txt klasörü (yalnız yerel)")
+    ap.add_argument("--gercek-ad", default="gerçek", help="tabloda bu koşulun adı (ör. mediaspeech)")
+    ap.add_argument("--gercek-adet", type=int, default=0, help="klasörden en çok kaç çift (0 = hepsi; sabit tohum)")
+    ap.add_argument("--jiwer", action="store_true", help="WER'i jiwer ile de hesapla ve karşılaştır")
     ap.add_argument("--cihaz", default="auto", help="auto | cpu | cuda")
     ap.add_argument("--isin", type=int, default=5, help="Whisper beam (5 doğru, 1–2 hızlı)")
     ap.add_argument("--ornek", type=int, default=2, help="her koşulda kaç örnek metin yazdırılsın")
@@ -134,7 +147,7 @@ def main() -> None:
 
     kosullar = test_sesleri(a.adet, a.tohum) if a.adet else {}
     if a.gercek:
-        kosullar["gerçek"] = gercek_sesler(Path(a.gercek))
+        kosullar[a.gercek_ad] = gercek_sesler(Path(a.gercek), a.gercek_adet, a.tohum)
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
     izle = normal(a.ipucu.replace(",", " ")) if a.ipucu else None
     denemeler = [(ad, None) for ad in a.modeller] + ([(ad, a.ipucu) for ad in a.modeller if ad != "mihu"]
@@ -147,9 +160,16 @@ def main() -> None:
             s = {}
             for kosul, sesler in kosullar.items():
                 print(f"  {kosul} ({len(sesler)} ses)", flush=True)
-                s[kosul] = olc(yaz, sesler, a.ornek if kosul != "gerçek" else 0, izle)
+                ciftler: list[tuple[str, str]] | None = [] if a.jiwer else None
+                s[kosul] = olc(yaz, sesler, a.ornek if kosul != a.gercek_ad else 0, izle, ciftler)
                 ek = f" · uydurma ipucu kelimesi {s[kosul][2]}" if izle else ""
                 print(f"    → WER %{s[kosul][0]:.1f} · {s[kosul][1]:.1f} sn/ses{ek}", flush=True)
+                if ciftler:
+                    import jiwer
+
+                    j = 100 * jiwer.wer([d for d, _ in ciftler], [t for _, t in ciftler])
+                    print(f"    → jiwer WER %{j:.1f} ({'aynı' if abs(j - s[kosul][0]) < 0.05 else 'FARKLI'})",
+                          flush=True)
             sonuc[ad] = s
         except Exception as e:  # noqa: BLE001 — bir model bozuksa diğerlerinin sonucu kaybolmasın
             print(f"  HATA, bu model atlandı: {e}", flush=True)
