@@ -93,6 +93,11 @@ class Katman:
     haric: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
     kimde: dict[str, str] = field(default_factory=dict)
     tanim: dict[str, str] = field(default_factory=dict)  # özel tür → anlam tanımı (anlamdan bul, K-031)
+    ipucu: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)  # özel tür → ipucu kelimeleri
+
+    def ipucu_var(self, tur: str, kelimeler: list[str]) -> bool:
+        """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız ipucu geçen cümle."""
+        return not self.ipucu.get(tur) or bool(ifade_bul(self.ipucu[tur], kelimeler))
 
     @property
     def bos(self) -> bool:
@@ -132,6 +137,26 @@ class Katman:
         return et, eklenen, kalkan - eklenen
 
 
+def ipucu_coz(metin: str | None) -> list[tuple[str, ...]]:
+    """"başka, rakip firma; geçme" → [("baska",), ("rakip", "firma"), ("gecme",)] (virgül, noktalı virgül, satır)."""
+    import re
+
+    out = []
+    for parca in re.split(r"[,;\n]+", metin or ""):
+        n = ifade_normal(parca)
+        if n and tuple(n.split()) not in out:
+            out.append(tuple(n.split()))
+    return out
+
+
+def ipucu_yaz(metin: str | None) -> str | None:
+    """Saklama biçimi: kullanıcının yazdığı parçalar, kırpılmış, ", " ile; boşsa None."""
+    import re
+
+    parcalar = [" ".join(p.split()) for p in re.split(r"[,;\n]+", metin or "") if p.strip()]
+    return ", ".join(dict.fromkeys(parcalar)) or None
+
+
 def katman_yukle(oturum_fabrikasi) -> Katman:
     """Veritabanındaki etkin listeler (her analizde okunur: değişiklik hemen geçerli)."""
     k = Katman()
@@ -139,6 +164,7 @@ def katman_yukle(oturum_fabrikasi) -> Katman:
         ozel = {t.kod: t for t in s.scalars(select(FlagTuruKaydi))}
         k.kimde = {kod: t.kimde for kod, t in ozel.items() if t.aktif}
         k.tanim = {kod: t.tanim.strip() for kod, t in ozel.items() if t.aktif and (t.tanim or "").strip()}
+        k.ipucu = {kod: ipucu_coz(ozel[kod].ipucu) for kod in k.tanim if ipucu_coz(ozel[kod].ipucu)}
         gecerli = set(YERLESIK) | set(k.kimde)
         for x in s.scalars(select(ListeIfadesi)):
             if x.tur not in gecerli:
@@ -158,7 +184,7 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
                 "ara": sayi.get((kod, "ara"), 0), "haric": sayi.get((kod, "haric"), 0)} for kod, b in YERLESIK.items()]
         for t in s.scalars(select(FlagTuruKaydi).order_by(FlagTuruKaydi.olusturma)):
             out.append({"kod": t.kod, "ad": t.ad, "kisa": t.ad[:3].upper(), "kimde": t.kimde, "renk": t.renk,
-                        "yerlesik": False, "aktif": t.aktif, "tanim": t.tanim,
+                        "yerlesik": False, "aktif": t.aktif, "tanim": t.tanim, "ipucu": t.ipucu,
                         "ara": sayi.get((t.kod, "ara"), 0), "haric": sayi.get((t.kod, "haric"), 0)})
     return out
 

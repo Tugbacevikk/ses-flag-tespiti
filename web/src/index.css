@@ -446,6 +446,9 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .liste-iki { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 .anlam-tanim { border: 1px dashed var(--renk); border-radius: 8px; padding: .6rem .8rem; }
 .anlam-tanim p { margin: .2rem 0 .4rem; }
+.anlam-tanim input { width: 100%; box-sizing: border-box; font: inherit; padding: .35rem .5rem; margin-top: .2rem;
+  background: var(--yuzey); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 6px; }
+.anlam-tanim label.kucuk { display: block; margin-top: .5rem; }
 .anlam-tanim textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; padding: .4rem .5rem;
   background: var(--yuzey); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 6px; }
 .anlam-tanim .dugmeler { margin-top: .4rem; display: flex; gap: .4rem; }

@@ -154,3 +154,36 @@ def test_anlam_kapaliyken_tanim_etkisiz(istemci, sahte_gliner):
         assert bekle(c, r["is_id"])["durum"] == "bitti"
         assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
         assert sahte_gliner.yuklenen == []
+
+
+def test_ipucu_coz_ve_yaz():
+    from flagapi.listeler import ipucu_coz, ipucu_yaz
+
+    assert ipucu_coz("Başka, rakip firma; geçme\n başka") == [("baska",), ("rakip", "firma"), ("gecme",)]
+    assert ipucu_yaz(" başka ,rakip  firma;; ") == "başka, rakip firma" and ipucu_yaz("  ") is None
+
+
+class IpucuStt(SahteStt):
+    def yaz(self, ornekler):
+        sn = round(len(ornekler) / SR)
+        metin = {1: "artık rakibinize gidiyorum", 3: "rakibim yok taşınıyorum başka şehre"}
+        kel = metin.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+def test_ipucu_olmayan_cumlede_anlam_flag_yok(istemci, sahte_gliner):
+    # sahte model iki cümleye de yüksek olasılık verir; ipucu "başka" yalnız ikincisinde geçer
+    wav = ses_uret([(0, 0.5, 1.0), (0, 3.5, 3.0)])
+    with istemci(stt=IpucuStt(), anlam="sahte/model") as c:
+        t = c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme",
+                                              "ipucu": "başka , öbür;diğer"}).json()
+        assert t["ipucu"] == "başka, öbür, diğer"
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        metinler = [f["metin"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
+        assert metinler == ["rakibim yok taşınıyorum başka şehre"]
+        # ipucu kaldırılınca iki cümle de flag'lenir
+        assert c.patch("/api/flag-turleri/RAKIP_FIRMA", json={"ipucu": ""}).json()["ipucu"] is None
+        c.post(f"/api/calls/{r['cagri_id']}/flagle")
+        assert len([f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]) == 2

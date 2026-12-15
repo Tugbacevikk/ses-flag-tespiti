@@ -35,6 +35,8 @@ TANIMLAR = {
     "KUFUR": "Müşteri küfür ya da hakaret ediyor",
     "IADE": "Müşteri ürünü iade etmek ya da parasını geri almak istiyor",
 }
+RAKIP_IPUCU = ("başka, rakip, rakib, diğer, öbür, öteki, farklı, firma, şirket, operatör, geçme, geçece, geçiş, "
+               "geçti, taşı, ayrıl")
 RAKIP_TANIM = {"RAKIP": "Müşteri başka bir firmaya, şirkete ya da operatöre geçmekten söz ediyor"}
 ESIKLER = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
 
@@ -222,6 +224,7 @@ def rakip_olc(a, satirlar: list[dict], diyalog_sayisi: int) -> None:
     cümlelerinde "rakip firma" alarm oranı (o cümlelerin çok azında rakip söz konusudur: alarmın çoğu yanlıştır)."""
     from flagapi.anlam import HICBIRI as HICBIRI_TANIM
     from flagapi.anlam import SORU, karar, olasiliklar, sicaklik_oku
+    from flagapi.listeler import ifade_bul, ipucu_coz
     from gliner2 import AutoExtractor
 
     gl = AutoExtractor.from_pretrained(a.gliner, map_location="cpu")
@@ -235,17 +238,23 @@ def rakip_olc(a, satirlar: list[dict], diyalog_sayisi: int) -> None:
     ham = [olasiliklar(h) for h in gl.batch_extract(metinler, sema, batch_size=a.toplu, include_confidence=True)]
     ms = 1000 * (time.perf_counter() - bas) / len(metinler)
     ng, ni = len(GITME), len(ILGISIZ)
+    ipucu = ipucu_coz(a.ipucu)
+    ipuclu = [bool(ifade_bul(ipucu, m.split())) for m in metinler]
     esikler = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
     s = ["# Anlamdan bul: \"rakip firma\" karar yöntemi ve eşik (doğrulama, işlemci)", "",
          f"- GLiNER: `{a.gliner}` · calibration.json sıcaklığı: {T:.2f} · cümle başına ~{ms:.0f} ms",
          f"- Yapay: {ng} gitme + {ni} ilgisiz cümle. Gerçek: doğrulamadaki {len(gercek)} müşteri cümlesi "
          f"({diyalog_sayisi} diyalog); bunların çok azında rakip firmadan söz edilir, alarmın çoğu yanlış alarmdır.",
-         "- **ayri**: tür kendi olasılığıyla (şu anki davranış) · **yaris**: tür ile \"hiçbiri\" yarışır (model sayfasının önerisi)",
+         "- **ayri**: tür kendi olasılığıyla · **yaris**: tür ile \"hiçbiri\" yarışır · **ayri+ipucu**: ayri, yalnız ipucu "
+         f"kelimesi geçen cümlede ({len(ipucu)} ipucu: {a.ipucu})",
+         f"- Yalnız ipucu (modelsiz): gitme {sum(ipuclu[:ng])}/{ng} · ilgisiz {sum(ipuclu[ng:ng + ni])}/{ni} · "
+         f"gerçek cümle {sum(ipuclu[ng + ni:])}/{len(gercek)}",
          "", "| Yöntem | Eşik | Yakalanan gitme | Yanlış alarm (ilgisiz) | Gerçek cümlede alarm | Oran |",
          "| --- | --- | --- | --- | --- | --- |"]
-    for yontem in ("ayri", "yaris"):
+    for yontem in ("ayri", "yaris", "ayri+ipucu"):
         for e in esikler:
-            k = [bool(karar(o, ["RAKIP"], e, yontem, T)) for o in ham]
+            k = [bool(karar(o, ["RAKIP"], e, yontem.split("+")[0], T)) and (yontem != "ayri+ipucu" or ip)
+                 for o, ip in zip(ham, ipuclu)]
             alarm = sum(k[ng + ni:])
             s.append(f"| {yontem} | {e} | {sum(k[:ng])} / {ng} | {sum(k[ng:ng + ni])} / {ni} | {alarm} / {len(gercek)} | "
                      f"%{100 * alarm / max(len(gercek), 1):.1f} |")
@@ -269,6 +278,7 @@ def main() -> None:
     ap.add_argument("--is-parcacigi", type=int, default=0, help="torch iş parçacığı (0 = varsayılan)")
     ap.add_argument("--liste", default="ornek_listeler/gitme_niyeti.txt", help="eş anlamlı testi için kelime listesi")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
+    ap.add_argument("--ipucu", default=RAKIP_IPUCU, help="rakip ölçümünde ipucu kelimeleri (virgülle)")
     ap.add_argument("--yalniz-rakip", action="store_true",
                     help="yalnız 'rakip firma' alarm ölçümü (yarış / ayrı yöntem, eşik taraması); dört tür kıyası atlanır")
     a = ap.parse_args()

@@ -157,8 +157,8 @@ export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false 
           </div>
 
           {!tur.yerlesik && (
-            <AnlamTanimi key={tur.kod} tanim={tur.tanim ?? ''} acik={anlamAcik} mesgul={mesgul}
-              onKaydet={(t) => yap(() => turGuncelle(tur.kod, { tanim: t }), true)} />
+            <AnlamTanimi key={tur.kod} tanim={tur.tanim ?? ''} ipucu={tur.ipucu ?? ''} acik={anlamAcik} mesgul={mesgul}
+              onKaydet={(t, i) => yap(() => turGuncelle(tur.kod, { tanim: t, ipucu: i }), true)} />
           )}
 
           <div className="liste-iki">
@@ -250,12 +250,14 @@ function AtlananCagrilar({ cagrilar, cagriAc }: {
 }
 
 /** Özel türün anlam tanımı: doluysa (ve sunucuda açıksa) listede olmayan söyleyişler de anlamdan bulunur (K-031). */
-function AnlamTanimi({ tanim, acik, mesgul, onKaydet }: {
-  tanim: string; acik: boolean; mesgul: boolean; onKaydet: (t: string) => Promise<void>
+function AnlamTanimi({ tanim, ipucu, acik, mesgul, onKaydet }: {
+  tanim: string; ipucu: string; acik: boolean; mesgul: boolean; onKaydet: (t: string, i: string) => Promise<void>
 }) {
   const [metin, setMetin] = useState(tanim)
+  const [ipuclari, setIpuclari] = useState(ipucu)
   useEffect(() => setMetin(tanim), [tanim])
-  const degisti = metin.trim() !== tanim.trim()
+  useEffect(() => setIpuclari(ipucu), [ipucu])
+  const degisti = metin.trim() !== tanim.trim() || ipuclari.trim() !== ipucu.trim()
   return (
     <div className="anlam-tanim">
       <label htmlFor="anlam-tanim"><b>Anlamdan bul</b> <span className="soluk kucuk">(isteğe bağlı)</span></label>
@@ -267,9 +269,17 @@ function AnlamTanimi({ tanim, acik, mesgul, onKaydet }: {
       <textarea id="anlam-tanim" rows={2} maxLength={300} value={metin} disabled={mesgul}
         placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçmekten söz ediyor"
         onChange={(e) => setMetin(e.target.value)} />
+      <label htmlFor="anlam-ipucu" className="kucuk">
+        İpucu kelimeleri <span className="soluk">(önerilir, virgülle): yalnız bunlardan biri geçen cümlede aranır;
+          yanlış alarmı çok azaltır. 4 harf ve uzun kelimeler ekli hâlini de bulur (“geçme” → “geçmeyi”).</span>
+      </label>
+      <input id="anlam-ipucu" maxLength={500} value={ipuclari} disabled={mesgul}
+        placeholder="ör. başka, rakip, rakib, diğer, öbür, öteki, firma, şirket, operatör, geçme, geçece, geçiş, taşı, ayrıl"
+        onChange={(e) => setIpuclari(e.target.value)} />
       <div className="dugmeler">
-        <button className="mini" disabled={mesgul || !degisti} onClick={() => void onKaydet(metin.trim())}>Kaydet</button>
-        {tanim && <button className="mini" disabled={mesgul} onClick={() => void onKaydet('')}>Tanımı kaldır</button>}
+        <button className="mini" disabled={mesgul || !degisti}
+          onClick={() => void onKaydet(metin.trim(), ipuclari.trim())}>Kaydet</button>
+        {tanim && <button className="mini" disabled={mesgul} onClick={() => void onKaydet('', '')}>Tanımı kaldır</button>}
       </div>
     </div>
   )

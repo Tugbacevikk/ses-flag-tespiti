@@ -241,3 +241,9 @@ Eşik ve karar yöntemi (15.12.2026): ilk denemede (her tür kendi olasılığı
 cümlede %5,1 alarm (0,7'de %12,9). Gerçek cümlelerdeki alarmların bir kısmı doğru olabilir (iptal çağrılarında
 "başka operatöre geçeceğim" sık); kesinlik arayüzde elle bakılarak ölçülmeli. Sınır: hazır modelle bu iş kesin değil;
 anlam flag'leri "kontrol edin" diye gösterilir, onaylananlar zamanla eğitim verisine döner.
+İpucu kelimeleri (15.12.2026): eşik 0,9'da yerelde 60 çağrıda 83 anlam flag'i kaldı; elle bakılan 46'sının yalnız 8'i
+açıkça doğruydu (2'si kısmen). Yanlışlar öfkeli ya da kısa müşteri cümleleri ("hadi ya", "yok istemiyorum"); doğruların
+hepsinde "başka / firma / şirket / geç-" gibi bir kelime vardı. Türe isteğe bağlı **ipucu kelimeleri** eklendi: doluysa
+anlam flag'i yalnız ipucu geçen cümlede konur (model yalnız o cümlelerde çalışır: ayrıca hızlanır). Kademeli
+özelleştirme: 1) kelime listesi, 2) ipucu + anlam (eğitimsiz, her firma kendi türünü tanımlar), 3) yeterli onaylı
+örnek birikince firmaya özel eğitim (ayrı makinede).

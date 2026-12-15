@@ -125,6 +125,8 @@ class FlagTuruKaydi(Taban):
     olusturma: Mapped[datetime] = mapped_column(default=simdi)
     # Anlamdan bul (K-031): türün Türkçe tanımı; doluysa ve ANLAM_MODELI açıksa liste dışı söyleyişler de aranır
     tanim: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # ipucu kelimeleri (virgülle): doluysa anlam flag'i yalnız bunlardan biri geçen cümlede konur (kesinlik, K-031)
+    ipucu: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class ListeIfadesi(Taban):

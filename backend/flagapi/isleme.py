@@ -309,8 +309,11 @@ class Isleyici:
         bos: list[dict[str, float]] = [{} for _ in ham]
         if not katman.tanim or not self.anlam.acik:
             return bos
-        adaylar = [i for i, h in enumerate(ham) if h["kelimeler"]
-                   and any(_aranir(katman.kimde.get(t, "MUSTERI"), h["konusmaci"]) for t in katman.tanim)]
+        def uygun(t: str, h: dict) -> bool:  # tür bu konuşmacıda aranır ve (varsa) ipucu kelimesi cümlede geçer
+            return (_aranir(katman.kimde.get(t, "MUSTERI"), h["konusmaci"])
+                    and katman.ipucu_var(t, [k["metin"] for k in h["kelimeler"]]))
+
+        adaylar = [i for i, h in enumerate(ham) if h["kelimeler"] and any(uygun(t, h) for t in katman.tanim)]
         if not adaylar:
             return bos
         try:
@@ -319,7 +322,7 @@ class Isleyici:
             log.exception("anlamdan bul çalışmadı; bu analiz model + listeyle bitiyor")
             return bos
         for i, o in zip(adaylar, sonuc):
-            bos[i] = {t: p for t, p in o.items() if _aranir(katman.kimde.get(t, "MUSTERI"), ham[i]["konusmaci"])}
+            bos[i] = {t: p for t, p in o.items() if uygun(t, ham[i])}
         return bos
 
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:

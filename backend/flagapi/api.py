@@ -51,7 +51,7 @@ from .db import Cagri, Flag, FlagTuruKaydi, Inceleme, IslemGecmisi, Is, ListeIfa
 from .flag import FlagMotoru, flag_motoru_kur
 from .isleme import DUZELTME_KARARI, Isleyici, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from .kuyruk import RedisKuyruk, ThreadKuyruk
-from .listeler import YERLESIK, ifade_normal, katman_yukle, tara, tur_kimde, tur_kodu, tur_listesi
+from .listeler import YERLESIK, ifade_normal, ipucu_yaz, katman_yukle, tara, tur_kimde, tur_kodu, tur_listesi
 from .saklama import cagri_sil, temizle, zamanlayici_baslat
 from .stt import Stt, stt_kur
 from .olcum import IstekSayaci
@@ -73,6 +73,7 @@ class TurIstegi(BaseModel):
     renk: str | None = Field(None, pattern=RENK_KALIBI)
     kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] = "MUSTERI"
     tanim: str | None = Field(None, max_length=300, description="anlamdan bul için Türkçe tanım (isteğe bağlı)")
+    ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle (isteğe bağlı)")
 
 
 class TurGuncelleme(BaseModel):
@@ -81,6 +82,7 @@ class TurGuncelleme(BaseModel):
     kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] | None = None
     aktif: bool | None = None
     tanim: str | None = Field(None, max_length=300, description="boş metin tanımı kaldırır")
+    ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle; boş metin kaldırır")
 
 
 class IfadeIstegi(BaseModel):
@@ -706,7 +708,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             while kod in var:
                 kod, n = f"{tur_kodu(istek.ad)[:13]}_{n}", n + 1
             s.add(FlagTuruKaydi(kod=kod, ad=istek.ad.strip(), renk=istek.renk, kimde=istek.kimde,
-                                tanim=(istek.tanim or "").strip() or None, olusturan=aktif_kullanici.get()))
+                                tanim=(istek.tanim or "").strip() or None, ipucu=ipucu_yaz(istek.ipucu),
+                                olusturan=aktif_kullanici.get()))
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 
@@ -724,6 +727,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     setattr(t, alan, deger.strip() if alan == "ad" else deger)
             if istek.tanim is not None:
                 t.tanim = istek.tanim.strip() or None
+            if istek.ipucu is not None:
+                t.ipucu = ipucu_yaz(istek.ipucu)
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 

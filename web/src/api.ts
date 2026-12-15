@@ -283,6 +283,7 @@ export interface TurBilgisi {
   yerlesik: boolean
   aktif: boolean
   tanim?: string | null // anlamdan bul tanımı (yalnız özel tür)
+  ipucu?: string | null // ipucu kelimeleri (virgülle): anlam flag'i yalnız bunlardan biri geçen cümlede
   ara: number // aranacak ifade sayısı
   haric: number // hariç tutulacak ifade sayısı
 }
@@ -313,7 +314,7 @@ const JSON_BASLIK = { 'Content-Type': 'application/json' }
 export const flagTurleri = () => istek<TurBilgisi[]>('/api/flag-turleri', undefined, 5000)
 export const turEkle = (govde: { ad: string; renk?: string | null; kimde: TurBilgisi['kimde']; tanim?: string }) =>
   istek<TurBilgisi>('/api/flag-turleri', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
-export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif' | 'tanim'>>) =>
+export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif' | 'tanim' | 'ipucu'>>) =>
   istek<TurBilgisi>(`/api/flag-turleri/${kod}`, { method: 'PATCH', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const turSil = (kod: string) => istek(`/api/flag-turleri/${kod}`, { method: 'DELETE' })
 export const listeleriGetir = () => istek<ListeIfadesi[]>('/api/listeler')
