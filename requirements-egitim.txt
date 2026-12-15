@@ -11,6 +11,7 @@ onnx>=1.16
 onnxscript
 onnxruntime>=1.19
 huggingface_hub>=0.24
+requests>=2.31   # YODAS ve ISSAI arşivleri akıştan okunur (whisper_egit.py)
 pandas>=2.0
 pyarrow>=15
 yt-dlp            # src/youtube_indir.py (demo/ölçüm kayıtları; ffmpeg de gerekir)
