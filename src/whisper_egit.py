@@ -282,7 +282,7 @@ def issai_oku(saat: float, oran: float = 0.4, en_cok_sn: float = 29.0, en_az_sn:
                 if not uye.isfile():
                     continue
                 yol = Path(uye.name)
-                uzanti, kok = yol.suffix.lower(), yol.stem
+                uzanti, kok = yol.suffix.lower(), str(yol.with_suffix(""))  # klasör + ad: bölümler arası aynı ad karışmasın
                 if uzanti not in SES_UZANTI + (".txt",):
                     continue
                 if issai_test_mi(uye.name):
