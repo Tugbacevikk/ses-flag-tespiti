@@ -19,9 +19,10 @@ function renkOf(t: TurBilgisi): string {
  * tanımlar (ör. "Rakip firma"). Değişiklik yeni analizlerde hemen geçerli; eski çağrılara "Uygula" ile.
  * Yazma yalnız yönetici rolüyle (diğer roller görür).
  */
-export default function KelimeListeleri({ onDegisti, cagriAc }: {
+export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false }: {
   onDegisti: () => void
   cagriAc: (id: string, dosya: string) => void
+  anlamAcik?: boolean // sunucuda anlamdan bul (ANLAM_MODELI) açık mı
 }) {
   const [turler, setTurler] = useState<TurBilgisi[] | null>(null)
   const [ifadeler, setIfadeler] = useState<ListeIfadesi[]>([])
@@ -131,7 +132,7 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
               <p className="soluk kucuk">
                 {tur.yerlesik
                   ? 'Model bu türü kendisi buluyor; buraya eklediğiniz ifadeler modelin kaçırdığı yerlere eklenir.'
-                  : `Özel tür (kod ${tur.kod}): yalnız bu listeyle bulunur. ${KIMDE_AD[tur.kimde]} aranır.`}
+                  : `Özel tür (kod ${tur.kod}): ${tur.tanim && anlamAcik ? 'bu listeyle ve aşağıdaki tanımla' : 'yalnız bu listeyle'} bulunur. ${KIMDE_AD[tur.kimde]} aranır.`}
               </p>
             </div>
             {!tur.yerlesik && (
@@ -155,6 +156,11 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
             )}
           </div>
 
+          {!tur.yerlesik && (
+            <AnlamTanimi key={tur.kod} tanim={tur.tanim ?? ''} acik={anlamAcik} mesgul={mesgul}
+              onKaydet={(t) => yap(() => turGuncelle(tur.kod, { tanim: t }), true)} />
+          )}
+
           <div className="liste-iki">
             <IfadeListesi baslik="Aranacak ifadeler" aciklama="Geçerse bu türde flag eklenir."
               ornek={tur.yerlesik ? 'ör. aboneliğimi dondurun' : 'ör. X firması daha ucuz'}
@@ -168,13 +174,14 @@ export default function KelimeListeleri({ onDegisti, cagriAc }: {
               onEkle={(m) => ekle('haric', m)} onSil={(id) => yap(() => ifadeSil(id))} />
           </div>
 
-          <ListeCagrilari tur={tur.kod} cagriAc={cagriAc}
+          <ListeCagrilari tur={tur.kod} cagriAc={cagriAc} anlamDahil={!tur.yerlesik}
             yenile={`${buTurun.length}|${uygulama?.durum ?? ''}|${uygulama?.yapilan ?? ''}`} />
 
           <p className="soluk kucuk">
             Eşleşme: büyük/küçük harf ve Türkçe harfler fark etmez. 4 harf ve uzun kelimeler ekli hâliyle de
             eşleşir (“kampanya” → “kampanyanız”), kısa kelimeler tam eşleşir. Çok kelimeli ifadede kelimeler art
-            arda gelmeli. Listede olmayan farklı söyleyişleri yakalamak için model eğitimi gerekir.
+            arda gelmeli. Listede olmayan farklı söyleyişler için özel türe bir tanım yazın (anlamdan bul açıksa),
+            yerleşik türlerde ise model eğitimi gerekir.
           </p>
         </section>
       </div>
@@ -242,19 +249,51 @@ function AtlananCagrilar({ cagrilar, cagriAc }: {
   )
 }
 
-/** Bu türde kelime listesinden gelen flag'lerin geçtiği çağrılar (GET /api/ara?kaynak=liste). */
-function ListeCagrilari({ tur, cagriAc, yenile }: {
-  tur: string; cagriAc: (id: string, dosya: string) => void; yenile: string
+/** Özel türün anlam tanımı: doluysa (ve sunucuda açıksa) listede olmayan söyleyişler de anlamdan bulunur (K-031). */
+function AnlamTanimi({ tanim, acik, mesgul, onKaydet }: {
+  tanim: string; acik: boolean; mesgul: boolean; onKaydet: (t: string) => Promise<void>
+}) {
+  const [metin, setMetin] = useState(tanim)
+  useEffect(() => setMetin(tanim), [tanim])
+  const degisti = metin.trim() !== tanim.trim()
+  return (
+    <div className="anlam-tanim">
+      <label htmlFor="anlam-tanim"><b>Anlamdan bul</b> <span className="soluk kucuk">(isteğe bağlı)</span></label>
+      <p className="soluk kucuk">
+        Bu türü tek cümleyle tarif edin; sistem listede yazmayan söyleyişleri de bulur. Bulunanlar “anlam”
+        etiketiyle gösterilir; kontrol edip yanlışsa kaldırın.
+        {!acik && <b> Sunucuda kapalı: yöneticinin ANLAM_MODELI ayarını açması gerekir (README).</b>}
+      </p>
+      <textarea id="anlam-tanim" rows={2} maxLength={300} value={metin} disabled={mesgul}
+        placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçmekten söz ediyor"
+        onChange={(e) => setMetin(e.target.value)} />
+      <div className="dugmeler">
+        <button className="mini" disabled={mesgul || !degisti} onClick={() => void onKaydet(metin.trim())}>Kaydet</button>
+        {tanim && <button className="mini" disabled={mesgul} onClick={() => void onKaydet('')}>Tanımı kaldır</button>}
+      </div>
+    </div>
+  )
+}
+
+/** Bu türde kelime listesinden (özel türde tanımdan da) gelen flag'lerin geçtiği çağrılar (GET /api/ara?kaynak=…). */
+function ListeCagrilari({ tur, cagriAc, yenile, anlamDahil = false }: {
+  tur: string; cagriAc: (id: string, dosya: string) => void; yenile: string; anlamDahil?: boolean
 }) {
   const [veri, setVeri] = useState<{ toplam: number; satirlar: AramaSonucu[] } | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   useEffect(() => {
     let iptal = false
-    flagAra({ turler: [tur], kaynak: 'liste', boyut: 500 })
-      .then((c) => { if (!iptal) { setVeri({ toplam: c.toplam, satirlar: c.sonuclar }); setHata(null) } })
+    const kaynaklar: ('liste' | 'anlam')[] = anlamDahil ? ['liste', 'anlam'] : ['liste']
+    Promise.all(kaynaklar.map((k) => flagAra({ turler: [tur], kaynak: k, boyut: 500 })))
+      .then((cs) => {
+        if (iptal) return
+        const satirlar = cs.flatMap((c) => c.sonuclar).sort((a, b) => b.tarih.localeCompare(a.tarih) || a.bas - b.bas)
+        setVeri({ toplam: cs.reduce((t, c) => t + c.toplam, 0), satirlar })
+        setHata(null)
+      })
       .catch((e) => { if (!iptal) setHata(e instanceof Error ? e.message : String(e)) })
     return () => { iptal = true }
-  }, [tur, yenile])
+  }, [tur, yenile, anlamDahil])
 
   if (hata) return <p className="hata kucuk">{hata}</p>
   if (!veri) return null
@@ -268,7 +307,7 @@ function ListeCagrilari({ tur, cagriAc, yenile }: {
   return (
     <div className="liste-cagrilari">
       <h4>
-        Bu listeden flag'lenen çağrılar{' '}
+        {anlamDahil ? 'Bu listeden ya da tanımdan' : 'Bu listeden'} flag'lenen çağrılar{' '}
         <span className="soluk kucuk">({cagrilar.length} çağrı · {veri.toplam} flag{veri.toplam > veri.satirlar.length ? `, ilk ${veri.satirlar.length} gösteriliyor` : ''})</span>
       </h4>
       {!cagrilar.length ? (
@@ -287,7 +326,7 @@ function ListeCagrilari({ tur, cagriAc, yenile }: {
                 <td>
                   {c.flagler.slice(0, 3).map((f) => (
                     <span key={f.flag_id} className="liste-ornek">
-                      “{f.metin}” <span className="soluk">{f.konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} · {sureYaz(f.bas)}</span>
+                      “{f.metin}” <span className="soluk">{f.konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} · {sureYaz(f.bas)}{f.kaynak === 'anlam' ? ' · anlam' : ''}</span>
                     </span>
                   ))}
                   {c.flagler.length > 3 && <span className="soluk"> +{c.flagler.length - 3}</span>}

@@ -230,3 +230,7 @@ yakaladı, ilgisiz 30 cümlede 3–4 yanlış alarm. Karar: GLiNER yalnız **tan
 müşteri cümlelerinde, ayrı bir "anlam" kaynağı olarak eklenecek (Aşama 3); bulduğu flag kelime listesi ve modelden
 ayrı gösterilir ve eşiğin altında kalanlar incelemeye düşer. Eşik, doğrulama setinin gerçek cümlelerindeki yanlış
 alarm oranına göre seçilir. Ayrı evet/hayır sorusu biçimi bu iş için zayıf (6–11/30) ve iki kat yavaş: kullanılmaz.
+Uygulama (15.12.2026): `backend/flagapi/anlam.py`; tür tablosunda `tanim` alanı; `ANLAM_MODELI` boşsa ya da gliner2
+kurulu değilse kapalı (Docker imajı `ANLAM=1` ile kurulursa torch + gliner2 eklenir, ~1 GB). Flag, cümlenin etiketsiz
+en uzun bölümüne konur (diğer türlerin flag'ine dokunmaz), kaynağı `anlam`, güveni modelin olasılığıdır; varsayılan
+eşik 0,7 (`ANLAM_ESIK`).

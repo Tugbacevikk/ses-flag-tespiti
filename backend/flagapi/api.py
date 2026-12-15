@@ -72,6 +72,7 @@ class TurIstegi(BaseModel):
     ad: str = Field(min_length=2, max_length=40)
     renk: str | None = Field(None, pattern=RENK_KALIBI)
     kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] = "MUSTERI"
+    tanim: str | None = Field(None, max_length=300, description="anlamdan bul için Türkçe tanım (isteğe bağlı)")
 
 
 class TurGuncelleme(BaseModel):
@@ -79,6 +80,7 @@ class TurGuncelleme(BaseModel):
     renk: str | None = Field(None, pattern=RENK_KALIBI)
     kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] | None = None
     aktif: bool | None = None
+    tanim: str | None = Field(None, max_length=300, description="boş metin tanımı kaldırır")
 
 
 class IfadeIstegi(BaseModel):
@@ -596,8 +598,9 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                                                     description="yalnız modelin güveni bu değer ve altında olanlar"),
                  incelenmemis: bool = Query(False, description="henüz kimsenin doğru/yanlış demediği flag'ler"),
                  alt_kategori: list[str] = Query(default=[], description="konu: urun, gecikme, fiyat, abonelik, …"),
-                 kaynak: str | None = Query(None, pattern="^(model|liste|sozluk)$",
-                                            description="flag'i ne buldu: model, liste (kelime listesi), sozluk (küfür)"),
+                 kaynak: str | None = Query(None, pattern="^(model|liste|sozluk|anlam)$",
+                                            description="flag'i ne buldu: model, liste (kelime listesi), sozluk (küfür), "
+                                                        "anlam (tanımdan, anlamdan bul)"),
                  sirala: str = Query("yeni", pattern="^(yeni|guven)$",
                                      description="yeni: en yeni çağrı önce; guven: en emin olunmayan önce"),
                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
@@ -635,10 +638,10 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             kosul.append(Flag.guven <= en_cok_guven)
         if alt_kategori:
             kosul.append(Flag.alt_kategori.in_([x.lower() for x in alt_kategori if x]))
-        if kaynak in ("liste", "sozluk"):
+        if kaynak in ("liste", "sozluk", "anlam"):
             kosul.append(Flag.model_surumu == kaynak)
         elif kaynak == "model":
-            kosul.append(Flag.model_surumu.not_in(["liste", "sozluk"]))
+            kosul.append(Flag.model_surumu.not_in(["liste", "sozluk", "anlam"]))
         if incelenmemis:
             kosul.append(~Flag.id.in_(select(Inceleme.flag_id).where(Inceleme.flag_id.is_not(None))))
         with Oturum() as s:
@@ -656,7 +659,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     "sonuclar": [{"flag_id": f.id, "cagri_id": c.id, "dosya": c.dosya_adi,
                                   "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
                                   "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
-                                  "guven": f.guven, "kaynak": f.model_surumu if f.model_surumu in ("sozluk", "liste") else "model",
+                                  "guven": f.guven, "kaynak": f.model_surumu if f.model_surumu in ("sozluk", "liste", "anlam") else "model",
                                   "alt_kategori": f.alt_kategori,
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 
@@ -703,7 +706,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             while kod in var:
                 kod, n = f"{tur_kodu(istek.ad)[:13]}_{n}", n + 1
             s.add(FlagTuruKaydi(kod=kod, ad=istek.ad.strip(), renk=istek.renk, kimde=istek.kimde,
-                                olusturan=aktif_kullanici.get()))
+                                tanim=(istek.tanim or "").strip() or None, olusturan=aktif_kullanici.get()))
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 
@@ -719,6 +722,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 deger = getattr(istek, alan)
                 if deger is not None:
                     setattr(t, alan, deger.strip() if alan == "ad" else deger)
+            if istek.tanim is not None:
+                t.tanim = istek.tanim.strip() or None
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 
@@ -990,7 +995,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 select(Cagri).where(Cagri.durum == "bitti").order_by(Cagri.bitis.desc())).first()
         d = {"durum": "ok", "kuyruk": kuyruk.durum(),
              "kimlik": "anahtar" if kullanicilar else "kapali", "api_surumu": "v1",
-             "esikler": {"dusuk_guven": a.dusuk_guven, "stt_dusuk_guven": a.stt_dusuk_guven}}
+             "esikler": {"dusuk_guven": a.dusuk_guven, "stt_dusuk_guven": a.stt_dusuk_guven},
+             "anlam": (isleyici.anlam.acik if isleyici is not None else bool(a.anlam_modeli))}
         if isleyici is not None:
             d |= {"stt_motoru": isleyici.stt.ad, "model_surumu": isleyici.flag.surum}
         else:  # Redis modu: modeller işçide; ayarı ve son biten analizin gerçekten kullandığı modelleri göster

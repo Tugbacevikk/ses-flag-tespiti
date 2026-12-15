@@ -123,6 +123,8 @@ class FlagTuruKaydi(Taban):
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
     olusturan: Mapped[str | None] = mapped_column(String(64), nullable=True)
     olusturma: Mapped[datetime] = mapped_column(default=simdi)
+    # Anlamdan bul (K-031): türün Türkçe tanımı; doluysa ve ANLAM_MODELI açıksa liste dışı söyleyişler de aranır
+    tanim: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 class ListeIfadesi(Taban):

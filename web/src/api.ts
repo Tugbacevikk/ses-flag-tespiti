@@ -14,6 +14,7 @@ export interface Saglik {
   stt_motoru?: string
   model_surumu?: string
   esikler?: { dusuk_guven: number; stt_dusuk_guven: number }
+  anlam?: boolean // anlamdan bul (ANLAM_MODELI) açık mı
 }
 
 /** Güven eşikleri (sunucudan; sağlık kontrolünde güncellenir). */
@@ -231,7 +232,7 @@ export interface AramaSonucu {
   bit: number
   sira_no: number
   guven?: number | null // modelin flag'e güveni 0–1 (sözlük/elle eklenende yok)
-  kaynak?: 'model' | 'sozluk' | 'liste'
+  kaynak?: 'model' | 'sozluk' | 'liste' | 'anlam'
   alt_kategori?: string | null // konu (kural tabanlı): urun, gecikme, abonelik, ucret_iadesi…
 }
 
@@ -248,7 +249,7 @@ export async function flagAra(suzgec: {
   turler: FlagTuru[]; q?: string; dosya?: string; konusmaci?: string; basTarih?: string; bitTarih?: string; sayfa?: number
   dusukGuven?: boolean // yalnız modelin emin olmadığı, henüz incelenmemiş flag'ler (en az emin olunan önce)
   konu?: string // alt kategori
-  kaynak?: 'model' | 'liste' | 'sozluk' // flag'i ne buldu
+  kaynak?: 'model' | 'liste' | 'sozluk' | 'anlam' // flag'i ne buldu
   boyut?: number
 }): Promise<AramaCevabi> {
   const p = new URLSearchParams()
@@ -281,6 +282,7 @@ export interface TurBilgisi {
   kimde: 'MUSTERI' | 'TEMSILCI' | 'HEPSI'
   yerlesik: boolean
   aktif: boolean
+  tanim?: string | null // anlamdan bul tanımı (yalnız özel tür)
   ara: number // aranacak ifade sayısı
   haric: number // hariç tutulacak ifade sayısı
 }
@@ -309,9 +311,9 @@ export interface UygulamaDurumu {
 const JSON_BASLIK = { 'Content-Type': 'application/json' }
 
 export const flagTurleri = () => istek<TurBilgisi[]>('/api/flag-turleri', undefined, 5000)
-export const turEkle = (govde: { ad: string; renk?: string | null; kimde: TurBilgisi['kimde'] }) =>
+export const turEkle = (govde: { ad: string; renk?: string | null; kimde: TurBilgisi['kimde']; tanim?: string }) =>
   istek<TurBilgisi>('/api/flag-turleri', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
-export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif'>>) =>
+export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif' | 'tanim'>>) =>
   istek<TurBilgisi>(`/api/flag-turleri/${kod}`, { method: 'PATCH', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const turSil = (kod: string) => istek(`/api/flag-turleri/${kod}`, { method: 'DELETE' })
 export const listeleriGetir = () => istek<ListeIfadesi[]>('/api/listeler')

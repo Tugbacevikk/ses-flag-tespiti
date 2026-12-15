@@ -15,7 +15,7 @@ export interface Kelime {
   bas: number // saniye
   bit: number // saniye
   etiket: Etiket
-  kaynak?: 'sozluk' | 'liste' // model değil küfür sözlüğü (KUFUR_SOZLUK) ya da arayüzdeki kelime listesi buldu
+  kaynak?: 'sozluk' | 'liste' | 'anlam' // model değil: küfür sözlüğü, arayüzdeki kelime listesi ya da tanımdan anlam
   liste_haric?: string // hariç listesi yüzünden kalkan etiket
   guven?: number // flag modelinin bu kelimenin etiketine güveni (0–1; yalnız flag'li kelimede)
   stt_guven?: number // ses tanımanın kelimeye güveni (Whisper olasılığı, 0–1)

@@ -7,6 +7,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfi
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt "psycopg[binary]>=3.1"
+# Anlamdan bul (K-031) isteğe bağlı: imaja torch (CPU) + gliner2 ekler (~1 GB). Açmak için .env'de ANLAM=1
+ARG ANLAM=0
+COPY backend/requirements-anlam.txt backend/requirements-anlam.txt
+RUN if [ "$ANLAM" = "1" ]; then \
+      pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+      && pip install --no-cache-dir -r backend/requirements-anlam.txt; fi
 
 # backend, flag modelinin ön/son işlemesi için src/ altındaki modülleri kullanır (bilou, tahmin, toparla)
 COPY src/ src/

@@ -444,6 +444,11 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .liste-baslik h2 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem; }
 .liste-baslik p { margin: 0.25rem 0 0; }
 .liste-iki { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.anlam-tanim { border: 1px dashed var(--renk); border-radius: 8px; padding: .6rem .8rem; }
+.anlam-tanim p { margin: .2rem 0 .4rem; }
+.anlam-tanim textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; padding: .4rem .5rem;
+  background: var(--yuzey); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 6px; }
+.anlam-tanim .dugmeler { margin-top: .4rem; display: flex; gap: .4rem; }
 .ifade-liste { display: flex; flex-direction: column; gap: 0.45rem; }
 .ifade-liste p { margin: 0; }
 .ifade-form { display: flex; gap: 0.4rem; }

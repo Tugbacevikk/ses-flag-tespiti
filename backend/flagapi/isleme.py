@@ -12,7 +12,9 @@ from sqlalchemy import delete
 
 from .ayarlar import KOK, Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira
+from .anlam import bilou_araligi
 from .flag import FlagMotoru, guvenli_etiketle
+from .listeler import _bilou
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
@@ -65,7 +67,9 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
         f = {"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
              "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
         araliktaki = [kelimeler[i] for i in range(sp["bas"], sp["bit"] + 1)]
-        if any(k.get("kaynak") == "liste" for k in araliktaki):
+        if any(k.get("kaynak") == "anlam" for k in araliktaki):
+            f["model_surumu"] = "anlam"  # tanımdan, anlamdan bulundu (flagapi/anlam.py, K-031)
+        elif any(k.get("kaynak") == "liste" for k in araliktaki):
             f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler.py)
         elif any(k.get("kaynak") == "sozluk" for k in araliktaki):
             f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
@@ -216,6 +220,9 @@ class Isleyici:
                 log.info("mono kayıtlar için konuşmacı ayırma açık")
             except Exception:  # noqa: BLE001 — model yoksa sistem eskisi gibi çalışsın
                 log.exception("konuşmacı ayırma yüklenemedi; mono kayıtlar tek rol olarak işlenecek")
+        from .anlam import AnlamBulucu
+
+        self.anlam = AnlamBulucu(ayarlar.anlam_modeli, ayarlar.anlam_esik)
         self.temsilci_tanima = None
         self._yerel = threading.local()  # iş parçacığı başına ölçüm (birden çok işçi aynı İşleyici'yi paylaşır)
         if ayarlar.temsilci_sesleri and ayarlar.diarizasyon_gomme:
@@ -294,12 +301,34 @@ class Isleyici:
             log.exception("kelime listeleri okunamadı; yalnız model ve sözlük")
             return Katman()
 
+    def anlam_sonuclari(self, ham: list[dict], katman) -> list[dict[str, float]]:
+        """Her sıra için anlamdan bulunan özel türler (tür → olasılık). Yalnız tanımı olan ve o konuşmacıda aranan
+        türler; kapalıysa ya da hata olursa boş (analiz model + listeyle biter)."""
+        from .listeler import _aranir
+
+        bos: list[dict[str, float]] = [{} for _ in ham]
+        if not katman.tanim or not self.anlam.acik:
+            return bos
+        adaylar = [i for i, h in enumerate(ham) if h["kelimeler"]
+                   and any(_aranir(katman.kimde.get(t, "MUSTERI"), h["konusmaci"]) for t in katman.tanim)]
+        if not adaylar:
+            return bos
+        try:
+            sonuc = self.anlam.bul([" ".join(k["metin"] for k in ham[i]["kelimeler"]) for i in adaylar], katman.tanim)
+        except Exception:  # noqa: BLE001
+            log.exception("anlamdan bul çalışmadı; bu analiz model + listeyle bitiyor")
+            return bos
+        for i, o in zip(adaylar, sonuc):
+            bos[i] = {t: p for t, p in o.items() if _aranir(katman.kimde.get(t, "MUSTERI"), ham[i]["konusmaci"])}
+        return bos
+
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:
         """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
         katman = self.liste_katmani()
+        anlam = self.anlam_sonuclari(ham, katman)
         siralar, flagler = [], []
         for no, (h, et, gv) in enumerate(zip(ham, etiketler, guvenler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"], katman.kimde)
@@ -327,6 +356,15 @@ class Isleyici:
                     kel[i]["liste_haric"] = once[i]  # hariç listesi yüzünden kalkan etiket (hata analizi için)
                     kel[i].pop("kaynak", None)
                     kel[i].pop("guven", None)
+            for tur, p in sorted(anlam[no].items(), key=lambda x: -x[1]):  # anlamdan bul (yalnız özel türler)
+                if any(e.endswith(f"-{tur}") for e in et) or katman.haric_var(tur, [k["metin"] for k in kel]):
+                    continue  # tür bu cümlede zaten var (liste) ya da hariç ifadesi geçiyor
+                ara = bilou_araligi(et)
+                if ara is None:
+                    continue
+                et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]
+                for i in range(ara[0], ara[1] + 1):
+                    kel[i]["kaynak"], kel[i]["guven"] = "anlam", p
             for k, e in zip(kel, et):
                 # anons sözleri flag sayılmaz. Modelin ham çıktısı hata analizi için "model_etiket"te kalır.
                 k["etiket"] = e if _gorunur(e, turler) else "O"

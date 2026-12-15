@@ -91,6 +91,11 @@ class Ayarlar:
     # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
     # Güven eşiği: modelin flag'e güveni bunun altındaysa arayüzde "emin değil" işaretlenir ve inceleme listesine
     # düşer (Flag Arama → "Düşük güvenli"). STT kelime güveni için STT_DUSUK_GUVEN (Whisper kelime olasılığı).
+    # Anlamdan bul (K-031, flagapi/anlam.py): tanımı yazılmış özel türleri kelime listesinde olmayan söyleyişlerde de
+    # bulur. ANLAM_MODELI boşsa kapalı. Değer: Hugging Face kimliği (sevket09/GLiNER2.5-Decide-TR) ya da klasör yolu.
+    # Kurulum: pip install -r backend/requirements-anlam.txt. ANLAM_ESIK: flag eklenecek en düşük olasılık.
+    anlam_modeli: str | None = field(default_factory=lambda: os.getenv("ANLAM_MODELI") or None)
+    anlam_esik: float = field(default_factory=lambda: float(os.getenv("ANLAM_ESIK", "0.7")))
     dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.5")))
     stt_dusuk_guven: float = field(default_factory=lambda: float(os.getenv("STT_DUSUK_GUVEN", "0.5")))
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))

@@ -73,8 +73,9 @@ def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal
 
 @pytest.fixture
 def istemci(tmp_path):
-    def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True, kufur_listesi=None):
+    def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True, kufur_listesi=None, anlam=None):
         a = Ayarlar()
+        a.anlam_modeli = anlam  # anlamdan bul: varsayılan kapalı (ortamdaki ANLAM_MODELI testi etkilemesin)
         a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
         a.api_anahtari, a.okur_anahtari = anahtar, okur
         a.ses_sakla = ses_sakla  # testlerin çoğu sesi dinliyor; varsayılan (hayir) ayrı testte

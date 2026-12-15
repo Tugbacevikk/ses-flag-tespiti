@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
 
   api: &backend
-    build: {context: ., dockerfile: docker/backend.Dockerfile}
+    build: {context: ., dockerfile: docker/backend.Dockerfile, args: {ANLAM: "${ANLAM:-0}"}}
     image: ses-flag-backend
     environment: &ortam
       DB_URL: postgresql+psycopg://flag:${POSTGRES_SIFRE}@postgres:5432/flag
@@ -65,6 +65,9 @@ services:
       DIARIZASYON_KISI: ${DIARIZASYON_KISI:-2}
       ROL_MODEL_DIR: /modeller/rol-modeli
       KONUSMACI_METIN_DIR: /modeller/konusmaci-metin
+      # anlamdan bul (K-031, isteğe bağlı): imaj ANLAM=1 ile kurulmalı; model /modeller altında (internetsiz)
+      ANLAM_MODELI: ${ANLAM_MODELI:-}
+      ANLAM_ESIK: ${ANLAM_ESIK:-0.7}
     volumes:
       - ${MODELLER_DIR:?MODELLER_DIR .env içinde tanımlanmalı}:/modeller:ro
       - sesler:/veri/sesler

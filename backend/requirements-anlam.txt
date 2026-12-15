@@ -1,0 +1,4 @@
+# Anlamdan bul (K-031, isteğe bağlı): GLiNER2.5-Decide-TR. Yalnız ANLAM_MODELI tanımlıysa kullanılır.
+# torch'u ekran kartısız (CPU) sürümüyle kurmak için önce:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+gliner2>=2.2

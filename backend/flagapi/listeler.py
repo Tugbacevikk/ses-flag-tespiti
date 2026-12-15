@@ -92,10 +92,15 @@ class Katman:
     ara: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
     haric: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
     kimde: dict[str, str] = field(default_factory=dict)
+    tanim: dict[str, str] = field(default_factory=dict)  # özel tür → anlam tanımı (anlamdan bul, K-031)
 
     @property
     def bos(self) -> bool:
-        return not (self.ara or self.haric or self.kimde)
+        return not (self.ara or self.haric or self.kimde or self.tanim)
+
+    def haric_var(self, tur: str, kelimeler: list[str]) -> bool:
+        """Cümlede bu türün hariç ifadesi geçiyor mu (anlamdan bulunan flag de hariç listesine uyar)."""
+        return bool(self.haric.get(tur)) and bool(ifade_bul(self.haric[tur], kelimeler))
 
     def uygula(self, kelimeler: list[str], etiketler: list[str]) -> tuple[list[str], set[int], set[int]]:
         """(yeni etiketler, listeden eklenen kelime sıraları, hariç tutulup etiketi kalkan kelime sıraları).
@@ -133,6 +138,7 @@ def katman_yukle(oturum_fabrikasi) -> Katman:
     with oturum_fabrikasi() as s:
         ozel = {t.kod: t for t in s.scalars(select(FlagTuruKaydi))}
         k.kimde = {kod: t.kimde for kod, t in ozel.items() if t.aktif}
+        k.tanim = {kod: t.tanim.strip() for kod, t in ozel.items() if t.aktif and (t.tanim or "").strip()}
         gecerli = set(YERLESIK) | set(k.kimde)
         for x in s.scalars(select(ListeIfadesi)):
             if x.tur not in gecerli:
@@ -152,7 +158,7 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
                 "ara": sayi.get((kod, "ara"), 0), "haric": sayi.get((kod, "haric"), 0)} for kod, b in YERLESIK.items()]
         for t in s.scalars(select(FlagTuruKaydi).order_by(FlagTuruKaydi.olusturma)):
             out.append({"kod": t.kod, "ad": t.ad, "kisa": t.ad[:3].upper(), "kimde": t.kimde, "renk": t.renk,
-                        "yerlesik": False, "aktif": t.aktif,
+                        "yerlesik": False, "aktif": t.aktif, "tanim": t.tanim,
                         "ara": sayi.get((t.kod, "ara"), 0), "haric": sayi.get((t.kod, "haric"), 0)})
     return out
 

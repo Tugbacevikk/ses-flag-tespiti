@@ -550,6 +550,7 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                   const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
                   const kaynak = s.kelimeler[g.bas]?.kaynak
                   const listeden = kaynak === 'sozluk' || kaynak === 'liste'
+                  const anlamdan = kaynak === 'anlam'
                   const gv = s.kelimeler.slice(g.bas, g.bit + 1).map((k) => k.guven).filter((x): x is number => x != null)
                   const guven = gv.length === g.bit - g.bas + 1 ? gv.reduce((a, b) => a + b, 0) / gv.length : null
                   const emin = guven == null || guven >= ESIKLER.dusuk_guven
@@ -559,10 +560,11 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle }: {
                         className={`flag ${secili ? 'secili' : ''}`}
                         style={{ '--renk': bilgi(g.tur).renk } as React.CSSProperties}
                         title={listeden ? `${bilgi(g.tur).ad} (${kaynak === 'liste' ? 'kelime listesinden' : 'küfür listesinden; model kaçırmıştı'})`
+                          : anlamdan ? `${bilgi(g.tur).ad} (türün tanımından, anlamdan bulundu${guven != null ? ` · olasılık %${Math.round(guven * 100)}` : ''}) — kontrol edin`
                           : `${bilgi(g.tur).ad}${guven != null ? ` · model güveni %${Math.round(guven * 100)}${emin ? '' : ' — emin değil, kontrol edin'}` : ''}`}
                       >
                         {kelimeler}
-                        <sup className="flag-etiket">{bilgi(g.tur).kisa}{listeden ? ' · liste' : ''}{!emin ? ' ?' : ''}</sup>
+                        <sup className="flag-etiket">{bilgi(g.tur).kisa}{listeden ? ' · liste' : anlamdan ? ' · anlam' : ''}{!emin ? ' ?' : ''}</sup>
                         {duzenlenebilir && bu && (
                           <button className="flag-kaldir" disabled={calisiyor} title="Bu flag yanlış: kaldır"
                             aria-label={`${bilgi(g.tur).ad} flag'ini kaldır`}

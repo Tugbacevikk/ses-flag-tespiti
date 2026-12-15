@@ -57,7 +57,7 @@ export default function App() {
         <div hidden={sayfa !== 'ara'}>
           <FlagArama cagriAc={(id, dosya) => { setAcilacak((x) => ({ id, dosya, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />
         </div>
-        <div hidden={sayfa !== 'listeler'}>{sayfa === 'listeler' && <KelimeListeleri onDegisti={turleriYukle}
+        <div hidden={sayfa !== 'listeler'}>{sayfa === 'listeler' && <KelimeListeleri onDegisti={turleriYukle} anlamAcik={!!saglik?.anlam}
           cagriAc={(id, dosya) => { setAcilacak((x) => ({ id, dosya, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />}</div>
         <div hidden={sayfa !== 'veri'}><VeriInceleme /></div>
       </main>

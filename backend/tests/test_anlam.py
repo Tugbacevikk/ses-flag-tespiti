@@ -1,0 +1,139 @@
+"""Anlamdan bul (K-031): tanımı olan özel türler, kelime listesinde olmayan söyleyişlerde de bulunur.
+Gerçek GLiNER yerine sahte bir model kullanılır (gliner2 kurulu olmasa da çalışır)."""
+from __future__ import annotations
+
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path.insert(0, str(Path(__file__).parent))
+from flagapi.anlam import AnlamBulucu, bilou_araligi, olasiliklar  # noqa: E402
+from flagapi.stt import Kelime  # noqa: E402
+from test_api import SR, SahteStt, bekle, istemci, ses_uret  # noqa: E402,F401
+
+
+class _Sema:
+    def __init__(self):
+        self.gorevler = {}
+
+    def classification(self, gorev, etiketler, **k):
+        self.gorevler[gorev] = (dict(etiketler), k)
+        return self
+
+
+class SahteGliner:
+    """'rakib' ya da 'taşı' geçen cümlede RAKIP_FIRMA'ya yüksek olasılık, diğerlerine düşük."""
+    yuklenen: list[str] = []
+
+    @classmethod
+    def from_pretrained(cls, ad, **k):
+        cls.yuklenen.append(ad)
+        return cls()
+
+    def create_schema(self):
+        return _Sema()
+
+    def _bir(self, metin, sema):
+        etiketler, _ = sema.gorevler["tur"]
+        out = []
+        for t in etiketler:
+            p = 0.95 if t != "HICBIRI" and ("rakib" in metin or "taşı" in metin) else 0.1
+            out.append({"label": t, "confidence": p})
+        return {"tur": out}
+
+    def extract(self, metin, sema, include_confidence=False):
+        return self._bir(metin, sema)
+
+    def batch_extract(self, metinler, sema, batch_size=8, include_confidence=False):
+        return [self._bir(m, sema) for m in metinler]
+
+
+@pytest.fixture
+def sahte_gliner(monkeypatch):
+    m = types.ModuleType("gliner2")
+    m.AutoExtractor = SahteGliner
+    monkeypatch.setitem(sys.modules, "gliner2", m)
+    SahteGliner.yuklenen = []
+    return SahteGliner
+
+
+def test_bilou_araligi():
+    assert bilou_araligi(["O", "O", "O"]) == (0, 2)
+    assert bilou_araligi(["O"]) == (0, 0)  # tek kelimelik cümle: tamamı
+    assert bilou_araligi(["B-SIKAYET", "L-SIKAYET", "O", "O", "O"]) == (2, 4)
+    assert bilou_araligi(["O", "U-IPTAL", "O"]) is None  # en uzun boş bölüm tek kelime
+    assert bilou_araligi(["U-IPTAL"]) is None and bilou_araligi([]) is None
+
+
+def test_olasiliklar_bicimleri():
+    assert olasiliklar({"tur": [{"label": "A", "confidence": 0.8}]}) == {"A": 0.8}
+    assert olasiliklar({"tur": [("A", 0.3)]}) == {"A": 0.3}
+    assert olasiliklar({"tur": ["A"]}) == {"A": 1.0}
+    assert olasiliklar({}) == {}
+
+
+def test_bulucu_kapali_ve_esik(sahte_gliner):
+    assert AnlamBulucu(None).bul(["x"], {"R": "r"}) == [{}]  # model verilmemiş: kapalı
+    b = AnlamBulucu("sahte/model", esik=0.7)
+    sonuc = b.bul(["rakibe gidiyorum", "fatura ne zaman"], {"RAKIP_FIRMA": "başka firmaya geçme"})
+    assert sonuc == [{"RAKIP_FIRMA": 0.95}, {}]
+    assert sahte_gliner.yuklenen == ["sahte/model"]
+    b.bul(["rakip"], {"RAKIP_FIRMA": "x"})
+    assert sahte_gliner.yuklenen == ["sahte/model"]  # bir kez yüklenir
+
+
+def test_bulucu_paket_yoksa_kapanir(monkeypatch):
+    monkeypatch.setitem(sys.modules, "gliner2", None)  # içe aktarma hatası
+    b = AnlamBulucu("sahte/model")
+    assert b.acik and b.bul(["rakibe gidiyorum"], {"R": "r"}) == [{}] and not b.acik
+
+
+class AnlamStt(SahteStt):
+    def yaz(self, ornekler):
+        sn = round(len(ornekler) / SR)
+        metin = {1: "artık rakibinize gidiyorum", 2: "rakip firmaların teklifleri", 3: "faturam ne zaman gelir"}
+        kel = metin.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+def test_anlamdan_bul_analizde(istemci, sahte_gliner):
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])  # müşteri, temsilci, müşteri
+    with istemci(stt=AnlamStt(), anlam="sahte/model") as c:
+        assert c.get("/api/saglik").json()["anlam"] is True
+        t = c.post("/api/flag-turleri", json={"ad": "Rakip firma",
+                                              "tanim": "Müşteri başka bir firmaya geçmekten söz ediyor"}).json()
+        assert t["tanim"].startswith("Müşteri başka")
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        flagler = [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
+        # yalnız müşteri cümlesi (temsilcideki "rakip firmaların" aranmaz: tür müşteride)
+        assert [(f["metin"], f["konusmaci"], f["model_surumu"]) for f in flagler] == \
+            [("artık rakibinize gidiyorum", "MUSTERI", "anlam")]
+        assert flagler[0]["guven"] == pytest.approx(0.95)
+        ara = c.get("/api/ara", params={"kaynak": "anlam"}).json()
+        assert ara["toplam"] == 1 and ara["sonuclar"][0]["kaynak"] == "anlam"
+        assert c.get("/api/ara", params={"kaynak": "model", "tur": "RAKIP_FIRMA"}).json()["toplam"] == 0
+
+        # hariç ifadesi anlam flag'ini de engeller; tanım silinince anlam aranmaz
+        assert c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "tip": "haric", "ifade": "rakibinize"}).status_code == 201
+        d = c.post(f"/api/calls/{r['cagri_id']}/flagle").json()
+        assert d["kalkan"] == 1
+        c.delete("/api/listeler/1")
+        assert c.patch("/api/flag-turleri/RAKIP_FIRMA", json={"tanim": ""}).json()["tanim"] is None
+        c.post(f"/api/calls/{r['cagri_id']}/flagle")
+        assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
+
+
+def test_anlam_kapaliyken_tanim_etkisiz(istemci, sahte_gliner):
+    wav = ses_uret([(0, 0.5, 1.0)])
+    with istemci(stt=AnlamStt()) as c:  # ANLAM_MODELI yok
+        assert c.get("/api/saglik").json()["anlam"] is False
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme"})
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
+        assert sahte_gliner.yuklenen == []

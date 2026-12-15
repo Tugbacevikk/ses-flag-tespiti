@@ -116,7 +116,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
   altın test (%20, çağrı düzeyinde kalıcı ayrım) dosyalarına yazar → `egit.py --ek-egitim`, `karsilastir.py --veri`.
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı, konu, kaynak (model /
-  kelime listesi / küfür sözlüğü) ve tarihle flag arar
+  kelime listesi / anlamdan / küfür sözlüğü) ve tarihle flag arar
   ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);
   satıra tıklayınca çağrı açılır, sayfa CSV olarak indirilebilir (API: `GET /api/ara`).
 - **Arayüz → Kelime Listeleri (yeniden eğitim gerekmez):** her türe "aranacak" ifadeler (geçerse flag eklenir, yalnız
@@ -128,10 +128,21 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   **önizleme** kayıtlı çağrılarda kaç kez geçtiğini ve örnek cümleleri gösterir; her ifadenin yanında eşleşme sayısı,
   türün altında **listeden flag'lenen çağrılar** tablosu (tıklayınca çağrı açılır) vardır. Ses Analizi'nde seçilen
   kelimeler de "Flag / listeye ekle" ile listeye eklenir. Listeden gelen flag "· liste" ile görünür. Eşleşme: büyük/küçük
-  harf ve Türkçe harf farkı yok, ≥4 harfli kelimeler ekli hâliyle de eşleşir; eş anlamlı bulunmaz (K-029).
+  harf ve Türkçe harf farkı yok, ≥4 harfli kelimeler ekli hâliyle de eşleşir; liste eş anlamlı bulmaz (K-029; bunun
+  için aşağıdaki "Anlamdan bul").
   Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,
   `GET/POST /api/listeler`, `POST /api/listeler/toplu`, `GET /api/listeler/onizle`, `GET /api/listeler/sayilar`,
   `DELETE /api/listeler/{id}`, `POST /api/listeler/uygula` (durum: `GET` aynı yol), `GET /api/ara?kaynak=liste`.
+- **Anlamdan bul (isteğe bağlı, K-031):** özel türe tek cümlelik bir **tanım** yazılır (ör. "Müşteri başka bir firmaya
+  geçmekten söz ediyor"); hazır karar modeli GLiNER2.5-Decide-TR, listede yazmayan söyleyişleri de bulur ("rakibinize
+  gidiyorum", "numara taşıma başvurusu yaptım"). Doğrulamada listede olmayan 30 söyleyişin 26–30'unu buldu, liste hiçbirini
+  ([docs/gliner_deneme.md](docs/gliner_deneme.md)). Yalnız özel türlerde çalışır (ana dört türde bizim model belirgin
+  daha iyi), flag "· anlam" ile görünür, Flag Arama'da kaynak "Anlamdan" ile süzülür; hariç listesi bunlara da uyar.
+  İşlemcide cümle başına ~0,2 sn, yalnız türün arandığı konuşmacının cümlelerinde. Açmak için:
+  `pip install torch --index-url https://download.pytorch.org/whl/cpu` + `pip install -r backend/requirements-anlam.txt`,
+  modeli indir (`hf download sevket09/GLiNER2.5-Decide-TR --local-dir modeller/gliner-decide-tr`) ve
+  `ANLAM_MODELI=modeller/gliner-decide-tr` (Docker: `.env`'de `ANLAM=1` + `ANLAM_MODELI=/modeller/gliner-decide-tr`, imajı
+  yeniden kur). Model yerelde çalışır, metin dışarı gitmez.
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
   kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
   `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
@@ -155,6 +166,8 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `WHISPER_ISIN` | `2` | beam: 5 biraz daha doğru, daha yavaş |
 | `DIARIZASYON_KISI` | `0` | mono kayıtta konuşmacı sayısı; `2` aynı doğrulukta 2 kat hızlı |
 | `KANAL_ROLLERI` | `MUSTERI,TEMSILCI` | stereo kanal → rol |
+| `ANLAM_MODELI` | boş (kapalı) | anlamdan bul modeli: klasör ya da `sevket09/GLiNER2.5-Decide-TR`; `requirements-anlam.txt` gerekir |
+| `ANLAM_ESIK` | `0.7` | anlamdan bulunan flag için en düşük olasılık (düşürünce daha çok bulur, daha çok yanlış alarm) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
