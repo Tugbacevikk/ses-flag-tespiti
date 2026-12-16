@@ -270,11 +270,12 @@ function AnlamTanimi({ tanim, ipucu, acik, mesgul, onKaydet }: {
         placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçmekten söz ediyor"
         onChange={(e) => setMetin(e.target.value)} />
       <label htmlFor="anlam-ipucu" className="kucuk">
-        İpucu kelimeleri <span className="soluk">(önerilir, virgülle): yalnız bunlardan biri geçen cümlede aranır;
-          yanlış alarmı çok azaltır. 4 harf ve uzun kelimeler ekli hâlini de bulur (“geçme” → “geçmeyi”).</span>
+        İpucu kelimeleri <span className="soluk">(önerilir): virgülle seçenekler, “+” ile gruplar; her gruptan en az
+          biri geçen cümlede aranır ve flag o kelimelerin olduğu yere konur. 3+ harf ekli hâlini de bulur
+          (“geç” → “geçeceğim”). Ör. “başka, rakip + geç, git”: “başka” tek başına yetmez, “geç-/git-” de gerekir.</span>
       </label>
       <input id="anlam-ipucu" maxLength={500} value={ipuclari} disabled={mesgul}
-        placeholder="ör. başka, rakip, rakib, diğer, öbür, öteki, firma, şirket, operatör, geçme, geçece, geçiş, taşı, ayrıl"
+        placeholder="ör. başka, rakip, rakib, diğer, öbür, öteki + geç, git, gid, taşı, ayrıl, vazgeç, çalış"
         onChange={(e) => setIpuclari(e.target.value)} />
       <div className="dugmeler">
         <button className="mini" disabled={mesgul || !degisti}

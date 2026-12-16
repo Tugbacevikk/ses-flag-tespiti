@@ -165,8 +165,38 @@ def test_anlam_kapaliyken_tanim_etkisiz(istemci, sahte_gliner):
 def test_ipucu_coz_ve_yaz():
     from flagapi.listeler import ipucu_coz, ipucu_yaz
 
-    assert ipucu_coz("Başka, rakip firma; geçme\n başka") == [("baska",), ("rakip", "firma"), ("gecme",)]
+    assert ipucu_coz("Başka, rakip firma; geçme\n başka") == [[("baska",), ("rakip", "firma"), ("gecme",)]]
+    assert ipucu_coz("başka, diğer + geç; git +") == [[("baska",), ("diger",)], [("gec",), ("git",)]]
     assert ipucu_yaz(" başka ,rakip  firma;; ") == "başka, rakip firma" and ipucu_yaz("  ") is None
+    assert ipucu_yaz("başka,diğer+ geç ; git") == "başka, diğer + geç, git"
+
+
+def test_ipucu_gruplari():
+    from flagapi.listeler import ipucu_bul, ipucu_coz
+
+    g = ipucu_coz("başka, rakip, diğer, farklı + geç, git, gid, taşı, ayrıl, vazgeç, çalış")
+    # doğru: ikisi birden
+    assert ipucu_bul(g, "ben başka bir firmaya geçeceğim".split()) == [1, 4]
+    assert ipucu_bul(g, "gidiyorum başka firmaya".split()) == [0, 1]
+    # yanlışlar (16.12 elle kontrol): yalnız bir grup geçiyor
+    for c in ["vodafone diğer operatörler bak hemen babamı arıyorum", "yahya geçmeyen cabbız bunu zor",
+              "geçmesi lazım bence", "her seferinde farklı bir departmana aktarıyorsunuz",
+              "bir başka arkadaşınıza devredersiniz"]:
+        assert ipucu_bul(g, c.split()) == [], c
+
+
+def test_oyarak_yerlestir():
+    from flagapi.anlam import oyarak_yerlestir
+
+    # İPTAL "başka firmaya geçeceğim iptal edin" → RAKIP "başka firmaya geçeceğim", İPTAL "iptal edin"
+    et = ["O", "B-IPTAL", "I-IPTAL", "I-IPTAL", "I-IPTAL", "L-IPTAL"]
+    assert oyarak_yerlestir(et, 1, 3, "R") == ["O", "B-R", "I-R", "L-R", "B-IPTAL", "L-IPTAL"]
+    # İPTAL tamamen aralığın içinde: o tür kaybolurdu → None (flag yanına konur)
+    assert oyarak_yerlestir(["O", "B-IPTAL", "L-IPTAL", "O"], 1, 2, "R") is None
+    # aralık etiketsiz: doğrudan
+    assert oyarak_yerlestir(["O", "O", "O"], 0, 1, "R") == ["B-R", "L-R", "O"]
+    # iki yandan kalan parça (tek kelime → U)
+    assert oyarak_yerlestir(["B-S", "I-S", "L-S"], 1, 1, "R") == ["U-S", "U-R", "U-S"]
 
 
 class IpucuStt(SahteStt):
@@ -193,3 +223,28 @@ def test_ipucu_olmayan_cumlede_anlam_flag_yok(istemci, sahte_gliner):
         assert c.patch("/api/flag-turleri/RAKIP_FIRMA", json={"ipucu": ""}).json()["ipucu"] is None
         c.post(f"/api/calls/{r['cagri_id']}/flagle")
         assert len([f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]) == 2
+
+
+class OymaStt(SahteStt):
+    def yaz(self, ornekler):
+        sn = round(len(ornekler) / SR)
+        # "rakibe ... taşı" İPTAL kalıbının ("aboneliğimi iptal edin") yanında; ipucu iki grup
+        metin = {1: "hadi ya rakibe taşınıyorum aboneliğimi iptal edin"}
+        kel = metin.get(sn, "").split()
+        adim = len(ornekler) / SR / max(1, len(kel))
+        return [Kelime(k, i * adim, (i + 1) * adim) for i, k in enumerate(kel)]
+
+
+def test_anlam_flag_ipucu_bolumune_konur_iptal_bolunur(istemci, sahte_gliner, monkeypatch):
+    from test_api import SahteFlag
+
+    # sahte model "rakibe taşınıyorum aboneliğimi iptal edin" bölümünün tamamını İPTAL sanıyor
+    monkeypatch.setitem(SahteFlag.KALIP, ("rakibe", "taşınıyorum", "aboneliğimi", "iptal", "edin"), "IPTAL")
+    wav = ses_uret([(0, 0.5, 1.0)])
+    with istemci(stt=OymaStt(), anlam="sahte/model") as c:
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme",
+                                          "ipucu": "rakib, başka + taşı, geç"})
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        f = {x["tur"]: x["metin"] for x in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
+        assert f == {"RAKIP_FIRMA": "rakibe taşınıyorum", "IPTAL": "aboneliğimi iptal edin"}

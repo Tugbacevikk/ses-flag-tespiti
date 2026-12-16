@@ -263,3 +263,10 @@ geçeceğim" cümleleri; 5 yanlışın 4'ü gerçek YouTube çağrılarında ses
 Önceki "46'nın 8'i" sayımı yanlıştı: flag metni cümlenin yalnız bir parçasıydı (ipucu kısmı başka bir türle, çoğu
 zaman İPTAL ile flag'liydi). Bu yüzden Flag Arama'ya cümlenin tamamı (`cumle`) eklendi. Ayar olduğu gibi kalır;
 anlam flag'leri "kontrol edin" diye gösterilir.
+İpucu grupları ve yerleşim (16.12.2026): 5 yanlışın hepsinde ipucunun yalnız bir yarısı vardı ("diğer operatörler",
+"geçmesi lazım", "farklı bir departman"); doğruların hepsinde iki yarısı ("başka … geçeceğim"). İpucu "+" ile gruplara
+ayrıldı: her gruptan en az biri gerekli (önerilen: "başka, rakip, rakib, diğer, öbür, öteki, farklı + geç, git, gid,
+taşı, ayrıl, vazgeç, çalış"); elle bakılan 46 cümlede 5 yanlışın 5'i elenir, doğruların hepsi kalır. Flag artık ipucu
+kelimelerinin geçtiği bölüme konur; orada modelin başka bir flag'i (çoğu zaman İPTAL) varsa o flag kalan kısmıyla
+sürer ("başka firmaya geçeceğim" → rakip, "iptal edin" → iptal). Başka flag tamamen o bölümün içindeyse (tür
+kaybolurdu) eski davranış: yanındaki etiketsiz bölüm.

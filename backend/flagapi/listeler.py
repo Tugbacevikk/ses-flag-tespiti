@@ -93,11 +93,17 @@ class Katman:
     haric: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
     kimde: dict[str, str] = field(default_factory=dict)
     tanim: dict[str, str] = field(default_factory=dict)  # özel tür → anlam tanımı (anlamdan bul, K-031)
-    ipucu: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)  # özel tür → ipucu kelimeleri
+    # özel tür → ipucu grupları ("başka, rakip + geç, git": her gruptan en az biri cümlede geçmeli)
+    ipucu: dict[str, list[list[tuple[str, ...]]]] = field(default_factory=dict)
 
     def ipucu_var(self, tur: str, kelimeler: list[str]) -> bool:
-        """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız ipucu geçen cümle."""
-        return not self.ipucu.get(tur) or bool(ifade_bul(self.ipucu[tur], kelimeler))
+        """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız her ipucu grubundan
+        en az bir kelimenin geçtiği cümle."""
+        return not self.ipucu.get(tur) or bool(ipucu_bul(self.ipucu[tur], kelimeler))
+
+    def ipucu_odak(self, tur: str, kelimeler: list[str]) -> list[int]:
+        """Cümlede ipucuna uyan kelime sıraları (bütün gruplar uyuyorsa; yoksa boş)."""
+        return ipucu_bul(self.ipucu.get(tur, []), kelimeler)
 
     @property
     def bos(self) -> bool:
@@ -137,24 +143,55 @@ class Katman:
         return et, eklenen, kalkan - eklenen
 
 
-def ipucu_coz(metin: str | None) -> list[tuple[str, ...]]:
-    """"başka, rakip firma; geçme" → [("baska",), ("rakip", "firma"), ("gecme",)] (virgül, noktalı virgül, satır)."""
+IPUCU_EK_EN_AZ = 3  # ipucunda 3+ harfli kalıp ekli hâlini de bulur ("geç" → "geçeceğim"); listede 4
+
+
+def ipucu_coz(metin: str | None) -> list[list[tuple[str, ...]]]:
+    """"başka, diğer + geç; git" → [[("baska",), ("diger",)], [("gec",), ("git",)]]: "+" grupları ayırır (hepsi
+    gerekli), virgül / noktalı virgül / satır bir gruptaki seçenekleri (biri yeter). Boş gruplar atılır."""
     import re
 
-    out = []
-    for parca in re.split(r"[,;\n]+", metin or ""):
-        n = ifade_normal(parca)
-        if n and tuple(n.split()) not in out:
-            out.append(tuple(n.split()))
-    return out
+    gruplar = []
+    for grup in (metin or "").split("+"):
+        out = []
+        for parca in re.split(r"[,;\n]+", grup):
+            n = ifade_normal(parca)
+            if n and tuple(n.split()) not in out:
+                out.append(tuple(n.split()))
+        if out:
+            gruplar.append(out)
+    return gruplar
+
+
+def ipucu_bul(gruplar: list[list[tuple[str, ...]]], kelimeler: list[str]) -> list[int]:
+    """Her gruptan en az bir ifade cümlede geçiyorsa uyan kelime sıraları (sıralı); bir grup bile yoksa []."""
+    k = [katla(x).strip(_NOKTALAMA) for x in kelimeler]
+
+    def uyar(kalip: str, kelime: str) -> bool:
+        return kelime == kalip or (len(kalip) >= IPUCU_EK_EN_AZ and kelime.startswith(kalip))
+
+    if not gruplar:
+        return []
+    odak: set[int] = set()
+    for grup in gruplar:
+        bu = {i + n for ifade in grup for i in range(len(k) - len(ifade) + 1)
+              if all(uyar(p, k[i + n]) for n, p in enumerate(ifade)) for n in range(len(ifade))}
+        if not bu:
+            return []
+        odak |= bu
+    return sorted(odak)
 
 
 def ipucu_yaz(metin: str | None) -> str | None:
-    """Saklama biçimi: kullanıcının yazdığı parçalar, kırpılmış, ", " ile; boşsa None."""
+    """Saklama biçimi: gruplar " + ", gruptaki parçalar ", " ile, kırpılmış; boşsa None."""
     import re
 
-    parcalar = [" ".join(p.split()) for p in re.split(r"[,;\n]+", metin or "") if p.strip()]
-    return ", ".join(dict.fromkeys(parcalar)) or None
+    gruplar = []
+    for grup in (metin or "").split("+"):
+        parcalar = [" ".join(p.split()) for p in re.split(r"[,;\n]+", grup) if p.strip()]
+        if parcalar:
+            gruplar.append(", ".join(dict.fromkeys(parcalar)))
+    return " + ".join(gruplar) or None
 
 
 def katman_yukle(oturum_fabrikasi) -> Katman:

@@ -12,9 +12,9 @@ from sqlalchemy import delete
 
 from .ayarlar import KOK, Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira
-from .anlam import bilou_araligi
+from .anlam import bilou_araligi, oyarak_yerlestir
 from .flag import FlagMotoru, guvenli_etiketle
-from .listeler import _bilou, ifade_bul
+from .listeler import _bilou
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
@@ -362,12 +362,23 @@ class Isleyici:
             for tur, p in sorted(anlam[no].items(), key=lambda x: -x[1]):  # anlamdan bul (yalnız özel türler)
                 if any(e.endswith(f"-{tur}") for e in et) or katman.haric_var(tur, [k["metin"] for k in kel]):
                     continue  # tür bu cümlede zaten var (liste) ya da hariç ifadesi geçiyor
-                odak = [i for b, s, _ in ifade_bul(katman.ipucu.get(tur, []), [k["metin"] for k in kel])
-                        for i in range(b, s + 1)]
-                ara = bilou_araligi(et, odak)
-                if ara is None:
-                    continue
-                et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]
+                odak = katman.ipucu_odak(tur, [k["metin"] for k in kel])
+                # ipucunun geçtiği bölüm ("başka ... geçeceğim") flag'in kendisi olur; orada başka bir türün flag'i
+                # varsa o flag kalan kısmıyla sürer. Olmuyorsa (o tür kaybolurdu) en yakın etiketsiz bölüme konur.
+                ortada = odak and any(et[i] != "O" for i in range(odak[0], odak[-1] + 1))
+                yeni = oyarak_yerlestir(et, odak[0], odak[-1], tur) if ortada else None
+                if yeni is not None:
+                    ara = (odak[0], odak[-1])
+                    for i, (e0, e1) in enumerate(zip(et, yeni)):  # yeri değişen eski flag kelimeleri
+                        if e0 != e1 and not (ara[0] <= i <= ara[1]) and e1 == "O":
+                            kel[i].pop("kaynak", None)
+                            kel[i].pop("guven", None)
+                    et = yeni
+                else:
+                    ara = bilou_araligi(et, odak)
+                    if ara is None:
+                        continue
+                    et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]
                 for i in range(ara[0], ara[1] + 1):
                     kel[i]["kaynak"], kel[i]["guven"] = "anlam", p
             for k, e in zip(kel, et):

@@ -138,8 +138,9 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   gidiyorum", "numara taşıma başvurusu yaptım"). Doğrulamada listede olmayan 30 söyleyişin 26–30'unu buldu, liste hiçbirini
   ([docs/gliner_deneme.md](docs/gliner_deneme.md)). Yalnız özel türlerde çalışır (ana dört türde bizim model belirgin
   daha iyi), flag "· anlam" ile görünür, Flag Arama'da kaynak "Anlamdan" ile süzülür; hariç listesi bunlara da uyar.
-  **İpucu kelimeleri** (önerilir, virgülle; ör. "başka, rakip, firma, şirket, geçme, taşı"): doluysa anlam flag'i yalnız
-  bunlardan biri geçen cümlede konur. Hazır model öfkeli/kısa cümleleri ("hadi ya") de gitme niyeti sanıyor; ipucu
+  **İpucu kelimeleri** (önerilir; virgülle seçenekler, "+" ile gruplar, ör. "başka, rakip, diğer + geç, git, taşı"):
+  doluysa anlam flag'i yalnız her gruptan en az bir kelimenin geçtiği cümlede, o kelimelerin olduğu bölüme konur (orada
+  model başka bir tür bulduysa o flag kalan kısmıyla sürer). Hazır model öfkeli/kısa cümleleri ("hadi ya") de gitme niyeti sanıyor; ipucu
   olmadan elle bakılan 46 anlam flag'inin yalnız ~%20'si doğruydu.
   İşlemcide cümle başına ~0,2 sn, yalnız türün arandığı konuşmacının cümlelerinde. Açmak için:
   `pip install torch --index-url https://download.pytorch.org/whl/cpu` + `pip install -r backend/requirements-anlam.txt`,

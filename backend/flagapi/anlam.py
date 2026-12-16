@@ -47,6 +47,41 @@ def bilou_araligi(etiketler: list[str], odak: list[int] | None = None) -> tuple[
     return max(bolumler, key=lambda b: b[1] - b[0])
 
 
+def oyarak_yerlestir(etiketler: list[str], bas: int, bit: int, tur: str) -> list[str] | None:
+    """[bas, bit] aralığını tur'a verir; aralığa giren başka türlerin flag'i aralığın dışında kalan parçalarıyla
+    (BILOU yeniden kurularak) sürer. Başka bir flag tamamen aralığın içinde kalacaksa (o tür bu cümlede kaybolurdu)
+    None: o zaman flag yanına konur. Ör. İPTAL "başka firmaya geçeceğim iptal edin" + RAKIP "başka firmaya
+    geçeceğim" → RAKIP "başka firmaya geçeceğim", İPTAL "iptal edin"."""
+    from .listeler import _bilou, _span_tur
+
+    def parcalar(et):
+        out, i = [], 0
+        while i < len(et):
+            t = _span_tur(et[i])
+            if t is None:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(et) and et[j][0] not in "LU" and _span_tur(et[j + 1]) == t:
+                j += 1
+            out.append((i, j, t))
+            i = j + 1
+        return out
+
+    yeni = ["O" if bas <= i <= bit else e for i, e in enumerate(etiketler)]
+    for b, s, t in parcalar(etiketler):
+        if s < bas or b > bit:
+            continue
+        kalan = [(b, bas - 1), (bit + 1, s)]
+        kalan = [(x, y) for x, y in kalan if x <= y]
+        if not kalan:
+            return None
+        for x, y in kalan:
+            yeni[x:y + 1] = _bilou(x, y, t)
+    yeni[bas:bit + 1] = _bilou(bas, bit, tur)
+    return yeni
+
+
 def olasiliklar(sonuc: dict, gorev: str = "tur") -> dict[str, float]:
     """GLiNER çıktısı → etiket: olasılık ([{"label","confidence"}], ["A"], {"label",...} ya da (ad, olasılık))."""
     deger = sonuc.get(gorev, []) if isinstance(sonuc, dict) else sonuc
