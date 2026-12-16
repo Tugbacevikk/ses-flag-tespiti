@@ -138,6 +138,7 @@ def test_anlamdan_bul_analizde(istemci, sahte_gliner):
         assert flagler[0]["guven"] > 0.9
         ara = c.get("/api/ara", params={"kaynak": "anlam"}).json()
         assert ara["toplam"] == 1 and ara["sonuclar"][0]["kaynak"] == "anlam"
+        assert ara["sonuclar"][0]["cumle"] == "artık rakibinize gidiyorum"  # cümlenin tamamı (bağlam)
         assert c.get("/api/ara", params={"kaynak": "model", "tur": "RAKIP_FIRMA"}).json()["toplam"] == 0
 
         # hariç ifadesi anlam flag'ini de engeller; tanım silinince anlam aranmaz

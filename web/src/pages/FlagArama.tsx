@@ -40,9 +40,9 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
 
   function csvIndir() {
     if (!cevap) return
-    const satirlar = [['tarih', 'dosya', 'tür', 'konu', 'konuşmacı', 'saniye', 'söz', 'güven'],
+    const satirlar = [['tarih', 'dosya', 'tür', 'konu', 'konuşmacı', 'saniye', 'söz', 'güven', 'cümle'],
       ...cevap.sonuclar.map((r) => [r.tarih.slice(0, 19).replace('T', ' '), r.dosya, bilgi(r.tur).ad, r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : '', r.konusmaci,
-        sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' || r.kaynak === 'liste' ? 'liste' : '') : r.guven.toFixed(2)])]
+        sureYaz(r.bas), r.metin, r.guven == null ? (r.kaynak === 'sozluk' || r.kaynak === 'liste' ? 'liste' : '') : r.guven.toFixed(2), r.cumle ?? ''])]
     const csv = satirlar.map((s) => s.map((h) => `"${String(h).replaceAll('"', '""')}"`).join(';')).join('\n')
     indir('flag_arama.csv', '﻿' + csv, 'text/csv')
   }
@@ -120,7 +120,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
                     <td className="kucuk soluk">{r.alt_kategori ? KONU_AD[r.alt_kategori] ?? r.alt_kategori : ''}</td>
                     <td className="kucuk">{r.konusmaci === 'MUSTERI' ? 'Müşteri' : r.konusmaci === 'TEMSILCI' ? 'Temsilci' : r.konusmaci}</td>
                     <td className="kucuk">{sureYaz(r.bas)}</td>
-                    <td>{r.metin}</td>
+                    <td title={r.cumle && r.cumle !== r.metin ? `Cümlenin tamamı: ${r.cumle}` : undefined}>{r.metin}</td>
                     <td className={`kucuk ${r.guven != null && r.guven < ESIKLER.dusuk_guven ? 'dusuk-guven' : 'soluk'}`}>
                       {r.guven == null ? (r.kaynak === 'sozluk' || r.kaynak === 'liste' ? 'liste' : '—') : `%${Math.round(r.guven * 100)}`}
                     </td>

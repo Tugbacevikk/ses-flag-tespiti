@@ -234,6 +234,7 @@ export interface AramaSonucu {
   guven?: number | null // modelin flag'e güveni 0–1 (sözlük/elle eklenende yok)
   kaynak?: 'model' | 'sozluk' | 'liste' | 'anlam'
   alt_kategori?: string | null // konu (kural tabanlı): urun, gecikme, abonelik, ucret_iadesi…
+  cumle?: string | null // flag'in geçtiği cümlenin tamamı (flag metni yalnız bir parçası olabilir)
 }
 
 export interface AramaCevabi {

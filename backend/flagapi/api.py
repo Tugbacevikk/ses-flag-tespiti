@@ -657,12 +657,19 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     else (Cagri.olusturma.desc(), Flag.bas))
             satirlar = s.execute(taban.order_by(*sira)
                                  .offset((sayfa - 1) * boyut).limit(boyut)).all()
+            # flag'in geçtiği cümlenin tamamı (flag metni cümlenin yalnız bir parçası olabilir: bağlam için)
+            anahtar = {(f.cagri_id, f.sira_no) for f, _ in satirlar}
+            cumle = {}
+            if anahtar:
+                for x in s.scalars(select(Sira).where(Sira.cagri_id.in_({c for c, _ in anahtar}))):
+                    if (x.cagri_id, x.no) in anahtar:
+                        cumle[(x.cagri_id, x.no)] = " ".join(k.get("metin", "") for k in (x.kelimeler or []))
             return {"toplam": toplam, "sayfa": sayfa, "ozet": ozet, "cagri_sayisi": cagri_sayisi,
                     "sonuclar": [{"flag_id": f.id, "cagri_id": c.id, "dosya": c.dosya_adi,
                                   "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
                                   "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
                                   "guven": f.guven, "kaynak": f.model_surumu if f.model_surumu in ("sozluk", "liste", "anlam") else "model",
-                                  "alt_kategori": f.alt_kategori,
+                                  "alt_kategori": f.alt_kategori, "cumle": cumle.get((f.cagri_id, f.sira_no)),
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 
     @app.get("/api/reports/summary")
