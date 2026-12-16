@@ -334,7 +334,7 @@ CUMLELER3: dict[tuple[str, str], list[str]] = {
     ],
     ("olumlu", "IADE"): [
         "ürünü iade etmek istiyorum hemen",
-        "paramı geri istiyorum",
+        "ödediğim parayı geri almak istiyorum",
         "iade süreci başlatılsın",
         "kargo ile iade edeceğim",
     ],
