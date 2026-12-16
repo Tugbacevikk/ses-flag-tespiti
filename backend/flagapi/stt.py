@@ -279,12 +279,19 @@ def stt_kur(motor: str, model_dir: str, is_parcacigi: int, whisper_model: str | 
             whisper_cihaz: str = "auto", whisper_is_parcacigi: int = 0, whisper_isin: int = 5,
             whisper_ipucu: str | None = None) -> Stt:
     if motor == "whisper":
+        model = whisper_modeli(whisper_model, Path(__file__).resolve().parents[2])
         try:
-            return WhisperStt(whisper_modeli(whisper_model, Path(__file__).resolve().parents[2]), whisper_cihaz,
-                              whisper_is_parcacigi, isin=whisper_isin, ipucu=whisper_ipucu)
+            return WhisperStt(model, whisper_cihaz, whisper_is_parcacigi, isin=whisper_isin, ipucu=whisper_ipucu)
         except ImportError:
             log.warning("faster-whisper kurulu değil (pip install faster-whisper); mihu ile devam")
             return MihuStt(model_dir, is_parcacigi)
+        except Exception as e:  # model klasörü yok ve indirilemedi (internetsiz sunucu, modeller indirilmemiş)
+            if Path(model).exists():
+                raise
+            raise RuntimeError(
+                f"ses tanıma modeli bulunamadı: {model}. Önce modelleri indirin: python src/modelleri_indir.py "
+                "(ya da WHISPER_MODEL ile model klasörünü verin; modelsiz denemek için STT_MOTORU=yok). "
+                f"Ayrıntı: {type(e).__name__}: {str(e)[:200]}") from e
     if motor == "mihu":
         return MihuStt(model_dir, is_parcacigi)
     if motor == "yok":
