@@ -5,6 +5,7 @@ Okuma herkese açık; yazma yalnız yönetici (yetki.py: kalite rolü bu uçlara
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, select
@@ -15,10 +16,12 @@ from ..semalar import TUR_KALIBI, AnlamOnizleIstegi, IfadeIstegi, TopluIfadeIste
 from ..yetki import aktif_kullanici
 from . import Baglam
 
+ESKI_GOREV_SAAT = 6  # bu kadar saattir "sürüyor" görünen uygulama görevi takılmış sayılır
+
 
 def kur(b: Baglam) -> APIRouter:
     r = APIRouter()
-    a, Oturum, kuyruk = b.a, b.Oturum, b.kuyruk
+    Oturum = b.Oturum
     _cagri, _turler, _flag_sayilari = b.cagri, b.turler, b.flag_sayilari
 
     # -------------------------------------------------------------- kelime listeleri ve özel flag türleri
@@ -224,7 +227,12 @@ def kur(b: Baglam) -> APIRouter:
         with Oturum() as s:
             son = _son_uygulama(s)
             if son is not None and son.durum in ("sirada", "calisiyor"):
-                raise HTTPException(409, "uygulama zaten sürüyor")
+                # kuyruk mesajı kaybolduysa (ör. Redis verisi silindi) görev sonsuza dek "sürüyor" görünmesin
+                yas = datetime.now(UTC).replace(tzinfo=None) - son.olusturma.replace(tzinfo=None)
+                if yas < timedelta(hours=ESKI_GOREV_SAAT):
+                    raise HTTPException(409, "uygulama zaten sürüyor")
+                son.durum, son.hata = "hata", f"{ESKI_GOREV_SAAT} saatte bitmedi; yeni uygulama başlatıldı"
+                s.commit()
             incelenmis = set(s.scalars(select(Inceleme.cagri_id).distinct()))
             bitmis = s.execute(select(Cagri.id, Cagri.dosya_adi).where(Cagri.durum == "bitti")
                                .order_by(Cagri.olusturma.desc())).all()

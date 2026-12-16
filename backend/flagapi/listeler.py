@@ -186,7 +186,7 @@ def ipucu_bul(gruplar: list[list[tuple[str, ...]]], kelimeler: list[str]) -> lis
 _DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya", "da", "de", "ki", "mi", "mu", "cok",
           "daha", "en", "gibi", "icin", "artik", "zaten", "hemen", "simdi", "yani", "ama", "hic", "her", "musteri",
           "soz", "ediyor", "eder", "etmek", "istiyor", "istiyorum", "olan", "olarak", "kendi", "sizin", "bizim",
-          "siz", "sizi", "size", "sizden", "sizinle", "sizde", "bize", "bizden", "bana", "beni", "benim", "tamam",
+          "sizi", "size", "sizden", "sizinle", "sizde", "bize", "bizden", "bana", "beni", "benim", "tamam",
           "hep", "boyle", "sey", "lutfen", "ise", "eger"}
 # yardımcı fiiller: ifadenin son kelimesi bunlardan biriyle başlıyorsa asıl fiil ondan önceki kelimedir
 # ("taşımak istiyorum" → taşı, "devam etmeyeceğim" → devam)

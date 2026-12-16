@@ -21,6 +21,16 @@ from pathlib import Path
 TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
 
 
+
+def flagle_bekle(c, cagri: str, sn: float = 600) -> None:
+    """Yeniden flag'le; sunucu görevi uzun sürdüğü için 202 + görev kimliği dönerse bitmesini bekle (K-033)."""
+    r = c.post(f"/api/calls/{cagri}/flagle")
+    if r.status_code != 202:
+        return
+    gid, son = r.json()["gorev_id"], time.time() + sn
+    while time.time() < son and c.get(f"/api/gorevler/{gid}").json()["durum"] not in ("bitti", "hata"):
+        time.sleep(0.5)
+
 def normal(metin: str) -> list[str]:
     m = metin.replace("I", "ı").replace("İ", "i").lower()
     return [k for k in re.findall(r"\w+(?:['’]\w+)*", m)]
@@ -160,7 +170,7 @@ def main() -> None:
         r = c.post("/api/calls", files={"dosya": (wav.name, wav.read_bytes(), "application/octet-stream")}).json()
         cagri, is_id = r["cagri_id"], r["is_id"]
         if r.get("tekrar"):  # aynı ses daha önce yüklenmiş: güncel modelle yeniden flag'le
-            c.post(f"/api/calls/{cagri}/flagle")
+            flagle_bekle(c, cagri)
         for _ in range(600):
             d = c.get(f"/api/jobs/{is_id}").json() if is_id else {"durum": "bitti"}
             if d["durum"] in ("bitti", "hata"):

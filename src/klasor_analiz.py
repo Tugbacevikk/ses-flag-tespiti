@@ -12,9 +12,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from uctan_uca import normal, wer  # noqa: E402
+from uctan_uca import flagle_bekle, normal, wer  # noqa: E402
 
 UZANTI = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
+
 
 
 def main() -> None:
@@ -59,7 +60,7 @@ def main() -> None:
         r = c.post("/api/calls", files={"dosya": (f.name, f.read_bytes(), "application/octet-stream")}).json()
         cagri, is_id = r["cagri_id"], r["is_id"]
         if r.get("tekrar"):
-            c.post(f"/api/calls/{cagri}/flagle")
+            flagle_bekle(c, cagri)
         for _ in range(1200):
             d = c.get(f"/api/jobs/{is_id}").json() if is_id else {"durum": "bitti"}
             if d["durum"] in ("bitti", "hata"):

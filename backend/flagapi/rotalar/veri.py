@@ -13,7 +13,7 @@ from . import Baglam
 
 def kur(b: Baglam) -> APIRouter:
     r = APIRouter()
-    a, Oturum, kuyruk = b.a, b.Oturum, b.kuyruk
+    a = b.a
     _cagri, _turler, _flag_sayilari = b.cagri, b.turler, b.flag_sayilari
 
     # -------------------------------------------------------------- Veri İnceleme dosyaları

@@ -247,3 +247,20 @@ def test_olumsuzluk_filtresi_analizde(tmp_path):
         if acik:
             assert siralar[0]["kelimeler"][0].get("olumsuz_filtre") == "B-IPTAL"
             assert siralar[0]["kelimeler"][0]["etiket"] == "O"
+
+
+def test_takilmis_uygulama_gorevi_yenisini_engellemez(istemci):
+    from datetime import UTC, datetime, timedelta
+
+    with istemci() as c:
+        with c.app.state.oturum() as s:
+            s.add(Gorev(id="eski", tur="liste_uygula", durum="calisiyor",
+                        olusturma=datetime.now(UTC) - timedelta(hours=7)))
+            s.commit()
+        d = c.post("/api/listeler/uygula")
+        assert d.status_code == 202 and d.json()["gorev_id"] != "eski"
+        assert c.get("/api/gorevler/eski").json()["durum"] == "hata"
+        with c.app.state.oturum() as s:  # taze bir görev sürerken ikinci istek 409
+            s.add(Gorev(id="taze", tur="liste_uygula", durum="calisiyor", olusturma=datetime.now(UTC)))
+            s.commit()
+        assert c.post("/api/listeler/uygula").status_code == 409
