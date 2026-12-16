@@ -6,6 +6,10 @@ Dar tutuldu, çünkü Türkçede şikâyetin kendisi çoğu zaman olumsuzdur ("�
 "neden hâlâ iptal etmediniz"): bunlara dokunulmaz.
 
 İPTAL / İADE: flag'li bölümde ya da hemen arkasında MÜŞTERİNİN KENDİ NİYETİNİ olumsuzlayan ifade varsa flag kalkar.
+  Olumsuzluk İPTAL/İADE EYLEMİNİN KENDİSİNE bağlı olmalı ("iptal etmek istemiyorum", "kapatmayın", "iade etmeyeceğim",
+  "vazgeçecek değilim"). Devam etmeyi olumsuzlayan söz ("bir daha almam", "kalmayacağım", "hizmetinizi istemiyorum",
+  "ödeme çekmeyin") tam tersine gitme / iptal niyetidir: dokunulmaz (16.12: ilk sürüm test2'de 7 gerçek İPTAL'i
+  böyle siliyordu).
   - güçlü işaret, flag'den sonraki 4 kelimeye kadar ("ama, fakat, çünkü, ve" gibi bağlaçta durulur; flag olumlu
     ricayla bitiyorsa — "iptal edin, istemiyorum" — bakılmaz):
       istemiyorum / istemem / istemedim / düşünmüyorum / düşünmedim, -mayacağım / -meyeceğim,
@@ -59,16 +63,52 @@ def _bolumler(etiketler: list[str]) -> list[tuple[int, int, str]]:
     return out
 
 
+# iptal / iade eyleminin kendisi (olumsuzlanınca flag kalkar); "et/ettir/ed/yap" bir önceki kelimeyle anlam kazanır
+IPTAL_KOK = ("iptal", "iade", "fesih", "feshet", "kapat", "sonlandır", "bitir", "bırak", "vazgeç", "ayrıl", "geç", "taşı",
+             "gönder", "yolla", "dondur", "geri")
+YARDIMCI = ("et", "ed", "ettir", "yap", "ol", "bulun", "ver", "başlat", "de")
+ARA_AD = ("talep", "talebi", "süre", "işlem", "kayd", "kayıt")  # "iade talebinde bulunmadım", "iade süreci başlatmayın"
+
+
+def _iptal_eylemi(k: list[str], i: int) -> bool:
+    """k[i] iptal/iade eyleminin kendisi mi ("kapatmayın", "iptal etmeyeceğim", "iade etmeyi", "geri vermek",
+    "iade talebinde bulunmadım", "kapatın demedim")?"""
+    w = k[i]
+    if w.startswith(IPTAL_KOK):
+        return True
+    if not w.startswith(YARDIMCI) or i == 0:
+        return False
+    if k[i - 1].startswith(IPTAL_KOK):
+        return True
+    return i > 1 and k[i - 1].startswith(ARA_AD) and k[i - 2].startswith(IPTAL_KOK)
+
+
+def _eyleme_bagli(k: list[str], i: int, geri: int = 3) -> bool:
+    """i'deki olumsuzluk (istemiyorum, değilim, gerek yok…) iptal/iade eylemine mi bağlı: kendisi ya da önündeki en
+    çok `geri` kelimeden biri (bağlaçta durulur) iptal/iade eylemi olmalı."""
+    if _iptal_eylemi(k, i):
+        return True
+    for j in range(i - 1, max(-1, i - 1 - geri), -1):
+        if k[j] in BAGLAC:
+            return False
+        if _iptal_eylemi(k, j):
+            return True
+    return False
+
+
 def _guclu(k: list[str], i: int) -> bool:
     if GUCLU_KELIME.match(k[i]):
-        return True
+        return _eyleme_bagli(k, i)
     if k[i] in ("yok", "olmadı") and any(x in YOK_ONCESI for x in k[max(0, i - 3):i]):
-        return True
-    return k[i].startswith("geç") and k[i].endswith(("medi", "medim")) and "aklımdan" in k[max(0, i - 2):i]
+        return _eyleme_bagli(k, i, geri=5)
+    return k[i].startswith("geç") and k[i].endswith(("medi", "medim")) and "aklımdan" in k[max(0, i - 2):i] \
+        and _eyleme_bagli(k, i - 1, geri=3)
 
 
-def _zayif(w: str) -> bool:
-    return w not in ZAYIF_DISI and bool(ZAYIF_KELIME.match(w))
+def _zayif(k: list[str], i: int) -> bool:
+    """Olumsuz ek fiilin kendisinde: yalnız iptal/iade eylemiyse ("kapatmayın" evet, "çekmeyin" / "almam" hayır)."""
+    w = k[i]
+    return w not in ZAYIF_DISI and bool(ZAYIF_KELIME.match(w)) and (w == "değil" or _iptal_eylemi(k, i))
 
 
 EMIR = re.compile(r"^(edin|ettirin|edelim|yapın|yapalım|kapatın|kapattırın|kapatalım|sonlandırın|sonlandıralım|bitirin|"
@@ -79,12 +119,12 @@ def niyet_olumsuz(k: list[str], bas: int, bit: int, pencere: int = 4) -> bool:
     """İPTAL/İADE bölümü [bas, bit] müşterinin kendi niyetinin olumsuzu mu?"""
     rica = False  # bölümde olumlu rica ("edin") geçtiyse sonraki olumsuzluk nesneye aittir
     for i in range(bas, bit + 1):
-        if _zayif(k[i]) or (_guclu(k, i) and not rica):
+        if _zayif(k, i) or (_guclu(k, i) and not rica):
             return True
         rica = rica or EMIR.match(k[i]) is not None
     if rica:
         return False  # "iptal edin, istemiyorum": olumlu rica; arkasındaki olumsuzluk nesneye ("bu paketi istemiyorum")
-    if bit + 1 < len(k) and (_zayif(k[bit + 1]) or k[bit + 1] == "değil"):
+    if bit + 1 < len(k) and (_zayif(k, bit + 1) or (k[bit + 1] == "değil" and _iptal_eylemi(k, bit))):
         return True
     for i in range(bit + 1, min(len(k), bit + 1 + pencere)):
         if k[i] in BAGLAC:

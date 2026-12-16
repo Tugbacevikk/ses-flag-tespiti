@@ -98,6 +98,13 @@
         "tokenizer_config.json",
         "model.safetensors"
       ]
+    },
+    {
+      "ad": "flag-model-kendi-v7",
+      "dosya": "flag-model-kendi-v7.zip",
+      "boyut": 61351877,
+      "sha256": "7f6db25caebc8754c8fbd0982a9d561081723ffd0058b68c4e8daf1f7e96a392",
+      "etiket": "modeller-v4"
     }
   ]
 }

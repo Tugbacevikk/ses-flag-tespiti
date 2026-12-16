@@ -64,3 +64,16 @@ def test_diger_turlere_ve_buyuk_harfe():
     yeni, kalkan = filtrele(w, e)
     assert yeni == ["U-KUFUR", "O", "O", "O"] and kalkan == [(1, 3, "IPTAL")]
     assert kalkar("İptal Etmeyeceğim", 0, 1, "IPTAL")
+
+
+def test_devam_etmeyi_olumsuzlamak_iptal_niyetidir():
+    """16.12: ilk sürüm bunları siliyordu (test2'de 7 gerçek İPTAL). Olumsuzluk iptalin değil devamın olumsuzu."""
+    assert not kalkar("bir daha asla alışveriş yapmam", 0, 4, "IPTAL")
+    assert not kalkar("ben bu iki paralık hizmeti bir daha istemiyorum aboneliği kapatın", 0, 9, "IPTAL")
+    assert not kalkar("bir daha bu firmadan hizmet almayacağım", 0, 5, "IPTAL")
+    assert not kalkar("sizinle ilgili kalmayacağım hemen kapatın", 0, 4, "IPTAL")
+    assert not kalkar("sözleşmeyi sonlandırın artık ödeme çekmeyin", 0, 4, "IPTAL")
+    assert not kalkar("devam etmek istemiyorum", 0, 2, "IPTAL")
+    assert kalkar("iade talebinde bulunmadım", 0, 2, "IADE")
+    assert kalkar("ben hattı kapatın demedim", 1, 3, "IPTAL")
+    assert kalkar("ürünü geri vermek gibi bir niyetim yok", 0, 2, "IADE")
