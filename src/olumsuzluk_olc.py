@@ -208,7 +208,7 @@ def olc(model, cumleler: dict = CUMLELER) -> tuple[dict, list[dict]]:
 
 
 def rapor_yaz(tablo: dict, yanlislar: list[dict], model_adi: str) -> str:
-    satir = [f"# Olumsuzluk ve koşul testi\n", f"Model: `{model_adi}`. Yapay cümleler (src/olumsuzluk_olc.py).\n",
+    satir = ["# Olumsuzluk ve koşul testi\n", f"Model: `{model_adi}`. Yapay cümleler (src/olumsuzluk_olc.py).\n",
              "| Grup | Tür | Cümle | Flag konan | Doğru |", "|---|---|---|---|---|"]
     for (grup, tur), d in tablo.items():
         dogru = "—" if d["dogru"] is None else f"{d['dogru']}/{d['toplam']}"
