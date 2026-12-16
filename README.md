@@ -115,6 +115,9 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   etikette "?" ile, ses tanımanın emin olmadığı kelimeler noktalı altçizgiyle gösterilir (`DUSUK_GUVEN`, `STT_DUSUK_GUVEN`).
 - **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
   altın test (%20, çağrı düzeyinde kalıcı ayrım) dosyalarına yazar → `egit.py --ek-egitim`, `karsilastir.py --veri`.
+- **Firma içi öğrenme:** `python src/firma_guncelle.py --mevcut <FLAG_MODEL_DIR> --cikti <yeni klasör>` incelenmiş
+  çağrılarla modeli firmanın sunucusunda günceller; eskisiyle karşılaştırır, yalnız KABUL çıkarsa geçiş değeri verir.
+  Güven yüzdesinin ne kadar tuttuğu: `python src/guven_olc.py`. Ayrıntı: [docs/firma_ici_ogrenme.md](docs/firma_ici_ogrenme.md).
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı, konu, kaynak (model /
   kelime listesi / anlamdan / küfür sözlüğü) ve tarihle flag arar
   ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);
