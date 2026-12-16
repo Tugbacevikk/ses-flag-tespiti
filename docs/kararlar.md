@@ -247,3 +247,12 @@ hepsinde "başka / firma / şirket / geç-" gibi bir kelime vardı. Türe isteğ
 anlam flag'i yalnız ipucu geçen cümlede konur (model yalnız o cümlelerde çalışır: ayrıca hızlanır). Kademeli
 özelleştirme: 1) kelime listesi, 2) ipucu + anlam (eğitimsiz, her firma kendi türünü tanımlar), 3) yeterli onaylı
 örnek birikince firmaya özel eğitim (ayrı makinede).
+
+## K-032 whisper-tel3 (ISSAI eklenmiş) benimsenmedi, whisper-tel2 kalır (16.12.2026)
+
+ISSAI Turkish Speech Corpus'tan 60 saat okunmuş gerçek ses eklenerek whisper-tel2'den devam eğitildi (whisper-tel3).
+Okunmuş cümlede iyileşti (CV temiz −1,2, CV telefon −2,0 puan) ama asıl hedef olan gerçek gündelik konuşmada değişmedi
+(temiz −0,2, telefon +1,2) ve bağımsız MediaSpeech'te aynı kaldı (%15,4). K-030'daki kural gerçek konuşmada belirgin
+iyileşme ister: sağlanmadı, sistemde whisper-tel2 kalır. Sonuç: okunmuş konuşma verisi eklemek gündelik çağrı
+konuşmasına yetmiyor; ilerleme için doğal, kendiliğinden konuşma (YODAS gibi) ya da izinli gerçek çağrı verisi gerekir.
+Kod (`--issai-saat`) ileride başka veriyle denemek için kalır; whisper-tel3 dosyaları yalnız yerelde.

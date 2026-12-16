@@ -414,3 +414,21 @@ eğitiminde hiç kullanılmadı, yalnız test içindir. Sabit tohumla seçilen 5
 - Yorum: haber ve program konuşması temiz ve düzgün; sonuç Common Voice temiz okumaya (%13,3) yakın, gerçek gündelik
   konuşmadan (%33,7) çok daha iyi. Yani asıl zorluk ses kalitesi değil, gündelik konuşma ve telefon hattı.
 - whisper-tel3 (ISSAI eklenmiş) aynı 500 kesitte bu satırla karşılaştırılacak.
+
+## whisper-tel3: ISSAI Turkish Speech Corpus eklendi (16.12.2026)
+
+Kaggle T4, başlangıç `whisper-tel2`, `--issai-saat 60 --yodas-paket 4 --adim 2000` (7 sa 26 dk; son eval_loss 0,557).
+ISSAI'nin dev/test bölümü ve Common Voice doğrulama/test cümleleri dışlandı. Aynı ölçüm koşulları (beam 5):
+
+| Koşul | whisper-tel2-ct2 | whisper-tel3-ct2 | Fark |
+|---|---:|---:|---:|
+| CV temiz (100 ses) | %13,3 | %12,1 | −1,2 |
+| CV telefon (100 ses) | %45,8 | %43,8 | −2,0 |
+| Gerçek konuşma, temiz (40 ses) | %33,7 | %33,5 | −0,2 |
+| Gerçek konuşma, telefon (40 ses) | %36,3 | %37,5 | +1,2 |
+| MediaSpeech (500 kesit) | %15,4 | %15,4 | 0 |
+| Gerçek telefon, işlemci, beam 2 | %36,1 · 8,6 sn/ses | %37,3 · 8,6 sn/ses | +1,2 |
+
+- ISSAI okunmuş konuşma: okunmuş cümlede (Common Voice) iyileşti, gerçek gündelik konuşmada ve bağımsız setlerde
+  değişmedi. Gerçek konuşma setleri 40'ar ses; ±1–2 puan fark gürültü düzeyinde.
+- Karar kuralı (gerçek konuşmada belirgin iyileşme) sağlanmadı: **whisper-tel2 kalır** (K-032).
