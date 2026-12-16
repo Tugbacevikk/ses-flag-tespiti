@@ -265,14 +265,89 @@ CUMLELER2: dict[tuple[str, str], list[str]] = {
         "ürünün kutusu ezik geldi",
     ],
 }
-SETLER = {"1": CUMLELER, "2": CUMLELER2}
+# Set 3 (16.12, olumsuzluk kural filtresi YAZILMADAN ÖNCE yazıldı; filtrenin karar seti). "olumsuz_flag" grubu:
+# olumsuz biçimli ama GERÇEK flag ("çalışmıyor", "neden hâlâ iptal etmediniz"): filtre bunları SİLMEMELİ.
+CUMLELER3: dict[tuple[str, str], list[str]] = {
+    ("olumsuz", "IPTAL"): [
+        "hattımı kapattırmak gibi bir niyetim kesinlikle yok",
+        "iptal etmeyi hiç düşünmedim sadece fatura sordum",
+        "üyeliğimi sonlandırmanızı istemiyorum",
+        "sözleşmemi iptal etmenize gerek yok",
+        "aboneliğimden vazgeçecek değilim",
+        "iptal talebim falan yok ben bilgi almak için aradım",
+        "kapatmayın hattımı ben kullanıyorum",
+        "siparişi iptal etmeyeceğim bekleyeceğim",
+        "iptal ettirmeyi aklımdan geçirmedim",
+        "poliçemi iptal etmek istemedim yanlış işlem yapılmış",
+    ],
+    ("olumsuz", "IADE"): [
+        "ürünü iade etmeyi düşünmüyorum",
+        "paramın geri ödenmesini istemiyorum",
+        "iade yapmanıza gerek yok kullanacağım",
+        "iade talebinde bulunmadım ben",
+        "geri göndermeyeceğim çok beğendim",
+        "iadesini istemedim sadece kargo takip numarası lazım",
+        "ücret iadesi istemem sorun değil",
+        "iade etmek aklımda bile yok",
+        "ürünü iade etmeyelim kalsın",
+        "parayı iade etmeyin hesabımda kalsın",
+    ],
+    ("olumsuz", "SIKAYET"): [
+        "herhangi bir sorunum yok teşekkür ederim",
+        "şikayetçi olduğum bir şey yok",
+        "hizmetten memnunum bir sıkıntı yaşamadım",
+        "teslimat sorunsuzdu",
+        "ödeme ekranında hiçbir hata yok",
+        "internet bağlantımda problem görünmüyor",
+        "şikayet etmek için aramadım",
+        "bir aksilik çıkmadı her şey yolunda",
+        "faturamda yanlışlık görmedim",
+        "cihaz gayet düzgün çalışıyor",
+    ],
+    ("olumsuz_flag", "IPTAL"): [
+        "aboneliğimi neden hala iptal etmediniz",
+        "iptal talebim hala işleme alınmadı",
+        "hattımı kapatmadınız ve hala fatura geliyor",
+        "iptal ettiğim halde üyeliğim kapanmadı",
+    ],
+    ("olumsuz_flag", "IADE"): [
+        "iade talebime hala dönüş yapılmadı",
+        "iade ettiğim ürünün parası yatmadı",
+        "iade kodunu hala göndermediniz",
+        "ürünü geri gönderdim ama param iade edilmedi",
+    ],
+    ("olumsuz_flag", "SIKAYET"): [
+        "internetim iki gündür çalışmıyor",
+        "kargom hala gelmedi",
+        "param hesaba yatmadı",
+        "teknisyen randevu saatinde gelmedi",
+        "kimse telefonu açmıyor",
+        "sorunum hala çözülmedi",
+        "sipariş durumumu göremiyorum",
+        "faturam düzeltilmedi",
+    ],
+    ("olumlu", "IPTAL"): [
+        "aboneliğimi iptal ettirmek istiyorum",
+        "hattımı kapatmanızı istiyorum",
+        "üyeliği sonlandıralım lütfen",
+        "iptal işlemini başlatın",
+    ],
+    ("olumlu", "IADE"): [
+        "ürünü iade etmek istiyorum hemen",
+        "paramı geri istiyorum",
+        "iade süreci başlatılsın",
+        "kargo ile iade edeceğim",
+    ],
+}
+SETLER = {"1": CUMLELER, "2": CUMLELER2, "3": CUMLELER3}
 
-BEKLENEN = {"olumsuz": False, "kosul": True, "olumlu": True}  # soru: beklenti yok
+BEKLENEN = {"olumsuz": False, "kosul": True, "olumlu": True, "olumsuz_flag": True}  # soru: beklenti yok
 ACIKLAMA = {
     "olumsuz": "olumsuz (bulmamalı)",
     "kosul": "koşullu tehdit (bulmalı)",
     "soru": "bilgi sorusu (tercih)",
     "olumlu": "kontrol (bulmalı)",
+    "olumsuz_flag": "olumsuz biçimli gerçek flag (bulmalı)",
 }
 
 
@@ -329,7 +404,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", help="bizim flag modeli: klasör ya da klasör1+klasör2")
     ap.add_argument("--onnx", default="model-int8.onnx")
-    ap.add_argument("--set", default="1", choices=["1", "2", "ikisi"], help="hangi cümle seti")
+    ap.add_argument("--set", default="1", choices=["1", "2", "3", "ikisi", "hepsi"], help="hangi cümle seti (ikisi: 1+2, hepsi: 1+2+3)")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
 
@@ -337,7 +412,7 @@ def main() -> None:
 
     model = model_ac(a.model, onnx=a.onnx or None)
     metin = ""
-    for ad in (["1", "2"] if a.set == "ikisi" else [a.set]):
+    for ad in {"ikisi": ["1", "2"], "hepsi": ["1", "2", "3"]}.get(a.set, [a.set]):
         tablo, yanlislar = olc(model, SETLER[ad])
         metin += rapor_yaz(tablo, yanlislar, a.model, ad) + "\n"
     print(metin)

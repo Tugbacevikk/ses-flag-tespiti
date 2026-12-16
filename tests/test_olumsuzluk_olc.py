@@ -41,3 +41,11 @@ def test_set2_tekil_ve_set1_ile_cakismaz():
     s2 = [c for v in CUMLELER2.values() for c in v]
     assert len(s2) == len(set(s2)) and not (s1 & set(s2))
     assert all(c == c.lower() for c in s2)
+
+
+def test_set3_tekil_ve_digerleriyle_cakismaz():
+    from olumsuzluk_olc import CUMLELER2, CUMLELER3
+
+    once = {c for d in (CUMLELER, CUMLELER2) for v in d.values() for c in v}
+    s3 = [c for v in CUMLELER3.values() for c in v]
+    assert len(s3) == len(set(s3)) and not (once & set(s3))
