@@ -172,8 +172,17 @@ class AnlamBulucu:
                                   "pip install -r backend/requirements-anlam.txt", self.model_adi)
             return self._model
 
-    def bul(self, cumleler: list[str], tanimlar: dict[str, str]) -> list[dict[str, float]]:
-        """Her cümle için tür → olasılık (yalnız eşiği geçenler). tanimlar: tür kodu → Türkçe tanım."""
+    def bul(self, cumleler: list[str], tanimlar: dict[str, str],
+            esikler: dict[str, float] | None = None) -> list[dict[str, float]]:
+        """Her cümle için tür → olasılık (yalnız eşiği geçenler). tanimlar: tür kodu → Türkçe tanım;
+        esikler: türe özel eşik (yoksa genel eşik)."""
+        esikler = esikler or {}
+        return [{t: p for t, p in o.items() if p >= esikler.get(t, self.esik)}
+                for o in self.puanlar(cumleler, tanimlar)]
+
+    def puanlar(self, cumleler: list[str], tanimlar: dict[str, str]) -> list[dict[str, float]]:
+        """Eşiksiz: her cümle için tür → puan (ayri: modelin olasılığı; yaris: yarışı kazanan türün payı).
+        Önizlemede eşik dağılımını göstermek için de kullanılır."""
         if not cumleler or not tanimlar or not self.acik:
             return [{} for _ in cumleler]
         model = self._yukle()
@@ -186,4 +195,4 @@ class AnlamBulucu:
             ham = model.batch_extract(cumleler, sema, batch_size=self.toplu, include_confidence=True)
         else:
             ham = [model.extract(c, sema, include_confidence=True) for c in cumleler]
-        return [karar(olasiliklar(h), tanimlar, self.esik, self.yontem, self.sicaklik) for h in ham]
+        return [karar(olasiliklar(h), tanimlar, 0.0, self.yontem, self.sicaklik) for h in ham]

@@ -74,6 +74,7 @@ class TurIstegi(BaseModel):
     kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] = "MUSTERI"
     tanim: str | None = Field(None, max_length=300, description="anlamdan bul için Türkçe tanım (isteğe bağlı)")
     ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle (isteğe bağlı)")
+    anlam_esik: float | None = Field(None, ge=0.3, le=0.99, description="türe özel anlam eşiği (boşsa genel)")
 
 
 class TurGuncelleme(BaseModel):
@@ -83,6 +84,19 @@ class TurGuncelleme(BaseModel):
     aktif: bool | None = None
     tanim: str | None = Field(None, max_length=300, description="boş metin tanımı kaldırır")
     ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle; boş metin kaldırır")
+    anlam_esik: float | None = Field(None, ge=0, le=0.99, description="türe özel anlam eşiği; 0 genel eşiğe döndürür")
+
+
+class AnlamOnizleIstegi(BaseModel):
+    """Kaydetmeden önce: bu tanım + ipucu + eşikle mevcut çağrılarda hangi cümleler bulunurdu."""
+    tur: str | None = Field(None, pattern=TUR_KALIBI, description="var olan tür (hariç listesi ve kimde için)")
+    tanim: str = Field(min_length=5, max_length=300)
+    ipucu: str | None = Field(None, max_length=500)
+    kimde: Literal["MUSTERI", "TEMSILCI", "HEPSI"] | None = None
+    esik: float | None = Field(None, ge=0.3, le=0.99)
+    en_cok_cagri: int = Field(300, ge=1, le=5000)
+    en_cok_cumle: int = Field(300, ge=1, le=2000, description="modelin bakacağı en çok cümle (süre sınırı)")
+    ornek: int = Field(40, ge=0, le=200)
 
 
 class IfadeIstegi(BaseModel):
@@ -716,6 +730,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 kod, n = f"{tur_kodu(istek.ad)[:13]}_{n}", n + 1
             s.add(FlagTuruKaydi(kod=kod, ad=istek.ad.strip(), renk=istek.renk, kimde=istek.kimde,
                                 tanim=(istek.tanim or "").strip() or None, ipucu=ipucu_yaz(istek.ipucu),
+                                anlam_esik=istek.anlam_esik,
                                 olusturan=aktif_kullanici.get()))
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
@@ -736,6 +751,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 t.tanim = istek.tanim.strip() or None
             if istek.ipucu is not None:
                 t.ipucu = ipucu_yaz(istek.ipucu)
+            if istek.anlam_esik is not None:
+                t.anlam_esik = istek.anlam_esik or None  # 0 → genel eşik
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 
@@ -781,6 +798,70 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
             s.commit()
             return {"id": x.id, "tur": x.tur, "tip": x.tip, "ifade": x.yazilis, "ekleyen": x.ekleyen,
                     "zaman": x.zaman.isoformat()}
+
+    @app.get("/api/flag-turleri/{kod}/ipucu-oner")
+    def ipucu_onerisi(kod: str):
+        """Türün kelime listesinden (ve tanımından) ipucu önerisi: "isim kökleri + fiil kökleri" (düzeltilebilir)."""
+        from .listeler import ipucu_oner
+
+        with Oturum() as s:
+            t = s.get(FlagTuruKaydi, kod)
+            if t is None:
+                raise HTTPException(404, "özel tür yok")
+            ifadeler = [x.yazilis or x.ifade for x in s.scalars(
+                select(ListeIfadesi).where(ListeIfadesi.tur == kod, ListeIfadesi.tip == "ara"))]
+            tanim = t.tanim
+        return {"oneri": ipucu_oner(ifadeler, tanim), "ifade_sayisi": len(ifadeler)}
+
+    @app.post("/api/anlam/onizle")
+    def anlam_onizle(istek: AnlamOnizleIstegi):
+        """Kaydetmeden önce anlamdan bul denemesi: son çağrıların cümlelerinde (türün arandığı konuşmacıda,
+        ipucuna uyanlarda) modeli çalıştırır; eşiği geçen cümleler, eşik altında kalan yakınlar ve eşik dağılımı."""
+        from .listeler import _aranir, ipucu_bul, ipucu_coz, katman_yukle
+
+        bulucu = flagleyici().anlam
+        if not bulucu.acik:
+            raise HTTPException(409, "anlamdan bul kapalı: sunucuda ANLAM_MODELI ayarlı değil (README)")
+        kimde = istek.kimde or (tur_kimde(Oturum, istek.tur) if istek.tur else None) or "MUSTERI"
+        gruplar = ipucu_coz(istek.ipucu)
+        katman = katman_yukle(Oturum)
+        esik = istek.esik or (katman.esik.get(istek.tur) if istek.tur else None) or bulucu.esik
+        adaylar, sayac = [], {"cumle": 0, "ipucu": 0, "haric": 0}
+        with Oturum() as s:
+            son = (select(Cagri.id).where(Cagri.durum == "bitti").order_by(Cagri.olusturma.desc())
+                   .limit(istek.en_cok_cagri).subquery())
+            taranan = s.scalar(select(func.count()).select_from(son))
+            q = (select(Sira.cagri_id, Cagri.dosya_adi, Sira.konusmaci, Sira.kelimeler).join(Cagri, Cagri.id == Sira.cagri_id)
+                 .where(Sira.cagri_id.in_(select(son.c.id))).order_by(Cagri.olusturma.desc(), Sira.no))
+            for cagri_id, dosya, konusmaci, kelimeler in s.execute(q):
+                if not kelimeler or not _aranir(kimde, konusmaci):
+                    continue
+                sayac["cumle"] += 1
+                metin = [k["metin"] for k in kelimeler]
+                odak = ipucu_bul(gruplar, metin) if gruplar else []
+                if gruplar and not odak:
+                    continue
+                sayac["ipucu"] += 1
+                if istek.tur and katman.haric_var(istek.tur, metin):
+                    sayac["haric"] += 1
+                    continue
+                if len(adaylar) < istek.en_cok_cumle:
+                    adaylar.append({"cagri_id": cagri_id, "dosya": dosya, "konusmaci": konusmaci,
+                                    "saniye": kelimeler[odak[0] if odak else 0].get("bas"), "cumle": " ".join(metin),
+                                    "odak": odak})
+        puan = bulucu.puanlar([a["cumle"] for a in adaylar], {"T": istek.tanim.strip()}) if adaylar else []
+        for a, p in zip(adaylar, puan):
+            a["olasilik"] = p.get("T", 0.0)
+        bulunan = [a for a in adaylar if a["olasilik"] >= esik]
+        yakin = sorted([a for a in adaylar if esik - 0.15 <= a["olasilik"] < esik], key=lambda a: -a["olasilik"])
+        esikler = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
+        return {"taranan_cagri": taranan, "taranan_cumle": sayac["cumle"], "ipucuna_uyan": sayac["ipucu"],
+                "haric": sayac["haric"], "puanlanan": len(adaylar),
+                "kesildi": sayac["ipucu"] - sayac["haric"] > len(adaylar), "esik": esik,
+                "bulunan": len(bulunan), "cagri": len({a["cagri_id"] for a in bulunan}),
+                "dagilim": {str(e): sum(a["olasilik"] >= e for a in adaylar) for e in esikler},
+                "ornekler": [{**a, "bulunur": True} for a in sorted(bulunan, key=lambda a: -a["olasilik"])[:istek.ornek]]
+                + [{**a, "bulunur": False} for a in yakin[:max(5, istek.ornek // 4)]]}
 
     @app.get("/api/listeler/onizle")
     def liste_onizle(tur: str = Query(pattern=TUR_KALIBI), ifade: str = Query(min_length=2, max_length=200),

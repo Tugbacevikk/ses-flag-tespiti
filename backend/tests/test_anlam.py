@@ -248,3 +248,46 @@ def test_anlam_flag_ipucu_bolumune_konur_iptal_bolunur(istemci, sahte_gliner, mo
         assert bekle(c, r["is_id"])["durum"] == "bitti"
         f = {x["tur"]: x["metin"] for x in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
         assert f == {"RAKIP_FIRMA": "rakibe taşınıyorum", "IPTAL": "aboneliğimi iptal edin"}
+
+
+def test_ipucu_oner():
+    from flagapi.listeler import ipucu_oner
+
+    o = ipucu_oner(["başka firmaya geçeceğim", "rakip şirkete gidiyorum", "operatörümü değiştireceğim"])
+    isim, fiil = o.split(" + ")
+    assert "başka" in isim and "firma" in isim and "rakip" in isim and "şirke" in isim
+    assert "geç" in fiil and "gid" in fiil
+    assert ipucu_oner([], "Müşteri kampanyadan yararlanmak istiyor").startswith("kampan")
+    assert ipucu_oner([], None) is None
+
+
+def test_onizle_ve_oneri_ve_tur_esigi(istemci, sahte_gliner):
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])
+    with istemci(stt=AnlamStt(), anlam="sahte/model") as c:
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        # kaydetmeden önizleme: tür yok, yalnız tanım + ipucu
+        o = c.post("/api/anlam/onizle", json={"tanim": "başka firmaya geçme", "ipucu": "rakib, rakip"}).json()
+        assert o["taranan_cagri"] == 1 and o["taranan_cumle"] == 2  # temsilci cümlesi aranmaz (MUSTERI)
+        assert o["ipucuna_uyan"] == 1 and o["bulunan"] == 1 and o["cagri"] == 1
+        ilk = o["ornekler"][0]
+        assert ilk["cumle"] == "artık rakibinize gidiyorum" and ilk["odak"] == [1] and ilk["bulunur"]
+        assert o["dagilim"]["0.95"] == 1 and o["dagilim"]["0.5"] == 1
+        o2 = c.post("/api/anlam/onizle", json={"tanim": "başka firmaya geçme", "esik": 0.97}).json()
+        assert o2["bulunan"] == 0 and o2["puanlanan"] == 2 and o2["ornekler"][0]["bulunur"] is False
+
+        # tür + kelime listesi → ipucu önerisi; türe özel eşik
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme", "anlam_esik": 0.97})
+        c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "ifade": "başka firmaya geçeceğim"})
+        assert c.get("/api/flag-turleri/RAKIP_FIRMA/ipucu-oner").json()["oneri"] == "başka, firma + geç"
+        c.post(f"/api/calls/{r['cagri_id']}/flagle")
+        assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
+        assert c.patch("/api/flag-turleri/RAKIP_FIRMA", json={"anlam_esik": 0}).json()["anlam_esik"] is None
+        c.post(f"/api/calls/{r['cagri_id']}/flagle")
+        assert [f["metin"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()
+                if f["tur"] == "RAKIP_FIRMA"] == ["artık rakibinize gidiyorum"]
+
+
+def test_onizle_kapaliyken_409(istemci):
+    with istemci() as c:
+        assert c.post("/api/anlam/onizle", json={"tanim": "başka firmaya geçme"}).status_code == 409

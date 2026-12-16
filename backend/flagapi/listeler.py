@@ -95,6 +95,7 @@ class Katman:
     tanim: dict[str, str] = field(default_factory=dict)  # özel tür → anlam tanımı (anlamdan bul, K-031)
     # özel tür → ipucu grupları ("başka, rakip + geç, git": her gruptan en az biri cümlede geçmeli)
     ipucu: dict[str, list[list[tuple[str, ...]]]] = field(default_factory=dict)
+    esik: dict[str, float] = field(default_factory=dict)  # özel tür → kendi anlam eşiği (yoksa genel ANLAM_ESIK)
 
     def ipucu_var(self, tur: str, kelimeler: list[str]) -> bool:
         """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız her ipucu grubundan
@@ -182,6 +183,69 @@ def ipucu_bul(gruplar: list[list[tuple[str, ...]]], kelimeler: list[str]) -> lis
     return sorted(odak)
 
 
+_DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya", "da", "de", "ki", "mi", "mu", "cok",
+          "daha", "en", "gibi", "icin", "artik", "zaten", "hemen", "simdi", "yani", "ama", "hic", "her", "musteri",
+          "soz", "ediyor", "eder", "etmek", "istiyor", "istiyorum", "olan", "olarak", "kendi", "sizin", "bizim"}
+_FIIL_EKI = ("eceklerim", "acaklarim", "ecegim", "acagim", "ecegiz", "acagiz", "iyorum", "iyoruz", "uyorum", "uyoruz",
+             "ecek", "acak", "iyor", "uyor", "meyi", "mayi", "mek", "mak", "dim", "dum", "tim", "tum", "ir", "ur",
+             "er", "ar", "im", "um")
+_AD_EKI = ("lerinden", "larindan", "lerine", "larina", "lerini", "larini", "inden", "indan", "ine", "ina", "ini",
+           "ina", "nden", "ndan", "nde", "nda", "den", "dan", "ten", "tan", "de", "da", "te", "ta", "ye", "ya", "yi",
+           "yu", "ler", "lar", "e", "a", "i", "u")
+
+
+def _kok(kelime: str, ekler: tuple[str, ...], en_az: int) -> str:
+    for ek in sorted(ekler, key=len, reverse=True):
+        if kelime.endswith(ek) and len(kelime) - len(ek) >= en_az:
+            return kelime[: len(kelime) - len(ek)]
+    return kelime
+
+
+def _kelimeler(metin: str) -> list[tuple[str, str]]:
+    """[(Türkçe yazılış küçük harf, katlanmış)] — kökler katlanmış hâlde bulunur, öneri Türkçe yazılışla döner
+    (katlama harf başına olduğu için uzunluklar aynıdır)."""
+    out = []
+    for w in metin.split():
+        k = katla(w).strip(_NOKTALAMA)
+        if k:
+            out.append((w.replace("I", "ı").replace("İ", "i").lower().strip(_NOKTALAMA), k))
+    return out
+
+
+def ipucu_oner(ifadeler: list[str], tanim: str | None = None) -> str | None:
+    """Kelime listesindeki ifadelerden (ve tanımdan) ipucu önerisi: "isim kökleri + fiil kökleri". Türkçede fiil
+    sonda gelir: her ifadenin son kelimesi fiil sayılır, öncekiler isim. Kökler kaba ek atmayla bulunur (öneridir;
+    kullanıcı düzeltir). Fiil yoksa tek grup. Ör. "başka firmaya geçeceğim" → "başka, firma + geç"."""
+    isim: list[str] = []
+    fiil: list[str] = []
+
+    def kok(yazilis: str, katli: str, ekler, en_az: int, uzunluk: int) -> str:
+        return yazilis[:min(len(_kok(katli, ekler, en_az)), uzunluk)]
+
+    def ekle(liste, x):
+        if x and len(x) >= 3 and katla(x) not in _DURAK and x not in liste:
+            liste.append(x)
+
+    for ifade in ifadeler:
+        k = [(y, kt) for y, kt in _kelimeler(ifade) if kt not in _DURAK]
+        if not k:
+            continue
+        if len(k) > 1:
+            ekle(fiil, kok(*k[-1], _FIIL_EKI, 3, 5))
+            for y, kt in k[:-1]:
+                ekle(isim, kok(y, kt, _AD_EKI, 5, 6))
+        else:
+            ekle(isim, kok(*k[0], _AD_EKI, 5, 6))
+    if not isim and tanim:
+        for y, kt in _kelimeler(tanim):
+            if kt not in _DURAK:
+                ekle(isim, kok(y, kt, _AD_EKI, 5, 6))
+    isim, fiil = isim[:12], [f for f in fiil if f not in isim][:10]
+    if not isim and not fiil:
+        return None
+    return " + ".join(", ".join(g) for g in (isim, fiil) if g)
+
+
 def ipucu_yaz(metin: str | None) -> str | None:
     """Saklama biçimi: gruplar " + ", gruptaki parçalar ", " ile, kırpılmış; boşsa None."""
     import re
@@ -202,6 +266,7 @@ def katman_yukle(oturum_fabrikasi) -> Katman:
         k.kimde = {kod: t.kimde for kod, t in ozel.items() if t.aktif}
         k.tanim = {kod: t.tanim.strip() for kod, t in ozel.items() if t.aktif and (t.tanim or "").strip()}
         k.ipucu = {kod: ipucu_coz(ozel[kod].ipucu) for kod in k.tanim if ipucu_coz(ozel[kod].ipucu)}
+        k.esik = {kod: ozel[kod].anlam_esik for kod in k.tanim if ozel[kod].anlam_esik is not None}
         gecerli = set(YERLESIK) | set(k.kimde)
         for x in s.scalars(select(ListeIfadesi)):
             if x.tur not in gecerli:
@@ -222,6 +287,7 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
         for t in s.scalars(select(FlagTuruKaydi).order_by(FlagTuruKaydi.olusturma)):
             out.append({"kod": t.kod, "ad": t.ad, "kisa": t.ad[:3].upper(), "kimde": t.kimde, "renk": t.renk,
                         "yerlesik": False, "aktif": t.aktif, "tanim": t.tanim, "ipucu": t.ipucu,
+                        "anlam_esik": t.anlam_esik,
                         "ara": sayi.get((t.kod, "ara"), 0), "haric": sayi.get((t.kod, "haric"), 0)})
     return out
 

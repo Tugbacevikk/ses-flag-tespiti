@@ -317,7 +317,8 @@ class Isleyici:
         if not adaylar:
             return bos
         try:
-            sonuc = self.anlam.bul([" ".join(k["metin"] for k in ham[i]["kelimeler"]) for i in adaylar], katman.tanim)
+            sonuc = self.anlam.bul([" ".join(k["metin"] for k in ham[i]["kelimeler"]) for i in adaylar], katman.tanim,
+                                   katman.esik)
         except Exception:  # noqa: BLE001
             log.exception("anlamdan bul çalışmadı; bu analiz model + listeyle bitiyor")
             return bos

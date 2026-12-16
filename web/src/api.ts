@@ -284,7 +284,8 @@ export interface TurBilgisi {
   yerlesik: boolean
   aktif: boolean
   tanim?: string | null // anlamdan bul tanımı (yalnız özel tür)
-  ipucu?: string | null // ipucu kelimeleri (virgülle): anlam flag'i yalnız bunlardan biri geçen cümlede
+  ipucu?: string | null // ipucu kelimeleri (virgülle, "+" ile gruplar): anlam flag'i yalnız uyan cümlede
+  anlam_esik?: number | null // türe özel anlam eşiği (boşsa genel)
   ara: number // aranacak ifade sayısı
   haric: number // hariç tutulacak ifade sayısı
 }
@@ -315,7 +316,7 @@ const JSON_BASLIK = { 'Content-Type': 'application/json' }
 export const flagTurleri = () => istek<TurBilgisi[]>('/api/flag-turleri', undefined, 5000)
 export const turEkle = (govde: { ad: string; renk?: string | null; kimde: TurBilgisi['kimde']; tanim?: string }) =>
   istek<TurBilgisi>('/api/flag-turleri', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
-export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif' | 'tanim' | 'ipucu'>>) =>
+export const turGuncelle = (kod: string, govde: Partial<Pick<TurBilgisi, 'ad' | 'renk' | 'kimde' | 'aktif' | 'tanim' | 'ipucu' | 'anlam_esik'>>) =>
   istek<TurBilgisi>(`/api/flag-turleri/${kod}`, { method: 'PATCH', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const turSil = (kod: string) => istek(`/api/flag-turleri/${kod}`, { method: 'DELETE' })
 export const listeleriGetir = () => istek<ListeIfadesi[]>('/api/listeler')
@@ -336,6 +337,34 @@ export interface Onizleme {
   ornekler: { cagri_id: string; dosya: string; konusmaci: string; saniye: number | null; once: string; eslesen: string; sonra: string; bas_kesik: boolean }[]
 }
 /** Eklemeden önce: ifade son çağrılarda kaç yerde geçiyor (GET /api/listeler/onizle). */
+export interface AnlamOrnegi {
+  cagri_id: string
+  dosya: string
+  konusmaci: string
+  saniye: number | null
+  cumle: string
+  odak: number[] // ipucuna uyan kelime sıraları (cümlede)
+  olasilik: number
+  bulunur: boolean // eşiği geçiyor mu
+}
+export interface AnlamOnizleme {
+  taranan_cagri: number
+  taranan_cumle: number
+  ipucuna_uyan: number
+  haric: number
+  puanlanan: number
+  kesildi: boolean
+  esik: number
+  bulunan: number
+  cagri: number
+  dagilim: Record<string, number> // eşik → o eşikte bulunacak cümle sayısı
+  ornekler: AnlamOrnegi[]
+}
+/** Kaydetmeden önce: bu tanım + ipucu + eşikle mevcut çağrılarda hangi cümleler bulunurdu (model çalışır). */
+export const anlamOnizle = (govde: { tur?: string; tanim: string; ipucu?: string; esik?: number }) =>
+  istek<AnlamOnizleme>('/api/anlam/onizle', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
+export const ipucuOner = (kod: string) =>
+  istek<{ oneri: string | null; ifade_sayisi: number }>(`/api/flag-turleri/${kod}/ipucu-oner`)
 export const onizle = (tur: string, ifade: string) =>
   istek<Onizleme>(`/api/listeler/onizle?${new URLSearchParams({ tur, ifade })}`)
 /** Türün her ifadesinin son çağrılarda kaç yerde / kaç çağrıda geçtiği (anahtar: ifade id). */

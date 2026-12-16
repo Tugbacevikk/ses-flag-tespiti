@@ -127,6 +127,8 @@ class FlagTuruKaydi(Taban):
     tanim: Mapped[str | None] = mapped_column(String(300), nullable=True)
     # ipucu kelimeleri (virgülle): doluysa anlam flag'i yalnız bunlardan biri geçen cümlede konur (kesinlik, K-031)
     ipucu: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # türe özel anlam eşiği (boşsa ANLAM_ESIK); önizlemede eşik dağılımına bakılarak seçilir
+    anlam_esik: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class ListeIfadesi(Taban):

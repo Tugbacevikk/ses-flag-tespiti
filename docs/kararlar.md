@@ -270,3 +270,7 @@ taşı, ayrıl, vazgeç, çalış"); elle bakılan 46 cümlede 5 yanlışın 5'i
 kelimelerinin geçtiği bölüme konur; orada modelin başka bir flag'i (çoğu zaman İPTAL) varsa o flag kalan kısmıyla
 sürer ("başka firmaya geçeceğim" → rakip, "iptal edin" → iptal). Başka flag tamamen o bölümün içindeyse (tür
 kaybolurdu) eski davranış: yanındaki etiketsiz bölüm.
+Kendi kendine ayar (16.12.2026): yeni bir özel türün ayarı (tanım, ipucu, eşik) bir geliştirici olmadan yapılabilsin diye
+arayüze **İpucu öner**, **Önizle** ve türe özel **eşik** eklendi. Önizleme kaydetmeden son çağrılarda modeli çalıştırır
+(yalnız ipucuna uyan cümlelerde, en çok 300 cümle), bulunacak cümleleri tamamıyla ve eşik dağılımını gösterir. Bugün
+"rakip firma" için CSV indirip elle yaptığımız 4–5 turluk ayar döngüsü böylece arayüzde birkaç dakikalık iş olur.
