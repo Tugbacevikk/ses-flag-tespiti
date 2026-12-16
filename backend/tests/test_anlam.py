@@ -253,10 +253,15 @@ def test_anlam_flag_ipucu_bolumune_konur_iptal_bolunur(istemci, sahte_gliner, mo
 def test_ipucu_oner():
     from flagapi.listeler import ipucu_oner
 
-    o = ipucu_oner(["başka firmaya geçeceğim", "rakip şirkete gidiyorum", "operatörümü değiştireceğim"])
-    isim, fiil = o.split(" + ")
-    assert "başka" in isim and "firma" in isim and "rakip" in isim and "şirke" in isim
-    assert "geç" in fiil and "gid" in fiil
+    # 16.12 gerçek liste (15 ifade): genel kelimeler (sizden, devam, istem, etme, alır) önerilmez
+    liste = ["başka bir firmaya", "başka bir firmaya geçeceğim", "başka firmaya", "başka firmaya geçeceğim",
+             "başka yerden alırım", "başka şirkete geçeceğim", "bir daha sizden almam", "numaramı taşımak istiyorum",
+             "numaramı taşıyacağım", "operatör değiştireceğim", "rakip firmaya geçeceğim", "rakiplere geçeceğim",
+             "sizinle devam etmeyeceğim", "X firması daha ucuz", "başka operatöre geçeceğim"]
+    assert ipucu_oner(liste) == "başka, firma, numara, operat, rakip + geç, taşı"
+    # az ifade: en sık olanlar
+    isim, fiil = ipucu_oner(["başka firmaya geçeceğim", "rakip şirkete gidiyorum"]).split(" + ")
+    assert "başka" in isim and "geç" in fiil and "gid" in fiil
     assert ipucu_oner([], "Müşteri kampanyadan yararlanmak istiyor").startswith("kampan")
     assert ipucu_oner([], None) is None
 

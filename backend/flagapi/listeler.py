@@ -185,11 +185,16 @@ def ipucu_bul(gruplar: list[list[tuple[str, ...]]], kelimeler: list[str]) -> lis
 
 _DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya", "da", "de", "ki", "mi", "mu", "cok",
           "daha", "en", "gibi", "icin", "artik", "zaten", "hemen", "simdi", "yani", "ama", "hic", "her", "musteri",
-          "soz", "ediyor", "eder", "etmek", "istiyor", "istiyorum", "olan", "olarak", "kendi", "sizin", "bizim"}
-_FIIL_EKI = ("eceklerim", "acaklarim", "ecegim", "acagim", "ecegiz", "acagiz", "iyorum", "iyoruz", "uyorum", "uyoruz",
+          "soz", "ediyor", "eder", "etmek", "istiyor", "istiyorum", "olan", "olarak", "kendi", "sizin", "bizim",
+          "siz", "sizi", "size", "sizden", "sizinle", "sizde", "bize", "bizden", "bana", "beni", "benim", "tamam",
+          "hep", "boyle", "sey", "lutfen", "ise", "eger"}
+# yardımcı fiiller: ifadenin son kelimesi bunlardan biriyle başlıyorsa asıl fiil ondan önceki kelimedir
+# ("taşımak istiyorum" → taşı, "devam etmeyeceğim" → devam)
+_YARDIMCI = ("isti", "iste", "etm", "ede", "edi", "eder", "olur", "olac", "olm", "olsun", "yapa", "yapm", "kal")
+_FIIL_EKI = ("eceklerim", "acaklarim", "yecegim", "yacagim", "yecek", "yacak", "ecegim", "acagim", "ecegiz", "acagiz", "iyorum", "iyoruz", "uyorum", "uyoruz",
              "ecek", "acak", "iyor", "uyor", "meyi", "mayi", "mek", "mak", "dim", "dum", "tim", "tum", "ir", "ur",
              "er", "ar", "im", "um")
-_AD_EKI = ("lerinden", "larindan", "lerine", "larina", "lerini", "larini", "inden", "indan", "ine", "ina", "ini",
+_AD_EKI = ("lerinden", "larindan", "lerine", "larina", "lere", "lara", "imi", "umu", "lerini", "larini", "inden", "indan", "ine", "ina", "ini",
            "ina", "nden", "ndan", "nde", "nda", "den", "dan", "ten", "tan", "de", "da", "te", "ta", "ye", "ya", "yi",
            "yu", "ler", "lar", "e", "a", "i", "u")
 
@@ -214,36 +219,50 @@ def _kelimeler(metin: str) -> list[tuple[str, str]]:
 
 def ipucu_oner(ifadeler: list[str], tanim: str | None = None) -> str | None:
     """Kelime listesindeki ifadelerden (ve tanımdan) ipucu önerisi: "isim kökleri + fiil kökleri". Türkçede fiil
-    sonda gelir: her ifadenin son kelimesi fiil sayılır, öncekiler isim. Kökler kaba ek atmayla bulunur (öneridir;
-    kullanıcı düzeltir). Fiil yoksa tek grup. Ör. "başka firmaya geçeceğim" → "başka, firma + geç"."""
-    isim: list[str] = []
-    fiil: list[str] = []
+    sonda gelir: her ifadenin son kelimesi fiil sayılır (yardımcı fiilse bir öncekisi), öncekiler isim. Kökler kaba ek
+    atmayla bulunur; en az iki ifadede geçen kökler önerilir (az ifade varsa en sık olanlar). Öneridir, kullanıcı
+    düzeltir. Ör. "başka firmaya geçeceğim", "başka şirkete geçerim" → "başka + geç"."""
+    from collections import Counter
 
-    def kok(yazilis: str, katli: str, ekler, en_az: int, uzunluk: int) -> str:
-        return yazilis[:min(len(_kok(katli, ekler, en_az)), uzunluk)]
+    isim_say: Counter[str] = Counter()
+    fiil_say: Counter[str] = Counter()
+    yazilis: dict[str, str] = {}
 
-    def ekle(liste, x):
-        if x and len(x) >= 3 and katla(x) not in _DURAK and x not in liste:
-            liste.append(x)
+    def kok(y: str, kt: str, ekler, en_az: int, uzunluk: int) -> str:
+        n = min(len(_kok(kt, ekler, en_az)), uzunluk)
+        yazilis.setdefault(kt[:n], y[:n])
+        return kt[:n]
 
     for ifade in ifadeler:
         k = [(y, kt) for y, kt in _kelimeler(ifade) if kt not in _DURAK]
+        if len(k) >= 2 and k[-1][1].startswith(_YARDIMCI):
+            k = k[:-1]
         if not k:
             continue
+        isim_bu: dict[str, None] = {}  # sıra korunur (eşit sayıda önce gelen önce önerilir)
+        fiil_bu: dict[str, None] = {}
         if len(k) > 1:
-            ekle(fiil, kok(*k[-1], _FIIL_EKI, 3, 5))
+            fiil_bu[kok(*k[-1], _FIIL_EKI, 3, 5)] = None
             for y, kt in k[:-1]:
-                ekle(isim, kok(y, kt, _AD_EKI, 5, 6))
+                isim_bu[kok(y, kt, _AD_EKI, 5, 6)] = None
         else:
-            ekle(isim, kok(*k[0], _AD_EKI, 5, 6))
-    if not isim and tanim:
+            isim_bu[kok(*k[0], _AD_EKI, 5, 6)] = None
+        isim_say.update(x for x in isim_bu if len(x) >= 3)
+        fiil_say.update(x for x in fiil_bu if len(x) >= 3)
+    if not isim_say and tanim:
         for y, kt in _kelimeler(tanim):
             if kt not in _DURAK:
-                ekle(isim, kok(y, kt, _AD_EKI, 5, 6))
-    isim, fiil = isim[:12], [f for f in fiil if f not in isim][:10]
+                isim_say[kok(y, kt, _AD_EKI, 5, 6)] += 1
+
+    def sec(say: Counter[str], en_cok: int) -> list[str]:
+        sik = [x for x, n in say.most_common() if n >= 2]
+        return (sik or [x for x, _ in say.most_common(3)])[:en_cok]
+
+    isim = sec(isim_say, 8)
+    fiil = [f for f in sec(fiil_say, 6) if f not in isim]
     if not isim and not fiil:
         return None
-    return " + ".join(", ".join(g) for g in (isim, fiil) if g)
+    return " + ".join(", ".join(yazilis.get(x, x) for x in g) for g in (isim, fiil) if g)
 
 
 def ipucu_yaz(metin: str | None) -> str | None:
