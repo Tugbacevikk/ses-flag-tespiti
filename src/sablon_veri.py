@@ -15,6 +15,12 @@ v6 (10.12, altın test2 hataları): «iptal» kelimesi geçmeyen gitme niyeti İ
 "bir daha sizden almam", "sizden vazgeçiyorum"); şikâyet cümlesinin SONUNDAKİ kısa talep ayrı öbektir
 ("ürün bozuk çıktı, iade istiyorum hemen" → ŞİKAYET + İADE); sorun açılışları daha çeşitli; olumsuz kalıp
 ("kapatmak istemiyorum", "beni rahatsız etmeyin") flag değildir.
+v7 (16.12, olumsuzluk testi: olumsuz cümlelerin %36'sına flag kondu): geniş olumsuz kalıplar flag değildir
+("iptal etmeyi düşünmüyorum", "iade talebim yok", "şikayetçi değilim", "bir sorun olmadı", "kesinti yaşamadım");
+arkasına eklenen açıklama da O ("... sadece bilgi almak istedim"); olumsuz + "ama" + gerçek sorun → yalnız sorun
+ŞİKAYET; koşullu şikâyet tehdidi ŞİKAYET, koşullu iade İADE (koşul dahil); kısa iade talepleri İADE.
+v7 kalıpları --surum 7 ile eklenir (varsayılan); --surum 6 v6 verisini aynen üretir. Olumsuzluk testindeki cümleler
+(src/olumsuzluk_olc.py) bu kalıplarla birebir üretilmez (tests/test_sablon_veri.py denetler).
 
 Gemini bu kalıpları ya hiç etiketlemedi ya da halk ağzında bozuk Türkçe yazdı; şablon verisi az ama temiz.
 Her örnek iki sıralık bir "diyalog": temsilci (bağlam) + müşteri; bağlamlı model önceki sırayı görür.
@@ -133,8 +139,41 @@ OLUMSUZ_O = ["kapatmak istemiyorum", "iptal etmek istemiyorum", "beni rahatsız 
 BILGI_SORU = ["ceza yok mu", "bir ay daha ödeyecek miyim", "iade politikanız nedir", "siparişim iptal mi oldu",
               "faturam ne zaman gelir", "taahhüt ne zaman bitiyor", "iade ne kadar sürer acaba"]
 
+# v7: olumsuzluk / koşul / kısa iade
+NEG_IPTAL = ["iptal etmeyi düşünmüyorum", "iptal niyetim yok", "iptal talebim yok", "aboneliğimi bırakmıyorum",
+             "hattımı kapattırmayacağım", "üyeliği sonlandırmayın", "sözleşmeyi bozmak istemiyorum",
+             "kapatmayı düşünmüyorum", "hesabımı kapatmak istemiyorum", "poliçeyi iptal etmek istemiyorum",
+             "iptal ettirmeyeceğim", "aboneliğimden vazgeçmiyorum", "başka yere geçmeyeceğim",
+             "sizden ayrılmayı düşünmüyorum", "iptal etmeyin", "iptal ettirmek istemedim"]
+NEG_IADE = ["iade etmeyi düşünmüyorum", "geri yollamayacağım", "ürünü iade etmeyeceğim", "iade istemiyorum",
+            "para iadesi istemiyorum", "geri ödeme talep etmiyorum", "iade talebinde bulunmayacağım", "iade kaydı açmayın",
+            "ürünü geri göndermeyeceğim", "iadeye gerek yok", "iade yapmayın", "iade talebim yok"]
+NEG_SIKAYET = ["bir sorun yok", "hiçbir sorun yaşamıyorum", "şikayetim yok", "şikayet etmiyorum", "şikayetçi değilim",
+               "bir problem yaşamadım", "her şey yolunda", "hiç sıkıntı olmadı", "herhangi bir arıza yok",
+               "kesinti yaşamadım", "hata almadım", "faturada yanlışlık yok", "zamanında geldi", "sorunsuz çalışıyor",
+               "gayet iyi çalışıyor", "teslimatta bir sıkıntı olmadı", "bir şikayet için aramıyorum",
+               "herhangi bir hata görmedim"]
+NEG_ONEK = ["", "", "merak etmeyin", "hayır", "yok", "bakın", "valla", "şimdilik", "ben"]
+NEG_SONEK = ["", "", "sadece bilgi almak istedim", "sadece bir şey soracaktım", "adresimi güncelleyecektim",
+             "teşekkür ederim", "sadece faturamı istiyorum", "bir soru soracaktım", "yanlış anlaşılmasın",
+             "memnunum", "devam etsin", "kalsın böyle", "numaramı güncelleyin yeter"]
+NEG_BAGLAM = GENEL_BAGLAM + ["Bir sorun mu yaşadınız?", "İptal talebiniz mi var?", "İade mi yapmak istiyorsunuz?",
+                             "Şikâyet kaydı oluşturayım mı?"]
+KOSUL2 = KOSUL + ["bu iş uzarsa", "kimse ilgilenmezse", "bir daha yaşarsam", "yarın da olursa"]
+SIKAYET_TEHDIT = ["şikayet edeceğim", "sizi şikayet ederim", "tüketici hakem heyetine başvuracağım",
+                  "şikayetçi olacağım", "şikayet yazacağım", "her yere şikayet ederim", "resmi şikayette bulunurum",
+                  "şikayet sitesine yazarım"]
+KOSUL_IADE = ["çalışmazsa", "yine bozulursa", "beğenmezsem", "kusurlu çıkarsa", "teslim edilmezse", "düzelmezse",
+              "değiştirilmezse", "bir daha arıza verirse"]
+IADE_TEHDIT = ["iade ederim", "ürünü geri gönderirim", "paramı geri isterim", "iade talep edeceğim", "geri yollarım",
+               "iade edeceğim", "para iadesi isterim"]
+IADE_KISA = ["iade sürecini başlatmanızı istiyorum", "iade kaydı açar mısınız", "ürünü size geri yollayacağım",
+             "bunu geri göndermek istiyorum", "iadesini yapmak istiyorum", "iade edeceğim bunu",
+             "geri iade etmek istiyorum", "iade için kargo kodu verin", "ürünü geri gönderip paramı alacağım",
+             "iadeyi başlatın", "parayı iade etmenizi istiyorum"]
 
-def uret(adet: int, tohum: int) -> list[dict]:
+
+def uret(adet: int, tohum: int, surum: int = 7) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
 
@@ -216,10 +255,39 @@ def uret(adet: int, tohum: int) -> list[dict]:
     def bilgi():
         diyalog(r.choice(GENEL_BAGLAM), r.choice(["", "peki", "bir de"]), r.choice(BILGI_SORU), "", None)
 
+    def olumsuz_genis():  # v7: olumsuz iptal / iade / şikâyet → hepsi O
+        obek = r.choice(r.choice([NEG_IPTAL, NEG_IADE, NEG_SIKAYET]))
+        diyalog(r.choice(NEG_BAGLAM), r.choice(NEG_ONEK), obek, r.choice(NEG_SONEK), None)
+
+    def olumsuz_ama_sikayet():  # v7: "iptal etmek istemiyorum ama ..." → yalnız sorun ŞİKAYET
+        nonlocal n
+        did = f"sab_{n:05d}"
+        n += 1
+        out.append(satir(f"{did}_00", "TEMSILCI", "", r.choice(NEG_BAGLAM), "", None))
+        a = satir(f"{did}_01", "MUSTERI", r.choice(NEG_ONEK), r.choice(NEG_IPTAL + NEG_IADE), "ama", None)
+        sorun = r.choice(SIKAYET_KISA + [x.format(x=r.choice(NESNE)) for x in SORUN_ACILIS2])
+        b = satir("", "", "", sorun, r.choice(["", "", "bunu çözün"]), "SIKAYET")
+        out.append({**a, "tokenler": a["tokenler"] + b["tokenler"], "etiketler": a["etiketler"] + b["etiketler"]})
+
+    def kosullu_sikayet():  # v7: koşul dahil ŞİKAYET
+        diyalog(r.choice(GENEL_BAGLAM + ["Ekibimiz en kısa sürede dönecek."]), r.choice(["", "bakın", "tamam ama"]),
+                f"{r.choice(KOSUL2)} {r.choice(SIKAYET_TEHDIT)}", r.choice(SONEK), "SIKAYET")
+
+    def kosullu_iade():  # v7: koşul dahil İADE
+        diyalog(r.choice(IADE_BAGLAM + GENEL_BAGLAM), r.choice(["", "bakın", "tamam ama", "o zaman"]),
+                f"{r.choice(KOSUL_IADE)} {r.choice(IADE_TEHDIT)}", r.choice(SONEK), "IADE")
+
+    def iade_kisa():  # v7: kısa iade talebi
+        diyalog(r.choice(IADE_BAGLAM + GENEL_BAGLAM), r.choice(["", "tamam", "bakın", "o zaman", "yanlış ürün geldi"]),
+                r.choice(IADE_KISA), r.choice(["", "lütfen", "efendim"]), "IADE")
+
     # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
     paylar = [(memnun_olumsuz, 0.12), (olumlu, 0.09), (argo, 0.07), (sikayet_ettim, 0.04), (sorun_acilis, 0.09),
               (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
               (gitme, 0.09), (acilis2, 0.10), (sikayet_talep, 0.06), (olumsuz, 0.05)]
+    if surum >= 7:  # v6 paylarından SONRA: aynı tohumla v6 kısmı birebir aynı kalır; toplam adet × 1,28 diyalog
+        paylar += [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05), (kosullu_sikayet, 0.05), (kosullu_iade, 0.04),
+                   (iade_kisa, 0.04)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -234,12 +302,13 @@ def main() -> None:
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
     ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
+    ap.add_argument("--surum", type=int, default=7, choices=[6, 7], help="6: v6 kalıpları; 7: + olumsuzluk/koşul")
     a = ap.parse_args()
-    satirlar = uret(a.adet, a.tohum)
+    satirlar = uret(a.adet, a.tohum, a.surum)
     with Path(a.cikti).open("w", encoding="utf-8") as f:
         for s in satirlar:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    print(f"{len(satirlar)} sıra ({a.adet} diyalog) → {a.cikti}")
+    print(f"{len(satirlar)} sıra ({len(satirlar) // 2} diyalog) → {a.cikti}")
     for s in satirlar[1:8:2]:
         print("  ", " ".join(f"{t}/{e}" if e != "O" else t for t, e in zip(s["tokenler"], s["etiketler"])))
 

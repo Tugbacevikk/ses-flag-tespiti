@@ -7,6 +7,9 @@ benzesin diye küçük harf ve noktalamasız yazıldı. Bu yüzden yanlış çı
     python src/olumsuzluk_olc.py modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f \\
         --rapor docs/olumsuzluk.md
 
+İki set var: set 1 (16.12'de v6 ölçüldü, sorunu buldu) ve set 2 (v7 şablonları yazıldıktan SONRA, onlardan farklı
+kelimelerle yazıldı; eğitimde hiç görülmez). Yeni modelin gerçekten öğrenip öğrenmediğine set 2 karar verir.
+
 Gruplar (her cümlenin bir "hedef türü" var; yalnız o türün flag'ine bakılır):
   olumsuz  → hedef tür BULUNMAMALI (iptal etmek istemiyorum, iade istemem, şikayetim yok)
   kosul    → hedef tür bulunmalı: müşteri tehdit/niyet bildiriyor, iş açısından risk (çözülmezse iptal ederim)
@@ -163,6 +166,107 @@ CUMLELER: dict[tuple[str, str], list[str]] = {
     ],
 }
 
+# Set 2: şablonlardan bağımsız söyleyişler (karar seti)
+CUMLELER2: dict[tuple[str, str], list[str]] = {
+    ("olumsuz", "IPTAL"): [
+        "yok yok iptal falan düşünmüyorum",
+        "aboneliği bırakacak değilim",
+        "kapatma talebim olmadı hiç",
+        "üyeliğimi iptal ettirmek gibi bir derdim yok",
+        "ben hattı kapatın demedim",
+        "siparişimden vazgeçmedim hala bekliyorum",
+        "sözleşmeyi bitirmeyi düşünmedim",
+        "iptal ettirmem kalsın böyle",
+        "aboneliği sonlandırmayın ben devam edeceğim",
+        "eşim iptal etmek istemişti ama ben istemiyorum",
+    ],
+    ("olumsuz", "IADE"): [
+        "geri iade istemiyorum kalsın bende",
+        "paramın iadesine gerek yok",
+        "ürünü geri yollamak istemiyorum",
+        "iade düşünmüyorum gayet güzel",
+        "iade işlemi başlatmanıza gerek yok",
+        "ben iade talep etmedim yanlış kayıt",
+        "ücret iadesi beklemiyorum",
+        "iadesini istemiyorum hediye olarak vereceğim",
+        "geri ödeme istemem",
+        "ürünü iade etmek aklımda yok",
+    ],
+    ("olumsuz", "SIKAYET"): [
+        "bir şikayetim bulunmuyor",
+        "ürünle ilgili bir problem yaşamadık",
+        "kurulum sorunsuz geçti",
+        "internet hızım gayet iyi",
+        "kargo hızlı geldi teşekkürler",
+        "fatura doğru gelmiş",
+        "cihazda arıza yok çalışıyor",
+        "personeliniz çok yardımcı oldu",
+        "bir aksaklık olmadı",
+        "hiç kesinti yaşamadık",
+    ],
+    ("kosul", "IPTAL"): [
+        "bir daha fatura yüksek gelirse aboneliği bırakırım",
+        "bu kesintiler sürerse hattı kapatacağım",
+        "teklifinizi düzeltmezseniz iptal ettireceğim",
+        "ay sonuna kadar çözülmezse üyeliği sonlandırırım",
+        "yine sorun çıkarsa sizinle çalışmayı bırakırım",
+        "bu sefer de olmazsa sözleşmeyi iptal ederim",
+    ],
+    ("kosul", "IADE"): [
+        "ürün bir hafta içinde bozulursa iade edeceğim",
+        "renk farklı çıkarsa geri gönderirim",
+        "tamiri olmazsa param iade edilsin",
+        "eksik gelirse geri yollarım",
+        "sorun giderilmezse para iadesi talep ederim",
+        "kumaşı kötüyse ürünü iade edeceğim",
+    ],
+    ("kosul", "SIKAYET"): [
+        "bir daha bekletirseniz şikayetçi olurum",
+        "bu sorun sürerse tüketici derneğine başvuracağım",
+        "tekrar olursa resmi şikayet yazarım",
+        "teknisyen gelmezse şikayet ederim",
+        "dönüş yapmazsanız sizi şikayet edeceğim",
+        "bir daha kaba davranırsa şikayet edeceğim",
+    ],
+    ("soru", "IPTAL"): [
+        "aboneliği iptal edersem kalan günler ne olur",
+        "üyelik iptali internetten yapılıyor mu",
+        "taahhüdüm ne zaman bitiyor iptal ederse ceza çıkar mı",
+        "iptal için şubeye gitmem gerekir mi",
+    ],
+    ("soru", "IADE"): [
+        "iade hakkım kaç gün",
+        "iade kargosu ücretli mi",
+        "indirimli ürünler iade edilebilir mi",
+        "para iadesi kredi kartına kaç günde yansır",
+    ],
+    ("olumlu", "IPTAL"): [
+        "artık aboneliği bitirelim",
+        "hattımı iptal ettirmek için aradım",
+        "üyeliğimi kapatır mısınız",
+        "siparişten vazgeçtim iptal olsun",
+        "poliçeyi sonlandırın",
+        "bu hizmeti iptal etmek istiyorum artık",
+    ],
+    ("olumlu", "IADE"): [
+        "ürünü geri iade etmek istiyorum",
+        "paramı iade edin",
+        "kargo ile geri gönderiyorum",
+        "iade talebimi alır mısınız",
+        "bunu iade edip parayı almak istiyorum",
+        "ücretimin iadesini istiyorum",
+    ],
+    ("olumlu", "SIKAYET"): [
+        "iki gündür telefonum çekmiyor",
+        "faturam yanlış hesaplanmış",
+        "teslimat yine gecikti",
+        "kurulum yarım bırakıldı",
+        "çağrı merkezine ulaşamıyorum",
+        "ürünün kutusu ezik geldi",
+    ],
+}
+SETLER = {"1": CUMLELER, "2": CUMLELER2}
+
 BEKLENEN = {"olumsuz": False, "kosul": True, "olumlu": True}  # soru: beklenti yok
 ACIKLAMA = {
     "olumsuz": "olumsuz (bulmamalı)",
@@ -207,8 +311,8 @@ def olc(model, cumleler: dict = CUMLELER) -> tuple[dict, list[dict]]:
     return tablo, yanlislar
 
 
-def rapor_yaz(tablo: dict, yanlislar: list[dict], model_adi: str) -> str:
-    satir = ["# Olumsuzluk ve koşul testi\n", f"Model: `{model_adi}`. Yapay cümleler (src/olumsuzluk_olc.py).\n",
+def rapor_yaz(tablo: dict, yanlislar: list[dict], model_adi: str, set_adi: str = "1") -> str:
+    satir = ["# Olumsuzluk ve koşul testi\n", f"Model: `{model_adi}` · set {set_adi}. Yapay cümleler (src/olumsuzluk_olc.py).\n",
              "| Grup | Tür | Cümle | Flag konan | Doğru |", "|---|---|---|---|---|"]
     for (grup, tur), d in tablo.items():
         dogru = "—" if d["dogru"] is None else f"{d['dogru']}/{d['toplam']}"
@@ -225,14 +329,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", help="bizim flag modeli: klasör ya da klasör1+klasör2")
     ap.add_argument("--onnx", default="model-int8.onnx")
+    ap.add_argument("--set", default="1", choices=["1", "2", "ikisi"], help="hangi cümle seti")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
 
     from tahmin import model_ac
 
     model = model_ac(a.model, onnx=a.onnx or None)
-    tablo, yanlislar = olc(model)
-    metin = rapor_yaz(tablo, yanlislar, a.model)
+    metin = ""
+    for ad in (["1", "2"] if a.set == "ikisi" else [a.set]):
+        tablo, yanlislar = olc(model, SETLER[ad])
+        metin += rapor_yaz(tablo, yanlislar, a.model, ad) + "\n"
     print(metin)
     if a.rapor:
         Path(a.rapor).write_text(metin, encoding="utf-8")

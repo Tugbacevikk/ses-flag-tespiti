@@ -32,3 +32,12 @@ def test_cumleler_tekil_ve_kucuk_harf():
     hepsi = [c for v in CUMLELER.values() for c in v]
     assert len(hepsi) == len(set(hepsi))
     assert all(c == c.lower() for c in hepsi)
+
+
+def test_set2_tekil_ve_set1_ile_cakismaz():
+    from olumsuzluk_olc import CUMLELER2
+
+    s1 = {c for v in CUMLELER.values() for c in v}
+    s2 = [c for v in CUMLELER2.values() for c in v]
+    assert len(s2) == len(set(s2)) and not (s1 & set(s2))
+    assert all(c == c.lower() for c in s2)
