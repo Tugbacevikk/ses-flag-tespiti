@@ -66,6 +66,11 @@ def test_bilou_araligi():
     assert bilou_araligi(["B-SIKAYET", "L-SIKAYET", "O", "O", "O"]) == (2, 4)
     assert bilou_araligi(["O", "U-IPTAL", "O"]) is None  # en uzun boş bölüm tek kelime
     assert bilou_araligi(["U-IPTAL"]) is None and bilou_araligi([]) is None
+    # ipucu (odak) olan bölüm seçilir, en uzun değil: "hadi ya [ŞİKAYET] başka firmaya geçerim"
+    et = ["O", "O", "O", "B-SIKAYET", "L-SIKAYET", "O", "O"]
+    assert bilou_araligi(et) == (0, 2) and bilou_araligi(et, odak=[5]) == (5, 6)
+    # ipucu başka türün içinde kalmışsa en yakın etiketsiz bölüm
+    assert bilou_araligi(["O", "O", "O", "O", "B-IPTAL", "L-IPTAL", "O", "O"], odak=[5]) == (6, 7)
 
 
 def test_olasiliklar_bicimleri():

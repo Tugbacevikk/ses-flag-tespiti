@@ -14,7 +14,7 @@ from .ayarlar import KOK, Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira
 from .anlam import bilou_araligi
 from .flag import FlagMotoru, guvenli_etiketle
-from .listeler import _bilou
+from .listeler import _bilou, ifade_bul
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
@@ -362,7 +362,9 @@ class Isleyici:
             for tur, p in sorted(anlam[no].items(), key=lambda x: -x[1]):  # anlamdan bul (yalnız özel türler)
                 if any(e.endswith(f"-{tur}") for e in et) or katman.haric_var(tur, [k["metin"] for k in kel]):
                     continue  # tür bu cümlede zaten var (liste) ya da hariç ifadesi geçiyor
-                ara = bilou_araligi(et)
+                odak = [i for b, s, _ in ifade_bul(katman.ipucu.get(tur, []), [k["metin"] for k in kel])
+                        for i in range(b, s + 1)]
+                ara = bilou_araligi(et, odak)
                 if ara is None:
                     continue
                 et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]

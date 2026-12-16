@@ -22,25 +22,29 @@ HICBIRI = "Bunların hiçbiri yok: sıradan bir soru, bilgi verme, onay ya da te
 SORU = "Bu cümlede hangileri var?"
 
 
-def bilou_araligi(etiketler: list[str]) -> tuple[int, int] | None:
-    """Anlam flag'inin konacağı yer: cümle tamamen etiketsizse tamamı, değilse en uzun etiketsiz ardışık bölüm
-    (en az 2 kelime; diğer türlerin flag'i bozulmaz). Uygun yer yoksa None."""
+def bilou_araligi(etiketler: list[str], odak: list[int] | None = None) -> tuple[int, int] | None:
+    """Anlam flag'inin konacağı yer (diğer türlerin flag'i bozulmaz): cümle tamamen etiketsizse tamamı; değilse
+    etiketsiz ardışık bölümlerden (en az 2 kelime) odak kelimeyi (ipucu) içeren, yoksa ona en yakın, odak yoksa en
+    uzun olan. Böylece flag'in metni ipucunu içerir ve listede okununca anlaşılır. Uygun yer yoksa None."""
     if not etiketler:
         return None
-    en_iyi, bas = None, None
+    bolumler, bas = [], None
     for i, e in enumerate(etiketler + ["X"]):
         if e == "O":
             bas = i if bas is None else bas
-            continue
-        if bas is not None:
-            if en_iyi is None or i - bas > en_iyi[1] - en_iyi[0] + 1:
-                en_iyi = (bas, i - 1)
+        elif bas is not None:
+            bolumler.append((bas, i - 1))
             bas = None
-    if en_iyi is None:
+    if bolumler == [(0, len(etiketler) - 1)]:
+        return bolumler[0]
+    bolumler = [b for b in bolumler if b[1] > b[0]]
+    if not bolumler:
         return None
-    if en_iyi != (0, len(etiketler) - 1) and en_iyi[1] - en_iyi[0] < 1:
-        return None
-    return en_iyi
+    if odak:
+        def uzaklik(b):
+            return min(0 if b[0] <= o <= b[1] else min(abs(o - b[0]), abs(o - b[1])) for o in odak)
+        return min(bolumler, key=lambda b: (uzaklik(b), -(b[1] - b[0])))
+    return max(bolumler, key=lambda b: b[1] - b[0])
 
 
 def olasiliklar(sonuc: dict, gorev: str = "tur") -> dict[str, float]:
