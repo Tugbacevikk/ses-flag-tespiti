@@ -69,6 +69,7 @@ services:
       ANLAM_MODELI: ${ANLAM_MODELI:-}
       ANLAM_ESIK: ${ANLAM_ESIK:-0.9}
       ANLAM_YONTEM: ${ANLAM_YONTEM:-ayri}
+      OLUMSUZLUK_FILTRESI: ${OLUMSUZLUK_FILTRESI:-1}   # "iptal etmek istemiyorum" flag'i kalkar (K-034)
     volumes:
       - ${MODELLER_DIR:?MODELLER_DIR .env içinde tanımlanmalı}:/modeller:ro
       - sesler:/veri/sesler

@@ -188,7 +188,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ANLAM_YONTEM` | `ayri` | `ayri`: her tür kendi olasılığıyla · `yaris`: türler ve "hiçbiri" yarışır (doğrulamada daha çok alarm verdi) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
-| `OLUMSUZLUK_FILTRESI` | `0` | `1`: "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini kaldıran kural filtresi (src/olumsuzluk.py) |
+| `OLUMSUZLUK_FILTRESI` | `1` | "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini kaldıran kural filtresi (src/olumsuzluk.py); `0` kapatır |
 | `ISCI_ASAMA` | `hepsi` | işçinin aşaması: `stt` (ses → metin), `hafif` (flag + görevler), `hepsi` |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
 | `KULLANICILAR` | boş | Kullanıcılar ve roller: `ad:sha256:<özet>:rol;...` (rol: `yonetici` / `kalite` / `rapor`). Yeni kullanıcı: `python -m flagapi.yetki yeni ayse kalite` (backend klasöründen). Boşsa `API_ANAHTARI` (yönetici) / `OKUR_ANAHTARI` (rapor) |

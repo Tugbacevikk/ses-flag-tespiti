@@ -323,7 +323,23 @@ Karar: v7+v4f (bağımsız testte başa baş, test2 ve koşullu tehditlerde daha
 ("istemiyorum, düşünmüyorum, -mayacağım, gerek yok, talebim yok, ... değilim") ve açık "sorun yok" kalıbındaki
 ŞİKAYET; "çalışmıyor, gelmedi, iade edilmedi, neden iptal etmediniz" gibi olumsuz biçimli gerçek flag'lere dokunmaz.
 Karar seti set 3 (54 cümle) filtre yazılmadan önce yazıldı (ama aynı kişi tarafından: tam kör değil; asıl kör ölçü
-gerçek çağrılardaki ✓/✗ kararlarıdır). Filtre ölçülene kadar varsayılan kapalı.
+gerçek çağrılardaki ✓/✗ kararlarıdır).
+İlk sürüm test2'de 7 gerçek İPTAL'i sildi ("bir daha almam", "hizmetinizi istemiyorum", "kalmayacağım", "ödeme
+çekmeyin": devam etmeyi olumsuzlamak iptal niyetidir). Düzeltme: olumsuzluk iptal/iade eyleminin kendisine bağlı olmalı
+(test2 doğru etiketlerinde silinen gerçek flag 7 → 0; düzeltme test2'ye bakılarak yapıldı). Ölçüm (v7+v4f, filtresiz →
+filtreli):
+
+| | filtresiz | filtreli |
+|---|---|---|
+| Yapay olumsuz cümlelere yanlış flag (set 1+2+3, 85 cümle) | 44 | **6** |
+| Yapay koşullu tehdit / kontrol / olumsuz biçimli gerçek flag | değişmedi | değişmedi |
+| test2: İPT F1 · cümle · yanlış alarm · kaçırılan | 0,87 · %80 · 19 · 26 | **0,89 · %81 · 17** · 26 |
+| Whisper testi (bağımsız): İPT F1 · kaçırılan · yanlış alarm | 0,85 · 109 · 91 | 0,84 · 110 · 91 |
+
+Bağımsız testte bedel 1 kaçırılan İPTAL (648 cümlede; o testte olumsuz cümle az olduğu için kazanç görünmüyor);
+olumsuz cümlelerde yanlış flag ~7 kat azalıyor. Karar: varsayılan **açık** (`OLUMSUZLUK_FILTRESI=1`; 0 kapatır).
+Filtrenin kaldırdığı model etiketi kelimede `olumsuz_filtre` alanında kalır (hata analizi). Gerçek çağrılarda
+✓/✗ biriktikçe yeniden bakılacak.
 Dağıtım: v7 `modeller-v4` Release'inde (`python src/modelleri_paketle.py --yalniz flag-model-kendi-v7 --etiket
 modeller-v4`); v7 klasöründeki toplu_esikler.json v6'nın eşiklerini taşır (seçilen eşikler toplu_esikler_secilen.json).
 İncelenecekler sınırı: güven ölçümüne göre `DUSUK_GUVEN` 0,5 → 0,7 (olcumler.md).

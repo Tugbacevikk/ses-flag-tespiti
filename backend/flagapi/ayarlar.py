@@ -106,8 +106,8 @@ class Ayarlar:
     # kelime dosyası (her satıra bir kelime/ifade). Sözlükten gelen flag'in model_surumu "sozluk" olur.
     kufur_sozluk: bool = field(default_factory=lambda: os.getenv("KUFUR_SOZLUK", "1") not in ("0", "hayir", "false"))
     # olumsuzluk filtresi (src/olumsuzluk.py): "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini
-    # kaldırır. Ölçüm sonucu gelene kadar kapalı (OLUMSUZLUK_FILTRESI=1 ile açılır).
-    olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "0") in ("1", "evet", "true"))
+    # kaldırır. Varsayılan açık (K-034, 16.12 ölçümü); OLUMSUZLUK_FILTRESI=0 ile kapanır.
+    olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "1") in ("1", "evet", "true"))
     kufur_listesi: str | None = field(default_factory=lambda: os.getenv("KUFUR_LISTESI") or (
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,
