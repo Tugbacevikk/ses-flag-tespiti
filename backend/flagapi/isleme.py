@@ -224,6 +224,7 @@ class Isleyici:
 
         self.anlam = AnlamBulucu(ayarlar.anlam_modeli, ayarlar.anlam_esik, yontem=ayarlar.anlam_yontem)
         self.temsilci_tanima = None
+        self.sonraki = None  # kuyruk modunda: flag aşamasını kuyruğa koyan geri çağrı (gorevler.Gorevci bağlar)
         self._yerel = threading.local()  # iş parçacığı başına ölçüm (birden çok işçi aynı İşleyici'yi paylaşır)
         if ayarlar.temsilci_sesleri and ayarlar.diarizasyon_gomme:
             try:
@@ -237,6 +238,8 @@ class Isleyici:
 
     # -------------------------------------------------------------- kuyruk geri çağrıları
     def isle(self, is_id: str) -> None:
+        """Ses aşaması. self.sonraki tanımlıysa (kuyruk modu) iki aşamalıdır: ses → metin kaydedilir, flag aşaması
+        ayrı iş olarak kuyruğa konur ("f:<iş>", hafif akış; flagla()). Tanımlı değilse tek seferde biter."""
         with self.oturum() as s:
             is_ = s.get(Is, is_id)
             if is_ is None:
@@ -245,18 +248,45 @@ class Isleyici:
             cagri = s.get(Cagri, is_.cagri_id)
             if cagri.durum == "bitti":  # aynı iş iki kez teslim edilmiş olabilir
                 return
+            if is_.durum == "flag_sirada" and self.sonraki is not None:
+                # ses aşaması bitmiş, flag mesajı yolda kaybolmuş olabilir (çökme): sesi yeniden çevirmeden ilerle
+                self.sonraki("f:" + is_id)
+                return
             is_.durum, is_.deneme, is_.baslangic = "isleniyor", is_.deneme + 1, datetime.now(UTC)
             cagri.durum = "isleniyor"
             s.commit()
             yol, cagri_id = cagri.yol, cagri.id
         try:
-            siralar, flagler, sure, kanal, sureler = self.analiz(yol)
+            if self.sonraki is None:
+                siralar, flagler, sure, kanal, sureler = self.analiz(yol)
+            else:
+                ham, sure, kanal, sureler = self.ses_asamasi(yol)
         except Exception as e:
             with self.oturum() as s:
                 is_ = s.get(Is, is_id)
                 is_.hata = f"{type(e).__name__}: {e}"[:2000]
                 s.commit()
             raise
+        if self.sonraki is not None:
+            with self.oturum() as s:
+                s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))
+                s.execute(delete(Sira).where(Sira.cagri_id == cagri_id))
+                cagri, is_ = s.get(Cagri, cagri_id), s.get(Is, is_id)
+                for no, h in enumerate(ham):  # maskelenmiş metin; etiketler flag aşamasında
+                    s.add(Sira(cagri_id=cagri_id, no=no, konusmaci=h["konusmaci"], kanal=h["kanal"],
+                               bas=h["kelimeler"][0]["bas"], bit=h["kelimeler"][-1]["bit"], kelimeler=h["kelimeler"]))
+                cagri.sure, cagri.kanal_sayisi, cagri.stt_motoru = sure, kanal, self.stt.ad
+                if sureler.get("temsilci_ses"):
+                    cagri.ek_bilgi = {**(cagri.ek_bilgi or {}), "temsilci": sureler["temsilci_ses"]["ad"]}
+                is_.durum, is_.sureler = "flag_sirada", sureler
+                s.commit()
+            self._sesi_birak(yol)
+            self.sonraki("f:" + is_id)
+            return
+        self._kaydet(is_id, cagri_id, siralar, flagler, sure, kanal, sureler)
+        self._sesi_birak(yol)
+
+    def _kaydet(self, is_id, cagri_id, siralar, flagler, sure, kanal, sureler, stt_ad: str | None = None) -> None:
         with self.oturum() as s:
             s.execute(delete(Flag).where(Flag.cagri_id == cagri_id))  # yeniden işlemede eskiler silinir
             s.execute(delete(Sira).where(Sira.cagri_id == cagri_id))
@@ -266,13 +296,37 @@ class Isleyici:
             for f in flagler:
                 s.add(Flag(cagri_id=cagri_id, **{"model_surumu": self.flag.surum, **f}))
             cagri.sure, cagri.kanal_sayisi = sure, kanal
-            cagri.stt_motoru, cagri.model_surumu = self.stt.ad, self.flag.surum
+            cagri.stt_motoru, cagri.model_surumu = stt_ad or self.stt.ad, self.flag.surum
             if sureler.get("temsilci_ses"):  # tanınan temsilci çağrı bilgisine (Flag Arama'da, raporda görünür)
                 cagri.ek_bilgi = {**(cagri.ek_bilgi or {}), "temsilci": sureler["temsilci_ses"]["ad"]}
             cagri.durum, cagri.hata, cagri.bitis = "bitti", None, datetime.now(UTC)
             is_.durum, is_.hata, is_.bitis, is_.sureler = "bitti", None, datetime.now(UTC), sureler
             s.commit()
-        self._sesi_birak(yol)
+
+    def flagla(self, is_id: str) -> None:
+        """Flag aşaması (hafif): ses aşamasının kaydettiği metin → etiketler ve flag'ler; çağrı biter."""
+        t0 = time.perf_counter()
+        with self.oturum() as s:
+            is_ = s.get(Is, is_id)
+            if is_ is None:
+                log.warning("iş yok: %s", is_id)
+                return
+            cagri = s.get(Cagri, is_.cagri_id)
+            if cagri.durum == "bitti":
+                return
+            ham = [{"konusmaci": x.konusmaci, "kanal": x.kanal, "kelimeler": x.kelimeler} for x in cagri.siralar]
+        siralar, flagler = self.flag_asamasi(ham) if ham else ([], [])
+        flag_sn = round(time.perf_counter() - t0, 3)
+        with self.oturum() as s:
+            is_, cagri = s.get(Is, is_id), s.get(Cagri, s.get(Is, is_id).cagri_id)
+            sureler = dict(is_.sureler or {})
+            sureler["flag_sn"] = flag_sn
+            sureler["toplam_sn"] = round(sureler.get("toplam_sn", 0) + flag_sn, 3)
+            if cagri.sure:
+                sureler["rtf"] = round(sureler["toplam_sn"] / cagri.sure, 4)
+            cagri_id, sure, kanal, stt_ad = cagri.id, cagri.sure, cagri.kanal_sayisi, cagri.stt_motoru
+        # flag işçisinde ses modeli yok: çağrıyı metne çeviren motorun adı korunur
+        self._kaydet(is_id, cagri_id, siralar, flagler, sure, kanal, sureler, stt_ad)
 
     def _sesi_birak(self, yol: str) -> None:
         """SES_SAKLA kapalıysa (varsayılan) ses dosyası analizden sonra silinir; sonuç veritabanında kalır."""
@@ -465,8 +519,9 @@ class Isleyici:
         roller = metinle_birlestir(kelimeler, [r for _, r in kel], olasilik, self.a.konusmaci_metin_agirlik)
         return kelimelerden_siralar(kelimeler, roller)
 
-    # -------------------------------------------------------------- analiz (ses → metin → flag)
-    def analiz(self, yol: str):
+    # -------------------------------------------------------------- ses aşaması (ses → metin)
+    def ses_asamasi(self, yol: str):
+        """Ses → konuşma sıraları (maskelenmiş kelimeler, etiketsiz). Döner: (ham, süre, kanal sayısı, süreler)."""
         t0 = time.perf_counter()
         ses = oku(yol)
         sure = round(ses.shape[1] / SR, 2)
@@ -495,13 +550,21 @@ class Isleyici:
         ham.sort(key=lambda x: x["bas"])
         maskelenen = sum(maskele(h["kelimeler"]) for h in ham) if self.a.maskeleme else 0
         t2 = time.perf_counter()
-
-        siralar, flagler = self.flag_asamasi(ham)
-        t3 = time.perf_counter()
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3),
-                   "konusmaci_ayirma_sn": self._yerel.ayirma_sn, "flag_sn": round(t3 - t2, 3),
-                   "toplam_sn": round(t3 - t0, 3), "rtf": round((t3 - t0) / sure, 4) if sure else None,
+                   "konusmaci_ayirma_sn": self._yerel.ayirma_sn, "toplam_sn": round(t2 - t0, 3),
                    "stereo": stereo, "konusmaci_ayirma": ayrildi, "maskelenen_kelime": maskelenen}
         if self._yerel.temsilci:
             sureler["temsilci_ses"] = self._yerel.temsilci
+        return ham, sure, kanal_sayisi, sureler
+
+    # -------------------------------------------------------------- analiz (ses → metin → flag)
+    def analiz(self, yol: str):
+        """Tek seferde: ses aşaması + flag aşaması."""
+        ham, sure, kanal_sayisi, sureler = self.ses_asamasi(yol)
+        t2 = time.perf_counter()
+        siralar, flagler = self.flag_asamasi(ham)
+        flag_sn = round(time.perf_counter() - t2, 3)
+        sureler["flag_sn"] = flag_sn
+        sureler["toplam_sn"] = round(sureler["toplam_sn"] + flag_sn, 3)
+        sureler["rtf"] = round(sureler["toplam_sn"] / sure, 4) if sure else None
         return siralar, flagler, sure, kanal_sayisi, sureler

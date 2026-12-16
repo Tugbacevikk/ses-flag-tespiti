@@ -85,13 +85,13 @@ salt okunur bağlanır. Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat 
 python src/modelleri_indir.py
 copy .env.docker.ornek .env      # POSTGRES_SIFRE, MODELLER_DIR (ve sunucuda API_ANAHTARI) yaz
 docker compose up -d --build
-docker compose up -d --scale isci=4   # yük artınca işçi sayısı (WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
+docker compose up -d --scale isci=4 --scale isci-hafif=1   # yük artınca ses işçisi sayısı (WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
 ```
 
 Not: PostgreSQL şifresi hacim ilk oluşturulurken kaydedilir. Sonradan `.env`'deki `POSTGRES_SIFRE` değişirse API/işçi
 "password authentication failed" verir; hacmi silmeden eşitlemek için:
 `docker compose exec postgres sh -c 'psql -U flag -d flag -c "ALTER USER flag WITH PASSWORD '"'"'$POSTGRES_PASSWORD'"'"'"'` ve
-`docker compose restart api isci alici yedek`.
+`docker compose restart api isci isci-hafif alici yedek`.
 
 Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/saglik` (Redis modunda `ayar` ve `son_analiz`).
 
@@ -105,7 +105,13 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **İşçi sağlığı:** Redis modunda her işçi 60 sn'lik canlılık kaydı yeniler; `/api/saglik` ve metrikler canlı işçi
   sayısını gösterir. Çöken işçinin işi 2 dk sonra başka işçiye geçer; başarısız iş 3 kez denenir, sonra ölü mektup akışına.
 - **Öncelik:** yüklemede `oncelik=yuksek` (API formu) ya da `toplu_isle.py --oncelik yuksek` → kuyrukta öne geçer.
-- **Ölçekleme:** `docker compose up -d --scale isci=4` (her işçi `STT_IS_PARCACIGI` çekirdek kullanır).
+- **Ölçekleme ve mimari (K-033):** API hiçbir modeli çalıştırmaz; yükleme ve ağır işler Redis kuyruğuna gider.
+  İşçiler iki aşamaya ayrıdır: **ses işçisi** (`isci`, `ISCI_ASAMA=stt`: ses → metin, ağır) ve **hafif işçi**
+  (`isci-hafif`, `ISCI_ASAMA=hafif`: flag aşaması + arka plan görevleri: yeniden flag'leme, listeleri uygulama, anlam
+  önizleme). Ayrı ölçeklenir: `docker compose up -d --scale isci=4 --scale isci-hafif=1` (her ses işçisi
+  `STT_IS_PARCACIGI` çekirdek kullanır). Görevlerin durumu `GET /api/gorevler/{id}`; ilerleme veritabanındadır
+  (yeniden başlatmaya dayanır, birden çok API kopyası aynı durumu görür). Darboğaz ölçümü:
+  `python src/yuk_testi.py <ses klasörü> --adet 40 --esz 8 --arayuz` (yük sırasında arayüz uçlarının cevap süresi).
 
 ## Kullanım
 
@@ -182,6 +188,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ANLAM_YONTEM` | `ayri` | `ayri`: her tür kendi olasılığıyla · `yaris`: türler ve "hiçbiri" yarışır (doğrulamada daha çok alarm verdi) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
+| `ISCI_ASAMA` | `hepsi` | işçinin aşaması: `stt` (ses → metin), `hafif` (flag + görevler), `hepsi` |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
 | `KULLANICILAR` | boş | Kullanıcılar ve roller: `ad:sha256:<özet>:rol;...` (rol: `yonetici` / `kalite` / `rapor`). Yeni kullanıcı: `python -m flagapi.yetki yeni ayse kalite` (backend klasöründen). Boşsa `API_ANAHTARI` (yönetici) / `OKUR_ANAHTARI` (rapor) |
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |

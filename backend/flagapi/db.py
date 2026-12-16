@@ -6,6 +6,7 @@ siralar    : konuşma sıraları (konuşmacı, zaman, kelimeler + BILOU etiketle
 flagler    : tespit edilen flag'ler (hangi model sürümü buldu)
 incelemeler: insan incelemesi (flag doğru mu / yanlış mı / türü ne olmalı) — gerçek etiketli verinin kaynağı
 flag_turleri, liste_ifadeleri: arayüzden tanımlanan özel flag türleri ve kelime listeleri (flagapi/listeler.py)
+gorevler   : arka plan görevleri (yeniden flag'leme, listeleri uygulama, anlam önizleme); işçide çalışır (gorevler.py)
 """
 from __future__ import annotations
 
@@ -142,6 +143,25 @@ class ListeIfadesi(Taban):
     yazilis: Mapped[str] = mapped_column(String(200))  # kullanıcının yazdığı hâli (arayüzde gösterilir)
     ekleyen: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zaman: Mapped[datetime] = mapped_column(default=simdi)
+
+
+class Gorev(Taban):
+    """Çağrı analizi dışındaki ağır işler (flagapi/gorevler.py). API yalnız kaydı açıp kuyruğa koyar; işi işçi
+    yapar ve ilerlemeyi buraya yazar. Böylece API model yüklemez, ilerleme yeniden başlatmaya dayanır ve birden çok
+    API kopyası aynı durumu görür."""
+    __tablename__ = "gorevler"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=yeni_id)
+    tur: Mapped[str] = mapped_column(String(32), index=True)  # yeniden_flagle | hepsini_flagle | liste_uygula | anlam_onizle
+    durum: Mapped[str] = mapped_column(String(16), default="sirada", index=True)  # sirada | calisiyor | bitti | hata
+    parametre: Mapped[dict] = mapped_column(JSON, default=dict)
+    ilerleme: Mapped[dict] = mapped_column(JSON, default=dict)
+    sonuc: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    hata: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deneme: Mapped[int] = mapped_column(Integer, default=0)
+    baslatan: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    olusturma: Mapped[datetime] = mapped_column(default=simdi, index=True)
+    baslangic: Mapped[datetime | None] = mapped_column(nullable=True)
+    bitis: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
 class IslemGecmisi(Taban):

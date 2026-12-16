@@ -148,6 +148,30 @@ export async function veriKaydet(ad: string, satirlar: VeriSatiri[]): Promise<{ 
   })
 }
 
+/** Arka plan görevi (sunucuda işçi çalıştırır): yeniden flag'leme, anlam önizleme… */
+export interface GorevDurumu {
+  id: string
+  tur: string
+  durum: 'sirada' | 'calisiyor' | 'bitti' | 'hata'
+  ilerleme: Record<string, unknown>
+  sonuc: unknown
+  hata: string | null
+}
+
+/** Görev başlatan istek: kısa sürerse sonuç hemen gelir; sürerse sunucu 202 + görev kimliği döner, burada izlenir. */
+async function gorevIstegi<T>(yol: string, init: RequestInit, enCokMs = 10 * 60_000): Promise<T> {
+  const ilk = await istek<T | { gorev_id: string; durum: string }>(yol, init)
+  if (!ilk || typeof ilk !== 'object' || !('gorev_id' in ilk)) return ilk as T
+  const son = Date.now() + enCokMs
+  while (Date.now() < son) {
+    await new Promise((r) => setTimeout(r, 1000))
+    const g = await istek<GorevDurumu>(`/api/gorevler/${ilk.gorev_id}`)
+    if (g.durum === 'bitti') return g.sonuc as T
+    if (g.durum === 'hata') throw new Error(g.hata ?? 'görev başarısız')
+  }
+  throw new Error('görev çok uzun sürdü; sonucu daha sonra tekrar deneyin')
+}
+
 /** KVKK silme talebi: çağrının sesi, metni, flag'leri ve incelemeleri kalıcı olarak silinir. */
 export async function cagriSil(cagriId: string): Promise<void> {
   await istek(`/api/calls/${cagriId}`, { method: 'DELETE' })
@@ -155,7 +179,7 @@ export async function cagriSil(cagriId: string): Promise<void> {
 
 /** Saklanmış metni şimdiki flag modeliyle yeniden etiketler (ses yeniden metne çevrilmez), güncel transkripti döner. */
 export async function yenidenFlagle(cagriId: string): Promise<{ ozet: { eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }; sonuc: AnalizSonucu }> {
-  const ozet = await istek<{ eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }>(
+  const ozet = await gorevIstegi<{ eski_model: string; yeni_model: string; eklenen: number; kalkan: number; sure_ms: number }>(
     `/api/calls/${cagriId}/flagle`, { method: 'POST' },
   )
   const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/transcript`)
@@ -362,7 +386,7 @@ export interface AnlamOnizleme {
 }
 /** Kaydetmeden önce: bu tanım + ipucu + eşikle mevcut çağrılarda hangi cümleler bulunurdu (model çalışır). */
 export const anlamOnizle = (govde: { tur?: string; tanim: string; ipucu?: string; esik?: number }) =>
-  istek<AnlamOnizleme>('/api/anlam/onizle', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
+  gorevIstegi<AnlamOnizleme>('/api/anlam/onizle', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const ipucuOner = (kod: string) =>
   istek<{ oneri: string | null; ifade_sayisi: number }>(`/api/flag-turleri/${kod}/ipucu-oner`)
 export const onizle = (tur: string, ifade: string) =>

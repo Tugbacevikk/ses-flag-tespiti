@@ -274,3 +274,28 @@ Kendi kendine ayar (16.12.2026): yeni bir özel türün ayarı (tanım, ipucu, e
 arayüze **İpucu öner**, **Önizle** ve türe özel **eşik** eklendi. Önizleme kaydetmeden son çağrılarda modeli çalıştırır
 (yalnız ipucuna uyan cümlelerde, en çok 300 cümle), bulunacak cümleleri tamamıyla ve eşik dağılımını gösterir. Bugün
 "rakip firma" için CSV indirip elle yaptığımız 4–5 turluk ayar döngüsü böylece arayüzde birkaç dakikalık iş olur.
+
+## K-033 Modüler API, ağır işler kuyrukta, iki aşamalı işçi (16.12.2026)
+
+Darboğaz incelemesinde üç sorun bulundu: (1) "Listeleri uygula", "Yeniden flag'le" (toplu dahil) ve "Önizle" API
+sürecinin içinde, tek iş parçacığıyla çalışıyordu; bunun için API Redis modunda da flag modelini ve GLiNER'i belleğe
+yüklüyordu, ilerleme bellekteydi (yeniden başlatmada kaybolur, ikinci API kopyası göremez). (2) `api.py` tek dosyada
+1.100 satır, 37 uç. (3) İşçi her çağrıyı baştan sona işliyordu: ses → metin birkaç dakika, flag birkaç saniye sürdüğü
+hâlde ikisi ayrı ölçeklenemiyordu; uzun bir ses kuyruğu arayüz görevlerini de bekletiyordu.
+
+Karar:
+- **Görevler** (`gorevler.py`, `gorevler` tablosu): yeniden_flagle, hepsini_flagle, liste_uygula, anlam_onizle. API
+  yalnız kayıt açar ve kuyruğa koyar; işçi yürütür ve ilerlemeyi veritabanına yazar. Kısa görevlerde API sonucu
+  20–25 sn bekleyip aynı istekte döner (arayüz değişmeden çalışır); uzarsa 202 + görev kimliği, arayüz
+  `GET /api/gorevler/{id}` ile izler. Görev yeniden teslim edilirse baştan çalışır (hepsi tekrarlanabilir işler).
+- **İki aşama**: ses işçisi metni (maskelenmiş) kaydeder ve flag aşamasını ayrı akışa koyar ("f:<iş>",
+  `flag:hafif`); hafif işçi flag'ler. Ses aşaması bitmiş ama flag mesajı kaybolmuşsa iş yeniden teslim edildiğinde
+  ses yeniden çevrilmez (`flag_sirada` durumu). Ses işçisi flag modelini, hafif işçi ses/konuşmacı modellerini yüklemez.
+  Docker'da `isci` (stt) ve `isci-hafif` ayrı servis, ayrı ölçeklenir. Redis'siz yerel modda aynı akış iş
+  parçacıklarında çalışır (hafif işler sıranın önüne geçer).
+- **Uçlar alanlara bölündü** (`rotalar/`: cagrilar, arama, listeler, veri, sistem; ortak durum `Baglam`, istek
+  gövdeleri `semalar.py`). `api.py` yalnız uygulamayı kurar (ayarlar, kuyruk, kimlik/yetki/sınır ara katmanı). Uç
+  adresleri ve cevapları değişmedi; 122 eski test değişmeden geçti (bir testte yalnız işleyiciye erişim yolu), 8 yeni
+  test (iki aşama, görevler, yeniden başlatmada kurtarma, Redis'te ayrı akış ve işçiler).
+Ölçüm: `src/yuk_testi.py --arayuz` yük sırasında arayüz uçlarının cevap süresini verir; hedef, ses kuyruğu doluyken
+çağrı listesi / Flag Arama / yeniden flag'lemenin hızlı kalması.

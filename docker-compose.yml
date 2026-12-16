@@ -80,13 +80,27 @@ services:
     ports: ["127.0.0.1:${API_PORT:-8001}:8001"]
     restart: unless-stopped
 
+  # İşçiler iki aşamaya ayrıdır (darboğaz olmasın): ses işçisi ses → metin (ağır, STT), hafif işçi flag aşaması +
+  # arka plan görevleri (yeniden flag'leme, listeleri uygulama, anlam önizleme). Ayrı ölçeklenir:
+  #   docker compose up -d --scale isci=4 --scale isci-hafif=1
+  # API hiçbir modeli çalıştırmaz; yalnız kayıt açar ve kuyruğa koyar.
   isci:
     <<: *backend
     command: ["python", "-m", "flagapi.isci"]
+    environment: {<<: *ortam, ISCI_ASAMA: stt}
     ports: []
     healthcheck: {disable: true}
     depends_on:
       api: {condition: service_started}   # tabloları API oluşturur
+
+  isci-hafif:
+    <<: *backend
+    command: ["python", "-m", "flagapi.isci"]
+    environment: {<<: *ortam, ISCI_ASAMA: hafif}
+    ports: []
+    healthcheck: {disable: true}
+    depends_on:
+      api: {condition: service_started}
 
   # gelen kayıtlar klasörünü izler, yeni sesleri API'ye yükler (santral/SFTP buraya bırakır); işlenen islendi/'ye taşınır
   alici:

@@ -289,7 +289,7 @@ def test_yeniden_flagleme_stt_calistirmaz(tmp_path):
         assert {f["tur"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()} == {"IPTAL", "SIKAYET"}
 
         # model değişti: aynı uygulamanın işleyicisine yeni flag modeli tak
-        app.state.kuyruk._isle.__self__.flag = YeniFlag()
+        app.state.isleyici.flag = YeniFlag()
         y = c.post(f"/api/calls/{r['cagri_id']}/flagle").json()
         assert y["eski_model"] == "sahte:1" and y["yeni_model"] == "sahte:2"
         assert y["kalkan"] == 1 and y["eklenen"] == 1  # IPTAL gitti, "edin artık" geldi

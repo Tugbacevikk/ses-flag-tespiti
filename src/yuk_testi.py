@@ -6,6 +6,10 @@ Klasördeki ses dosyaları sırayla kullanılır; her yüklemeye çok küçük b
 "daha önce işlendi" diye atlamasın. Ölçülenler: toplam süre, saatte çağrı, saatte işlenen ses saati,
 çağrı başına bekleme (yükleme → sonuç) p50/p95, hata sayısı, sağlık ucundaki kuyruk durumu.
 Not: thread modunda (Redis yok) kapasite ISCI_SAYISI ile, Redis modunda çalışan işçi sayısıyla sınırlıdır.
+
+--arayuz: yük sürerken arayüzün kullandığı uçların (çağrı listesi, Flag Arama, yeniden flag'leme) cevap süresini de
+ölçer (p50/p95). Darboğaz düzeltmesinin (ağır işler kuyrukta, flag aşaması ayrı akışta) asıl ölçüsü budur: ses
+kuyruğu dolu olsa bile bu süreler kısa kalmalı.
 """
 from __future__ import annotations
 
@@ -42,6 +46,7 @@ def main() -> None:
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--adet", type=int, default=40, help="toplam yüklenecek çağrı")
     ap.add_argument("--esz", type=int, default=8, help="aynı anda yükleyen istemci")
+    ap.add_argument("--arayuz", action="store_true", help="yük sırasında arayüz uçlarının cevap süresini de ölç")
     a = ap.parse_args()
 
     basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
@@ -70,10 +75,36 @@ def main() -> None:
         return {"bekleme": time.perf_counter() - t0, "ses_sn": sure, "durum": d["durum"],
                 "hata": d.get("hata") if d["durum"] == "hata" else None, "sureler": d.get("sureler") or {}}
 
+    import threading
+
+    arayuz: dict[str, list[float]] = {"liste": [], "ara": [], "flagle": []}
+    dur = threading.Event()
+
+    def arayuz_olc():
+        """Yük sürerken her 2 sn'de bir arayüzün kullandığı uçlar (gerçek kullanıcı gibi)."""
+        biten = None
+        while not dur.wait(2):
+            for ad, istek in (("liste", lambda: c.get("/api/calls", params={"boyut": 50})),
+                              ("ara", lambda: c.get("/api/ara", params={"boyut": 50}))):
+                t = time.perf_counter()
+                istek()
+                arayuz[ad].append(time.perf_counter() - t)
+            if biten is None:
+                ls = c.get("/api/calls", params={"durum": "bitti", "boyut": 1}).json().get("cagrilar") or []
+                biten = ls[0]["id"] if ls else None
+            if biten:
+                t = time.perf_counter()
+                c.post(f"/api/calls/{biten}/flagle")
+                arayuz["flagle"].append(time.perf_counter() - t)
+
+    olcer = threading.Thread(target=arayuz_olc, daemon=True) if a.arayuz else None
+    if olcer:
+        olcer.start()
     t0 = time.perf_counter()
     with ThreadPoolExecutor(a.esz) as havuz:
         sonuclar = list(havuz.map(bir_cagri, yukler))
     toplam = time.perf_counter() - t0
+    dur.set()
 
     basarili = [s for s in sonuclar if s.get("durum") == "bitti"]
     hatali = [s for s in sonuclar if s.get("durum") != "bitti"]
@@ -93,6 +124,13 @@ def main() -> None:
                   f"{statistics.mean(rtf):.3f} (1'den küçük = gerçek zamandan hızlı)")
     for s in hatali[:5]:
         print("  hata:", s.get("hata"))
+    if a.arayuz:
+        print("arayüz (yük sırasında cevap süresi):")
+        for ad, x in arayuz.items():
+            if x:
+                x = sorted(x)
+                print(f"  {ad:7s}: {len(x)} istek · p50 {1000 * statistics.median(x):.0f} ms · "
+                      f"p95 {1000 * x[min(len(x) - 1, int(0.95 * len(x)))]:.0f} ms · en uzun {1000 * x[-1]:.0f} ms")
     print("sistem (son):", c.get("/api/saglik").json())
 
 
