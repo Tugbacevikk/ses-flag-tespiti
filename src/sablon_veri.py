@@ -173,7 +173,7 @@ IADE_KISA = ["iade sürecini başlatmanızı istiyorum", "iade kaydı açar mıs
              "iadeyi başlatın", "parayı iade etmenizi istiyorum"]
 
 
-def uret(adet: int, tohum: int, surum: int = 7) -> list[dict]:
+def uret(adet: int, tohum: int, surum: int = 7, v7_pay: float = 1.0) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
 
@@ -286,8 +286,8 @@ def uret(adet: int, tohum: int, surum: int = 7) -> list[dict]:
               (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
               (gitme, 0.09), (acilis2, 0.10), (sikayet_talep, 0.06), (olumsuz, 0.05)]
     if surum >= 7:  # v6 paylarından SONRA: aynı tohumla v6 kısmı birebir aynı kalır; toplam adet × 1,28 diyalog
-        paylar += [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05), (kosullu_sikayet, 0.05), (kosullu_iade, 0.04),
-                   (iade_kisa, 0.04)]
+        paylar += [(f, pay * v7_pay) for f, pay in [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05),
+                                                     (kosullu_sikayet, 0.05), (kosullu_iade, 0.04), (iade_kisa, 0.04)]]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -303,8 +303,10 @@ def main() -> None:
     ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
     ap.add_argument("--surum", type=int, default=7, choices=[6, 7], help="6: v6 kalıpları; 7: + olumsuzluk/koşul")
+    ap.add_argument("--v7-pay", type=float, default=1.0,
+                    help="v7 kalıplarının payı çarpanı (1 = adet × 0,28 ek diyalog; 0,4 = adet × 0,11)")
     a = ap.parse_args()
-    satirlar = uret(a.adet, a.tohum, a.surum)
+    satirlar = uret(a.adet, a.tohum, a.surum, a.v7_pay)
     with Path(a.cikti).open("w", encoding="utf-8") as f:
         for s in satirlar:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
