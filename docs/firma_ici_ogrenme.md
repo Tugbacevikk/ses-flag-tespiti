@@ -13,11 +13,11 @@ verilmiş ve kaçanların "Eksik flag ekle" ile işaretlenmiş olması demektir.
 
 1. Önce verinin yeterli olup olmadığını kontrol edin. Bu adım eğitim yapmaz, birkaç saniye sürer:
 
-       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f --kuru
+       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f --kuru
 
 2. Veri yeterliyse modeli güncelleyin:
 
-       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f \
+       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \
            --cikti modeller/flag-model-firma-2026-12 --genel-test data/bilou/test2_altin.jsonl
 
    Süre ekran kartıyla 5–15 dakika, yalnız işlemciyle daha uzun.
@@ -59,7 +59,7 @@ Arayüzdeki güven yüzdesinin gerçekte ne kadar tuttuğunu ölçer. Örneğin 
 gerçekten ~%90'ı doğru mu?
 
     # etiketli doğrulama cümlelerinde (model gerekir)
-    python src/guven_olc.py modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f
+    python src/guven_olc.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f
 
     # arayüzde incelenmiş gerçek çağrılarda (kayıtlı güven + insan kararı; model gerekmez)
     python src/guven_olc.py --db

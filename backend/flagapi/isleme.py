@@ -385,17 +385,27 @@ class Isleyici:
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
+        filtrelenen: dict[int, list[str]] = {}
+        if self.a.olumsuzluk_filtresi:  # "iptal etmek istemiyorum": modelin flag'i kalkar (src/olumsuzluk.py)
+            from olumsuzluk import filtrele
+
+            for n, (c, et) in enumerate(zip(cumleler, etiketler)):
+                yeni, kalkan = filtrele(c, et)
+                if kalkan:
+                    filtrelenen[n], etiketler[n] = list(et), yeni
         katman = self.liste_katmani()
         anlam = self.anlam_sonuclari(ham, katman)
         siralar, flagler = [], []
         for no, (h, et, gv) in enumerate(zip(ham, etiketler, guvenler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"], katman.kimde)
             kel = [{"metin": k["metin"], "bas": k["bas"], "bit": k["bit"]} for k in h["kelimeler"]]
-            for k, eski, g, e in zip(kel, h["kelimeler"], gv, et):
+            for j, (k, eski, g, e) in enumerate(zip(kel, h["kelimeler"], gv, et)):
                 if eski.get("stt_guven") is not None:  # STT'nin kelime güveni (Whisper) korunur
                     k["stt_guven"] = eski["stt_guven"]
                 if g is not None and e != "O":  # flag modelinin güveni yalnız flag'li kelimede saklanır
                     k["guven"] = g
+                if no in filtrelenen and filtrelenen[no][j] != e:
+                    k["olumsuz_filtre"] = filtrelenen[no][j]  # filtrenin kaldırdığı model etiketi (hata analizi)
             if self.sozluk is not None:
                 et, kaynak = sozluk_ekle([k["metin"] for k in kel], et, self.sozluk)
                 for i in kaynak:

@@ -99,12 +99,15 @@ class Ayarlar:
     # ayri (varsayılan): her tür kendi olasılığıyla; yaris: türler ve "hiçbiri" yarışır. Doğrulamada (683 gerçek müşteri
     # cümlesi) aynı yakalamada ayri daha az alarm verdi; 0,9: yapay 20/30 yakalama, gerçek cümlede %5,1 alarm (K-031)
     anlam_yontem: str = field(default_factory=lambda: os.getenv("ANLAM_YONTEM", "ayri"))
-    dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.5")))
+    dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.7")))
     stt_dusuk_guven: float = field(default_factory=lambda: float(os.getenv("STT_DUSUK_GUVEN", "0.5")))
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
     # Küfür sözlüğü (güvenlik ağı): modelin kaçırdığı açık küfürleri ekler (müşteri + temsilci). KUFUR_LISTESI: ek
     # kelime dosyası (her satıra bir kelime/ifade). Sözlükten gelen flag'in model_surumu "sozluk" olur.
     kufur_sozluk: bool = field(default_factory=lambda: os.getenv("KUFUR_SOZLUK", "1") not in ("0", "hayir", "false"))
+    # olumsuzluk filtresi (src/olumsuzluk.py): "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini
+    # kaldırır. Ölçüm sonucu gelene kadar kapalı (OLUMSUZLUK_FILTRESI=1 ile açılır).
+    olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "0") in ("1", "evet", "true"))
     kufur_listesi: str | None = field(default_factory=lambda: os.getenv("KUFUR_LISTESI") or (
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,

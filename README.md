@@ -17,7 +17,7 @@
 
 ```
 ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol → kişisel veri maskeleme
-                → flag modeli (v6+v4f topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
+                → flag modeli (v7+v4f topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
                 → veritabanı → arayüz / CSV / API
 ```
 
@@ -51,7 +51,7 @@ python src/modelleri_indir.py
 `backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
 
 ```
-FLAG_MODEL_DIR=flag-model-kendi-v6+flag-model-kendi-v4f
+FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f
 DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
 DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 DIARIZASYON_KISI=2
@@ -73,7 +73,7 @@ npm run dev
 
 API başka bir portta çalışıyorsa (ör. 8002) arayüz için `web/.env` dosyasına `BACKEND_URL=http://localhost:8002` yaz.
 
-Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v6+flag-model-kendi-v4f`,
+Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v7+flag-model-kendi-v4f`,
 `stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
 
 ## Docker ile kurulum (sunucu)
@@ -188,11 +188,12 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ANLAM_YONTEM` | `ayri` | `ayri`: her tür kendi olasılığıyla · `yaris`: türler ve "hiçbiri" yarışır (doğrulamada daha çok alarm verdi) |
 | `DB_URL` | SQLite `veri/flagapi.db` | `postgresql+psycopg://…` |
 | `REDIS_URL` | — | verilirse ayrı işçi süreçleri (`python -m flagapi.isci`) |
+| `OLUMSUZLUK_FILTRESI` | `0` | `1`: "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini kaldıran kural filtresi (src/olumsuzluk.py) |
 | `ISCI_ASAMA` | `hepsi` | işçinin aşaması: `stt` (ses → metin), `hafif` (flag + görevler), `hepsi` |
 | `API_ANAHTARI` / `OKUR_ANAHTARI` | — | tam yetki / yalnız okuma; tanımsızsa API açık (yalnız geliştirme) |
 | `KULLANICILAR` | boş | Kullanıcılar ve roller: `ad:sha256:<özet>:rol;...` (rol: `yonetici` / `kalite` / `rapor`). Yeni kullanıcı: `python -m flagapi.yetki yeni ayse kalite` (backend klasöründen). Boşsa `API_ANAHTARI` (yönetici) / `OKUR_ANAHTARI` (rapor) |
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
-| `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.5` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
+| `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.7` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
 | `TEMSILCI_SESLERI` / `TEMSILCI_SES_ESIK` | boş / `0.5` | Mono kayıtta temsilci sesini TANIMA: klasörde temsilci başına ses örneği (`ayse.wav` ya da `ayse/*.wav`, 15–60 sn). Sesi benzeyen küme temsilci, diğeri müşteri; temsilcinin adı çağrıya yazılır. Docker'da `./temsilci_sesleri` klasörü. Ses örneği biyometrik veridir: rıza + şirket onayı, repoya girmez |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Küfür listesi güvenlik ağı: modelin kaçırdığı açık küfürü (müşteri + temsilci) KÜFÜR olarak ekler; ek kelimeler dosyaya satır satır |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
@@ -222,7 +223,7 @@ Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevi
 
 | Model | Ne | Boyut |
 |---|---|---|
-| `flag-model-kendi-v6`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
+| `flag-model-kendi-v7`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
 | `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 781 MB (indirme 657 MB) |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |

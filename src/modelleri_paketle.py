@@ -27,8 +27,8 @@ BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "spe
                   "tokenizer.model",
                   "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json",
                   "egitim_komutu.json", "metrikler.json")
-MODELLER = {  # arka uçtaki topluluk: v6+v4f (K-024)
-    "flag-model-kendi-v6": BERT_DOSYALARI,
+MODELLER = {  # arka uçtaki topluluk: v7+v4f (K-034; v7 modeller-v4 Release'inde)
+    "flag-model-kendi-v7": BERT_DOSYALARI,
     "flag-model-kendi-v4f": BERT_DOSYALARI,
     "rol-modeli": BERT_DOSYALARI,
     "konusmaci-metin": BERT_DOSYALARI,
@@ -76,9 +76,18 @@ def main() -> None:
     ap.add_argument("--egitilebilir", action="store_true",
                     help="flag modellerine PyTorch ağırlığını (model.safetensors) da koy: firma içi güncelleme "
                          "(src/firma_guncelle.py) için gerekir; zip'ler ~4 kat büyür")
+    ap.add_argument("--yalniz", nargs="+", metavar="MODEL",
+                    help="yalnız bu modelleri paketle ve listede yalnız onları güncelle (diğer kayıtlar ve sürüm "
+                         "etiketleri korunur; yeni kayıtlar --etiket ile işaretlenir). Ör. --yalniz flag-model-kendi-v7 "
+                         "--etiket modeller-v4")
     a = ap.parse_args()
 
     secim = dict(MODELLER)
+    if a.yalniz:
+        bilinmeyen = [x for x in a.yalniz if x not in secim and x != DIL_MODELI[0]]
+        if bilinmeyen:
+            sys.exit(f"bilinmeyen model: {bilinmeyen} (MODELLER içinde olmalı)")
+        secim = {x: (DIL_MODELI[1] if x == DIL_MODELI[0] else secim[x]) for x in a.yalniz}
     if a.egitilebilir:
         secim = {ad: (izinli + ("model.safetensors",) if ad.startswith("flag-model") else izinli)
                  for ad, izinli in secim.items()}
@@ -96,8 +105,14 @@ def main() -> None:
         uyari = "  ← 2 GiB'tan büyük, GitHub Release kabul etmez!" if k["boyut"] > GITHUB_SINIR else ""
         print(f"{k['dosya']:<36} {k['boyut'] / 1024 ** 2:8.1f} MB  {len(k['icerik'])} dosya{uyari}")
     a.liste.parent.mkdir(parents=True, exist_ok=True)
-    a.liste.write_text(json.dumps({"etiket": a.etiket, "modeller": kayitlar}, ensure_ascii=False, indent=2) + "\n",
-                       encoding="utf-8")
+    if a.yalniz and a.liste.exists():  # var olan listeye ekle / güncelle
+        eski = json.loads(a.liste.read_text(encoding="utf-8"))
+        yeni = {k["ad"]: {**k, "etiket": a.etiket} for k in kayitlar}
+        modeller = [yeni.pop(m["ad"], m) for m in eski["modeller"]] + list(yeni.values())
+        liste = {"etiket": eski["etiket"], "modeller": modeller}
+    else:
+        liste = {"etiket": a.etiket, "modeller": kayitlar}
+    a.liste.write_text(json.dumps(liste, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"\nliste: {a.liste}  (commit'le)\nzip'ler: {a.cikti}  (GitHub Release '{a.etiket}' olarak yükle)")
     if eksik:
         print("bulunamadı (atlandı):", ", ".join(eksik))

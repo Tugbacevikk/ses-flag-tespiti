@@ -299,3 +299,31 @@ Karar:
   test (iki aşama, görevler, yeniden başlatmada kurtarma, Redis'te ayrı akış ve işçiler).
 Ölçüm: `src/yuk_testi.py --arayuz` yük sırasında arayüz uçlarının cevap süresini verir; hedef, ses kuyruğu doluyken
 çağrı listesi / Flag Arama / yeniden flag'lemenin hızlı kalması.
+
+## K-034 Flag modeli v7+v4f (v6 eşikleriyle); olumsuzluk filtresi (16.12.2026)
+
+Olumsuzluk testi (src/olumsuzluk_olc.py, yapay cümleler) v6+v4f'nin olumsuz cümlelerin ~%36'sına yanlış flag
+koyduğunu gösterdi ("iptal etmek istemiyorum", "şikayetim yok"). Şablon v7 (sablon_veri.py --surum 7: geniş olumsuz
+kalıplar O, koşullu şikâyet/iade, kısa iade talepleri) ile v7 eğitildi. esik_ayarla'nın seçtiği eşiklerle test2'de
+geriledi (İADE eşiği −3,0); eşiksiz karşılaştırmada v6 ile başa baştı. v6'nın eşikleriyle (ŞİK +1,0 · İPT +1,25 ·
+KÜF −1,0 · İADE +0,25):
+
+| | v6+v4f* | **v7+v4f*** |
+|---|---|---|
+| Altın test2: ŞİK / İPT / KÜF / İADE | 0,82 / 0,85 / 1,00 / 0,90 | 0,84 / 0,87 / 0,92 / 0,90 |
+| test2 cümle / kaçırılan / yanlış alarm | %77 / 30 / 17 | **%80 / 26** / 19 |
+| Whisper testi (bağımsız, 648): ŞİK / İPT / KÜF / İADE | 0,76 / 0,83 / 0,77 / 0,85 | 0,75 / 0,85 / 0,78 / 0,89 |
+| Whisper cümle / kaçırılan / yanlış alarm | %76 / 121 / 78 | %75 / **109** / 91 |
+| Olumsuzluk set 2: koşullu tehdit bulunan | 11/18 | **15/18** |
+| Olumsuzluk set 2: olumsuz cümleye yanlış flag | 13/30 | 13/30 |
+
+Karar: v7+v4f (bağımsız testte başa baş, test2 ve koşullu tehditlerde daha iyi). Olumsuz cümle sorunu modelle
+çözülmedi: eşik düşükken olumsuzlarda temiz ama kaçırma artıyor, yüksekken tersi. Bu yüzden ayrı bir **kural filtresi**
+(src/olumsuzluk.py, `OLUMSUZLUK_FILTRESI`) eklendi: yalnız müşterinin kendi niyetini olumsuzlayan İPTAL/İADE
+("istemiyorum, düşünmüyorum, -mayacağım, gerek yok, talebim yok, ... değilim") ve açık "sorun yok" kalıbındaki
+ŞİKAYET; "çalışmıyor, gelmedi, iade edilmedi, neden iptal etmediniz" gibi olumsuz biçimli gerçek flag'lere dokunmaz.
+Karar seti set 3 (54 cümle) filtre yazılmadan önce yazıldı (ama aynı kişi tarafından: tam kör değil; asıl kör ölçü
+gerçek çağrılardaki ✓/✗ kararlarıdır). Filtre ölçülene kadar varsayılan kapalı.
+Dağıtım: v7 `modeller-v4` Release'inde (`python src/modelleri_paketle.py --yalniz flag-model-kendi-v7 --etiket
+modeller-v4`); v7 klasöründeki toplu_esikler.json v6'nın eşiklerini taşır (seçilen eşikler toplu_esikler_secilen.json).
+İncelenecekler sınırı: güven ölçümüne göre `DUSUK_GUVEN` 0,5 → 0,7 (olcumler.md).

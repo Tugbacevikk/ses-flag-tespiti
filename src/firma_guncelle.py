@@ -5,10 +5,10 @@ eskisiyle aynı testlerde karşılaştırılır ve yalnız KABUL çıkarsa geçi
 (FLAG_MODEL_DIR), geri dönmek için eski değere çevirmek yeterli.
 
     # 1) Önce ne kadar incelenmiş veri olduğunu gör (eğitim yok, birkaç saniye):
-    python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f --kuru
+    python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f --kuru
 
     # 2) Yeterliyse güncelle (ekran kartıyla ~5–15 dk, işlemciyle daha uzun):
-    python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f \\
+    python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \\
         --cikti modeller/flag-model-firma-2026-12
 
 Adımlar:

@@ -68,7 +68,7 @@ def test_flag_guveni_ve_inceleme_listesi(istemci):
         fid = dusuk["sonuclar"][0]["flag_id"]
         assert c.post("/api/reviews", json={"cagri_id": r["cagri_id"], "flag_id": fid, "karar": "dogru"}).status_code < 300
         assert c.get("/api/ara", params={"en_cok_guven": 0.6, "incelenmemis": True}).json()["toplam"] == 0
-        assert c.get("/api/saglik").json()["esikler"]["dusuk_guven"] == 0.5
+        assert c.get("/api/saglik").json()["esikler"]["dusuk_guven"] == 0.7
 
 
 def test_eski_veritabanina_sutun_eklenir(tmp_path):

@@ -4,7 +4,7 @@ koyuyor mu, "çözülmezse iptal ederim" gibi koşullu cümlelerde ne yapıyor?
 Cümleler bu dosyada, elle yazılmış YAPAY cümlelerdir (gerçek çağrı yok, test3 kullanılmaz). STT çıktısına
 benzesin diye küçük harf ve noktalamasız yazıldı. Bu yüzden yanlış çıkan cümleleri ekrana yazmak serbesttir.
 
-    python src/olumsuzluk_olc.py modeller/flag-model-kendi-v6+modeller/flag-model-kendi-v4f \\
+    python src/olumsuzluk_olc.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \\
         --rapor docs/olumsuzluk.md
 
 İki set var: set 1 (16.12'de v6 ölçüldü, sorunu buldu) ve set 2 (v7 şablonları yazıldıktan SONRA, onlardan farklı
@@ -351,24 +351,27 @@ ACIKLAMA = {
 }
 
 
-def turler_bul(model, cumleler: list[str], toplu: int = 32) -> list[set[str]]:
-    """Her cümlede modelin bulduğu flag türleri."""
+def turler_bul(model, cumleler: list[str], toplu: int = 32, filtre: bool = False) -> list[set[str]]:
+    """Her cümlede modelin bulduğu flag türleri (filtre: olumsuzluk filtresi, src/olumsuzluk.py)."""
     from bilou import bilou_to_spans, tokenize
+    from olumsuzluk import filtrele
 
     kelimeler = [[p[0] for p in tokenize(c)] for c in cumleler]
     sonuc = []
     for i in range(0, len(kelimeler), toplu):
         parca = kelimeler[i: i + toplu]
         for k, et in zip(parca, model.etiketle(parca)):
+            if filtre:
+                et = filtrele(k, et)[0]
             sonuc.append({s["tur"] for s in bilou_to_spans(k, et)})
     return sonuc
 
 
-def olc(model, cumleler: dict = CUMLELER) -> tuple[dict, list[dict]]:
+def olc(model, cumleler: dict = CUMLELER, filtre: bool = False) -> tuple[dict, list[dict]]:
     """(grup, tür) → {toplam, bulunan, dogru}; ve beklentiye uymayan cümleler."""
     anahtarlar = list(cumleler)
     hepsi = [c for k in anahtarlar for c in cumleler[k]]
-    bulunan = turler_bul(model, hepsi)
+    bulunan = turler_bul(model, hepsi, filtre=filtre)
     tablo, yanlislar, i = {}, [], 0
     for grup, tur in anahtarlar:
         sayi = dogru = 0
@@ -405,6 +408,8 @@ def main() -> None:
     ap.add_argument("model", help="bizim flag modeli: klasör ya da klasör1+klasör2")
     ap.add_argument("--onnx", default="model-int8.onnx")
     ap.add_argument("--set", default="1", choices=["1", "2", "3", "ikisi", "hepsi"], help="hangi cümle seti (ikisi: 1+2, hepsi: 1+2+3)")
+    ap.add_argument("--filtre", choices=["yok", "var", "ikisi"], default="yok",
+                    help="olumsuzluk filtresi (src/olumsuzluk.py): ikisi = filtresiz ve filtreli tablo")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
 
@@ -413,8 +418,9 @@ def main() -> None:
     model = model_ac(a.model, onnx=a.onnx or None)
     metin = ""
     for ad in {"ikisi": ["1", "2"], "hepsi": ["1", "2", "3"]}.get(a.set, [a.set]):
-        tablo, yanlislar = olc(model, SETLER[ad])
-        metin += rapor_yaz(tablo, yanlislar, a.model, ad) + "\n"
+        for f in {"yok": [False], "var": [True], "ikisi": [False, True]}[a.filtre]:
+            tablo, yanlislar = olc(model, SETLER[ad], filtre=f)
+            metin += rapor_yaz(tablo, yanlislar, a.model + (" + olumsuzluk filtresi" if f else ""), ad) + "\n"
     print(metin)
     if a.rapor:
         Path(a.rapor).write_text(metin, encoding="utf-8")

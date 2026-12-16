@@ -337,6 +337,10 @@ flag'i:
 
 → `DUSUK_GUVEN=0.5`: inceleme listesi flag'lerin beşte biri, yanlışları ~3 kat yoğunlaştırır. Not: güven yalnız
 yanlış alarmı yakalar; modelin hiç flag vermediği kaçırmaları göstermez.
+16.12 güncellemesi: güven ölçümü (src/guven_olc.py, v6+v4f, 523 doğrulama flag'i) güvenin iyi ayarlı olduğunu
+gösterdi (ortalama güven %81, gerçek doğruluk %81, ECE 0,036). Eşik 0,7'de inceleme listesi flag'lerin %28'i olur ve
+yanlışların ~%70'ini toplar (altında doğruluk %52, üstünde %92); 0,5'te listenin %13'ü, yanlışların ~%37'si. Varsayılan
+`DUSUK_GUVEN=0.7` yapıldı.
 
 ## Mono kayıtta temsilci sesi tanıma (K-028) — 11.12.2026
 

@@ -71,6 +71,9 @@ def main() -> None:
     ap.add_argument("--veri", nargs="+", required=True)
     ap.add_argument("--onnx", default="model-int8.onnx", help="boş bırakmak için --onnx ''")
     ap.add_argument("--esiksiz", action="store_true", help="esikler.json'u yok say (eşiksiz karşılaştır)")
+    ap.add_argument("--olumsuzluk-filtresi", nargs="?", const="hepsi", choices=["hepsi", "ikisi"],
+                    help="model çıktısına olumsuzluk filtresi (src/olumsuzluk.py) uygula; 'ikisi': her model filtresiz ve "
+                         "filtreli iki sütun olarak")
     ap.add_argument("--baglam-veri", nargs="*",
                     help="bağlamlı modeller için önceki sıraların aranacağı dosyalar (varsayılan: --veri). Gürültülü "
                          "test dosyasında temsilci sıraları yok: asıl diyalog dosyalarını ver.")
@@ -98,7 +101,15 @@ def main() -> None:
             if sizan:
                 print(f"UYARI: {m} bu test cümlelerinin {sizan} tanesini eğitimde görmüş; karşılaştırma ona avantajlı.")
 
+    from olumsuzluk import filtrele
+
+    sutunlar = [(m, False) for m in a.modeller]
+    if a.olumsuzluk_filtresi == "hepsi":
+        sutunlar = [(m, True) for m in a.modeller]
+    elif a.olumsuzluk_filtresi == "ikisi":
+        sutunlar = [(m, f) for m in a.modeller for f in (False, True)]
     sonuc = {}
+    tahminler = {}
     for m in a.modeller:
         model = model_ac(m, onnx=a.onnx or None, **({"esikler": {}} if a.esiksiz else {}))
         t0 = time.perf_counter()
@@ -107,26 +118,32 @@ def main() -> None:
             parca = satirlar[i: i + 32]
             tahmin += model.etiketle([s["tokenler"] for s in parca], baglamlar=[s["baglam"] for s in parca])
         ms = 1000 * (time.perf_counter() - t0) / len(satirlar)
-        sonuc[m] = {**skorla(satirlar, tahmin), "ms": ms}
+        tahminler[m] = (tahmin, ms)
         if a.hatalar and m == a.modeller[0]:
             hatalari_yaz(satirlar, tahmin, a.hatalar)
+    for m, filtreli in sutunlar:
+        tahmin, ms = tahminler[m]
+        if filtreli:
+            tahmin = [filtrele(s["tokenler"], et)[0] for s, et in zip(satirlar, tahmin)]
+        sonuc[(m, filtreli)] = {**skorla(satirlar, tahmin), "ms": ms}
 
     adlar = ["+".join(Path(x).name for x in m.split("+")) + ("*" if (Path(m.split("+")[0]) / (
-        "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "") for m in a.modeller]
+        "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "")
+        + (" +olumsuz" if f else "") for m, f in sutunlar]
     gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
-          + ", ".join(f"{t} {sonuc[a.modeller[0]]['gercek'][t]}" for t in TURLER))
+          + ", ".join(f"{t} {sonuc[sutunlar[0]]['gercek'][t]}" for t in TURLER))
     def satir(ad: str, degerler: list[str]) -> None:  # Python 3.11 uyumlu (f-string içinde aynı tırnak yok)
         print(ad.ljust(24) + "".join(d.rjust(gen) for d in degerler))
 
     satir("", adlar)
     for tur in TURLER:
         satir("esnek F1 " + tur, ["—" if sonuc[m]["f1"][tur] is None else "%.2f" % sonuc[m]["f1"][tur]
-                                  for m in a.modeller])
-    satir("cümle düzeyi doğru", ["%%%.0f" % (100 * sonuc[m]["cumle"]) for m in a.modeller])
-    satir("yanlış alarm", [str(sonuc[m]["yanlis"]) for m in a.modeller])
-    satir("kaçırılan", [str(sonuc[m]["kacan"]) for m in a.modeller])
-    satir("ms / cümle (CPU)", ["%.1f" % sonuc[m]["ms"] for m in a.modeller])
+                                  for m in sutunlar])
+    satir("cümle düzeyi doğru", ["%%%.0f" % (100 * sonuc[m]["cumle"]) for m in sutunlar])
+    satir("yanlış alarm", [str(sonuc[m]["yanlis"]) for m in sutunlar])
+    satir("kaçırılan", [str(sonuc[m]["kacan"]) for m in sutunlar])
+    satir("ms / cümle (CPU)", ["%.1f" % sonuc[m]["ms"] for m in sutunlar])
     if any(x.endswith("*") for x in adlar):
         print("* tür eşikleriyle (esikler.json / toplu_esikler.json); eşiksiz görmek için --esiksiz")
 

@@ -219,3 +219,31 @@ def test_flag_mesaji_kaybolursa_ses_yeniden_cevrilmez(tmp_path):
     g.isle("f:is1")  # iki kez gelse de sorun yok
     with Oturum() as s:
         assert s.get(Is, "is1").durum == "bitti"
+
+
+def test_olumsuzluk_filtresi_analizde(tmp_path):
+    """OLUMSUZLUK_FILTRESI açıkken "iptal etmek istemiyorum" flag'i kalkar, kaldırılan etiket kelimede iz bırakır;
+    kapalıyken model çıktısı aynen kalır."""
+    from flagapi.db import baglan
+    from flagapi.isleme import Isleyici
+
+    class HerIptal:
+        surum = "sahte"
+
+        def etiketle(self, cumleler, baglamlar=None):
+            return [["B-IPTAL", "L-IPTAL"] + ["O"] * (len(c) - 2) for c in cumleler]
+
+    ham = [{"konusmaci": "MUSTERI", "kanal": 0, "kelimeler": [{"metin": m, "bas": i, "bit": i + 1}
+                                                              for i, m in enumerate("iptal etmek istemiyorum".split())]},
+           {"konusmaci": "MUSTERI", "kanal": 0, "kelimeler": [{"metin": m, "bas": i, "bit": i + 1}
+                                                              for i, m in enumerate("iptal edin lütfen".split())]}]
+    for acik, beklenen in ((False, 2), (True, 1)):
+        a = Ayarlar()
+        a.anlam_modeli, a.olumsuzluk_filtresi = None, acik
+        a.rol_model_dir = a.konusmaci_metin_dir = str(tmp_path / "yok")
+        _, Oturum = baglan(f"sqlite:///{tmp_path / f'vt{acik}.db'}")
+        siralar, flagler = Isleyici(a, Oturum, SahteStt(), HerIptal()).flag_asamasi(ham)
+        assert len(flagler) == beklenen
+        if acik:
+            assert siralar[0]["kelimeler"][0].get("olumsuz_filtre") == "B-IPTAL"
+            assert siralar[0]["kelimeler"][0]["etiket"] == "O"
