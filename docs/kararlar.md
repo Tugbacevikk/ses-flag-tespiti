@@ -256,3 +256,10 @@ Okunmuş cümlede iyileşti (CV temiz −1,2, CV telefon −2,0 puan) ama asıl 
 iyileşme ister: sağlanmadı, sistemde whisper-tel2 kalır. Sonuç: okunmuş konuşma verisi eklemek gündelik çağrı
 konuşmasına yetmiyor; ilerleme için doğal, kendiliğinden konuşma (YODAS gibi) ya da izinli gerçek çağrı verisi gerekir.
 Kod (`--issai-saat`) ileride başka veriyle denemek için kalır; whisper-tel3 dosyaları yalnız yerelde.
+Elle kontrol (16.12.2026, eşik 0,9 + ipucu + yalnız müşteri, cümlenin tamamına bakılarak): 46 anlam flag'inin
+**41'i doğru** (%89), 5'i yanlış. Doğruların hepsi yapay test çağrılarındaki açık "başka firmaya/bankaya/operatöre
+geçeceğim" cümleleri; 5 yanlışın 4'ü gerçek YouTube çağrılarında ses tanıma hatalı ya da "diğer operatörler",
+"başka arkadaşınıza devredersiniz" gibi gitme niyeti olmayan cümleler (gerçek çağrıda 4/4 yanlış: veri az, dikkat).
+Önceki "46'nın 8'i" sayımı yanlıştı: flag metni cümlenin yalnız bir parçasıydı (ipucu kısmı başka bir türle, çoğu
+zaman İPTAL ile flag'liydi). Bu yüzden Flag Arama'ya cümlenin tamamı (`cumle`) eklendi. Ayar olduğu gibi kalır;
+anlam flag'leri "kontrol edin" diye gösterilir.
