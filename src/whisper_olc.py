@@ -88,6 +88,37 @@ def telefonla(sesler: list[tuple[np.ndarray, str]], zorluk: str, tohum: int) -> 
     return out
 
 
+_DFN: tuple | None = None
+
+
+def gurultu_azalt(x: np.ndarray, yontem: str) -> np.ndarray:
+    """Whisper'dan önce gürültü azaltma (deneme). nr: noisereduce (spektral geçit, durağan olmayan gürültü; pip install
+    noisereduce). dfn: DeepFilterNet3 (sinir ağı, 48 kHz; pip install deepfilternet, model ilk kullanımda iner).
+    Çıktı yine 16 kHz, aynı uzunlukta."""
+    global _DFN
+    x = x.astype(np.float32)
+    if yontem == "nr":
+        import noisereduce
+
+        y = noisereduce.reduce_noise(y=x, sr=SR, stationary=False, prop_decrease=0.85)
+    elif yontem == "dfn":
+        import torch
+        from df.enhance import enhance, init_df
+
+        from ses_uret import yeniden_ornekle
+
+        if _DFN is None:
+            _DFN = init_df()[:2]
+        model, durum = _DFN
+        x48 = yeniden_ornekle(x, SR, durum.sr())
+        y48 = enhance(model, durum, torch.from_numpy(np.ascontiguousarray(x48))[None]).squeeze(0).numpy()
+        y = yeniden_ornekle(y48, durum.sr(), SR)
+    else:
+        raise ValueError(f"bilinmeyen yöntem: {yontem}")
+    y = np.asarray(y, dtype=np.float32)[: len(x)]
+    return np.pad(y, (0, len(x) - len(y))) if len(y) < len(x) else y
+
+
 def gercek_sesler(klasor: Path, adet: int = 0, tohum: int = 11) -> list[tuple[np.ndarray, str]]:
     """<ad>.txt + <ad>.wav/.flac çiftleri. adet > 0: sabit tohumla rastgele o kadar çift (hep aynı seçim)."""
     import soundfile as sf
@@ -156,6 +187,9 @@ def main() -> None:
                     help="--gercek seslerini telefon hattından geçirip (ses_uret.telefon_boz: G.711 8 kHz + gürültü; "
                          "zor: ayrıca arka konuşma, kırpılma, uğultu) ayrı koşul olarak da ölç. Hep aynı bozulma "
                          "(sabit tohum). Temizle farkı: kanalın payı")
+    ap.add_argument("--gurultu-azalt", nargs="+", choices=["nr", "dfn"], default=[],
+                    help="her koşulu bir de Whisper'dan önce gürültü azaltılmış olarak ölç (nr: noisereduce, "
+                         "dfn: DeepFilterNet). Temiz seste zarar verip vermediği de görülür")
     ap.add_argument("--ipucu", help="alan kelimeleri ipucu (WHISPER_IPUCU ile aynı); her model bir de ipuçlu ölçülür")
     a = ap.parse_args()
 
@@ -164,6 +198,17 @@ def main() -> None:
         kosullar[a.gercek_ad] = gercek_sesler(Path(a.gercek), a.gercek_adet, a.tohum)
         for zorluk in a.gercek_telefon:
             kosullar[f"{a.gercek_ad}+tel-{zorluk}"] = telefonla(kosullar[a.gercek_ad], zorluk, a.tohum)
+    for yontem in a.gurultu_azalt:
+        for kosul in list(kosullar):
+            if "+" in kosul and kosul.rsplit("+", 1)[1] in ("nr", "dfn"):
+                continue
+            print(f"gürültü azaltma ({yontem}): {kosul}", flush=True)
+            try:
+                kosullar[f"{kosul}+{yontem}"] = [(gurultu_azalt(x, yontem), m) for x, m in kosullar[kosul]]
+            except ImportError as e:
+                print(f"  {yontem} kurulu değil ({e}); atlandı. pip install "
+                      f"{'noisereduce' if yontem == 'nr' else 'deepfilternet'}", flush=True)
+                break
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
     izle = normal(a.ipucu.replace(",", " ")) if a.ipucu else None
     denemeler = [(ad, None) for ad in a.modeller] + ([(ad, a.ipucu) for ad in a.modeller if ad != "mihu"]
