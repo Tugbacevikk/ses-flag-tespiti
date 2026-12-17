@@ -125,6 +125,52 @@ def kur(b: Baglam) -> APIRouter:
         oneri = ipucu_oner(ifadeler, tanim)
         return {"oneri": oneri, "ifade_sayisi": len(ifadeler), "kapsanan": ipucu_kapsami(oneri, ifadeler)}
 
+    def _ifadeler(s, tur: str, tip: str) -> list[str]:
+        return [x.yazilis or x.ifade for x in s.scalars(
+            select(ListeIfadesi).where(ListeIfadesi.tur == tur, ListeIfadesi.tip == tip))]
+
+    @r.get("/api/listeler/ipucu-kapsam")
+    def ipucu_kapsam(tur: str, ipucu: str = ""):
+        """Yazılan ipucu listedeki "aranacak" ifadelerin kaçına uyuyor (arayüz yazarken canlı gösterir)."""
+        from ..listeler import ipucu_bul, ipucu_coz
+
+        with Oturum() as s:
+            ifadeler = _ifadeler(s, tur.upper(), "ara")
+        g = ipucu_coz(ipucu)
+        uymayan = [x for x in ifadeler if not (g and ipucu_bul(g, x.split()))] if g else []
+        return {"ifade_sayisi": len(ifadeler), "kapsanan": len(ifadeler) - len(uymayan) if g else 0,
+                "kapsanmayan": uymayan[:20], "gruplar": [[" ".join(x) for x in grup] for grup in g]}
+
+    @r.get("/api/listeler/dene")
+    def cumle_dene(tur: str, metin: str, ipucu: str | None = None):
+        """Bir cümlede bu türün kelime listesi ve ipucu ne yapar (model çalışmaz, anında): hangi aranacak / hariç
+        ifade eşleşir, ipucuna uyuyor mu, anlamdan bul bu cümleye bakar mı. ipucu verilmezse türün kayıtlı ipucu."""
+        from ..listeler import ifade_bul, ifade_normal, ipucu_bul, ipucu_coz
+        from ..stt import tr_kucuk
+
+        kelimeler = tr_kucuk(metin).split()[:120]
+        tur = tur.upper()
+        with Oturum() as s:
+            ara, haric = _ifadeler(s, tur, "ara"), _ifadeler(s, tur, "haric")
+            kayit = s.get(FlagTuruKaydi, tur)
+            if ipucu is None:
+                ipucu = kayit.ipucu if kayit else ""
+            tanimli = bool(kayit and kayit.tanim)
+
+        def bul(liste: list[str]) -> list[dict]:
+            normal = [tuple(ifade_normal(x).split()) for x in liste]
+            return [{"ifade": liste[i], "bas": b_, "bit": e} for b_, e, i in ifade_bul(normal, kelimeler)]
+
+        a_, h_ = bul(ara), bul(haric)
+        g = ipucu_coz(ipucu)
+        uyan = ipucu_bul(g, kelimeler) if g else []
+        eksik = [i for i, grup in enumerate(g) if not ipucu_bul([grup], kelimeler)] if g else []
+        return {"kelimeler": kelimeler, "liste": a_, "haric": h_,
+                "ipucu": {"var": bool(g), "uyan": uyan, "eksik_gruplar": eksik,
+                          "gruplar": [[" ".join(x) for x in grup] for grup in g]},
+                # anlamdan bul yalnız: tanım var, liste bulmadı, hariç yok, ipucu yoksa ya da uyuyorsa
+                "anlam_bakar": tanimli and not a_ and not h_ and (not g or bool(uyan))}
+
     @r.post("/api/anlam/onizle")
     def anlam_onizle(istek: AnlamOnizleIstegi):
         """Kaydetmeden önce anlamdan bul denemesi (gorevler.anlam_onizle): model yalnız işçide çalışır. Genelde

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  anlamOnizle, flagAra, flagTurleri, ipucuOner, yenidenFlagle, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
-  type AnlamOnizleme, type AnlamOrnegi, type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
+  anlamOnizle, cumleDene, flagAra, ipucuKapsam, flagTurleri, ipucuOner, yenidenFlagle, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  type AnlamOnizleme, type AnlamOrnegi, type CumleDeneme, type IpucuKapsam, type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
 
@@ -159,7 +159,8 @@ export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false 
           {!tur.yerlesik && (
             <AnlamTanimi key={tur.kod} kod={tur.kod} tanim={tur.tanim ?? ''} ipucu={tur.ipucu ?? ''}
               esik={tur.anlam_esik ?? null} acik={anlamAcik} mesgul={mesgul} cagriAc={cagriAc}
-              onKaydet={(t, i, e) => yap(() => turGuncelle(tur.kod, { tanim: t, ipucu: i, anlam_esik: e ?? 0 }), true)} />
+              onKaydet={(t, i, e) => yap(() => turGuncelle(tur.kod, { tanim: t, ipucu: i, anlam_esik: e ?? 0 }), true)}
+              onListeyeEkle={(m) => ekle('ara', m)} renk={renkOf(tur)} />
           )}
 
           <div className="liste-iki">
@@ -253,31 +254,66 @@ function AtlananCagrilar({ cagrilar, cagriAc }: {
 }
 
 /** Özel türün anlam tanımı: doluysa (ve sunucuda açıksa) listede olmayan söyleyişler de anlamdan bulunur (K-031). */
-function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, onKaydet }: {
+/** Yazarken bekleyip (ms) tek istek atan yardımcı; eski cevaplar yenisinin üzerine yazmaz. */
+function useGecikmeli<T>(anahtar: string, getir: () => Promise<T>, etkin: boolean, ms = 350): T | null {
+  const [deger, setDeger] = useState<T | null>(null)
+  const getirRef = useRef(getir)
+  getirRef.current = getir
+  useEffect(() => {
+    if (!etkin) { setDeger(null); return }
+    let iptal = false
+    const t = setTimeout(() => {
+      getirRef.current().then((x) => { if (!iptal) setDeger(x) }).catch(() => { if (!iptal) setDeger(null) })
+    }, ms)
+    return () => { iptal = true; clearTimeout(t) }
+  }, [anahtar, etkin, ms])
+  return deger
+}
+
+function ipucuGruplari(metin: string): string[][] {
+  return metin.split('+').map((g) => g.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)).filter((g) => g.length)
+}
+
+function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, onKaydet, onListeyeEkle, renk }: {
   kod: string; tanim: string; ipucu: string; esik: number | null; acik: boolean; mesgul: boolean
   cagriAc: (id: string, dosya: string) => void
   onKaydet: (t: string, i: string, e: number | null) => Promise<void>
+  onListeyeEkle: (ifade: string) => Promise<void> | void
+  renk: string
 }) {
   const [metin, setMetin] = useState(tanim)
   const [ipuclari, setIpuclari] = useState(ipucu)
   const [esikDeger, setEsikDeger] = useState<number | null>(esik)
   const [onizleme, setOnizleme] = useState<AnlamOnizleme | null>(null)
+  const [onizlenen, setOnizlenen] = useState('')
   const [bakiyor, setBakiyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
+  const [deneme, setDeneme] = useState('')
   useEffect(() => setMetin(tanim), [tanim])
   useEffect(() => setIpuclari(ipucu), [ipucu])
   useEffect(() => setEsikDeger(esik), [esik])
   const degisti = metin.trim() !== tanim.trim() || ipuclari.trim() !== ipucu.trim() || esikDeger !== esik
+  const durum = `${metin.trim()}|${ipuclari.trim()}|${esikDeger}`
+  const gruplar = ipucuGruplari(ipuclari)
+
+  const kapsam = useGecikmeli<IpucuKapsam>(`${kod}|${ipuclari}`, () => ipucuKapsam(kod, ipuclari), gruplar.length > 0)
+  const dene = useGecikmeli<CumleDeneme>(`${kod}|${deneme}|${ipuclari}`, () => cumleDene(kod, deneme, ipuclari),
+    deneme.trim().length >= 3)
+
+  const adimlar = [
+    { ad: 'Tanım', tamam: metin.trim().length >= 5, aciklama: 'Türü tek cümleyle tarif edin' },
+    { ad: 'İpucu', tamam: gruplar.length > 0, aciklama: 'Modelin bakacağı cümleleri daraltır' },
+    { ad: 'Önizle', tamam: !!onizleme && onizlenen === durum, aciklama: 'Mevcut çağrılarda ne bulunur?' },
+    { ad: 'Kaydet', tamam: !!tanim && !degisti, aciklama: 'Yeni çağrılarda çalışır' },
+  ]
+  const siradaki = adimlar.findIndex((a) => !a.tamam)
 
   async function oner() {
     setHata(null)
     try {
       const o = await ipucuOner(kod)
-      if (o.oneri) {
-        setIpuclari(o.oneri)
-        if (o.ifade_sayisi && o.kapsanan !== undefined && o.kapsanan < o.ifade_sayisi)
-          setHata(`Öneri listedeki ${o.ifade_sayisi} ifadeden ${o.kapsanan} tanesine uyuyor; kalanlar çok genel kelimelerden oluşuyor. Gerekirse ipucuna kendiniz ekleyin.`)
-      } else setHata('Öneri için önce kelime listesine birkaç “aranacak” ifade ya da bir tanım ekleyin.')
+      if (o.oneri) setIpuclari(o.oneri)
+      else setHata('Öneri için önce kelime listesine birkaç “aranacak” ifade ya da bir tanım ekleyin.')
     } catch (e) { setHata(e instanceof Error ? e.message : String(e)) }
   }
 
@@ -288,62 +324,145 @@ function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, onKaydet 
       const esikKullan = e === undefined ? esikDeger : e
       setOnizleme(await anlamOnizle({ tur: kod, tanim: metin.trim(), ipucu: ipuclari.trim() || undefined,
         esik: esikKullan ?? undefined }))
+      setOnizlenen(`${metin.trim()}|${ipuclari.trim()}|${esikKullan}`)
     } catch (x) { setHata(x instanceof Error ? x.message : String(x)) } finally { setBakiyor(false) }
   }
 
   function esikSec(e: number) { setEsikDeger(e); void bak(e) }
 
   return (
-    <div className="anlam-tanim">
-      <label htmlFor="anlam-tanim"><b>Anlamdan bul</b> <span className="soluk kucuk">(isteğe bağlı)</span></label>
-      <p className="soluk kucuk">
-        Bu türü tek cümleyle tarif edin; sistem listede yazmayan söyleyişleri de bulur. Kaydetmeden önce
-        <b> Önizle</b> ile mevcut çağrılarda neleri bulacağına bakın; yanlış olanları ipucunu daraltarak ya da eşiği
-        yükselterek eleyin. Bulunanlar “anlam” etiketiyle gösterilir.
-        {!acik && <b> Sunucuda kapalı: yöneticinin ANLAM_MODELI ayarını açması gerekir (README).</b>}
-      </p>
+    <div className="anlam-tanim" style={{ ['--renk' as string]: renk }}>
+      <div className="anlam-ust">
+        <div>
+          <b>Anlamdan bul</b> <span className="soluk kucuk">(isteğe bağlı)</span>
+          <p className="soluk kucuk">
+            Listede yazmayan söyleyişleri de bulur. Kelime listesi önce çalışır; liste bulamadığı cümlelere model bakar.
+            {!acik && <b> Sunucuda kapalı: yöneticinin ANLAM_MODELI ayarını açması gerekir.</b>}
+          </p>
+        </div>
+        <ol className="adimlar" aria-label="Adımlar">
+          {adimlar.map((a, i) => (
+            <li key={a.ad} className={a.tamam ? 'tamam' : i === siradaki ? 'simdi' : ''} title={a.aciklama}>
+              <span className="adim-no">{a.tamam ? '✓' : i + 1}</span>{a.ad}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <label htmlFor="anlam-tanim" className="alan-baslik">1 · Tanım</label>
       <textarea id="anlam-tanim" rows={2} maxLength={300} value={metin} disabled={mesgul}
-        placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçmekten söz ediyor"
+        placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçeceğini söylüyor"
         onChange={(e) => setMetin(e.target.value)} />
-      <label htmlFor="anlam-ipucu" className="kucuk">
-        İpucu kelimeleri <span className="soluk">(önerilir): virgülle seçenekler, “+” ile gruplar; her gruptan en az
-          biri geçen cümlede aranır ve flag o kelimelerin olduğu yere konur. 3+ harf ekli hâlini de bulur
-          (“geç” → “geçeceğim”). Ör. “başka, rakip + geç, git”: “başka” tek başına yetmez, “geç-/git-” de gerekir.</span>
+
+      <label htmlFor="anlam-ipucu" className="alan-baslik">2 · İpucu kelimeleri
+        <span className="soluk kucuk"> virgül = “ya da”, + = “ve”; 3+ harf ekli hâlini de bulur (“geç” → “geçeceğim”)</span>
       </label>
       <div className="anlam-satir">
         <input id="anlam-ipucu" maxLength={500} value={ipuclari} disabled={mesgul}
-          placeholder="ör. başka, rakip, rakib, diğer, öbür, öteki + geç, git, gid, taşı, ayrıl, vazgeç, çalış"
+          placeholder="ör. başka, rakip + geç, git, taşı"
           onChange={(e) => setIpuclari(e.target.value)} />
         <button className="mini" disabled={mesgul} title="Kelime listesindeki ifadelerden öneri (düzeltebilirsiniz)"
           onClick={() => void oner()}>İpucu öner</button>
       </div>
-      <div className="anlam-satir">
-        <label htmlFor="anlam-esik" className="kucuk">Eşik</label>
-        <select id="anlam-esik" value={esikDeger ?? ''} disabled={mesgul}
-          onChange={(e) => setEsikDeger(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">genel (sunucu ayarı)</option>
-          {[0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95].map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
-        <span className="soluk kucuk">yükseltince daha az ama daha emin bulur</span>
+      {gruplar.length > 0 && (
+        <div className="ipucu-gorsel" aria-label="İpucu nasıl okunuyor">
+          <span className="soluk kucuk">Model yalnız şu cümlelere bakar:</span>
+          {gruplar.map((g, i) => (
+            <span key={i} className="ipucu-grup-kap">
+              {i > 0 && <span className="ipucu-ve">VE</span>}
+              <span className="ipucu-grup">
+                {g.map((k, j) => (
+                  <span key={j}>{j > 0 && <span className="ipucu-ya">ya da</span>}<span className="ipucu-kelime">{k}</span></span>
+                ))}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+      {kapsam && kapsam.ifade_sayisi > 0 && (
+        <p className={`kucuk kapsam ${kapsam.kapsanan === kapsam.ifade_sayisi ? 'tam' : 'eksik'}`}>
+          {kapsam.kapsanan === kapsam.ifade_sayisi
+            ? <>✓ Listedeki {kapsam.ifade_sayisi} ifadenin hepsi bu ipucuna uyuyor.</>
+            : <>Listedeki {kapsam.ifade_sayisi} ifadeden <b>{kapsam.kapsanan}</b> tanesi uyuyor. Uymayanların benzeri
+              söyleyişlere model bakmaz:{' '}
+              {kapsam.kapsanmayan.slice(0, 6).map((x) => <span key={x} className="cip mini-cip">{x}</span>)}
+              {kapsam.kapsanmayan.length > 6 && <span className="soluk"> +{kapsam.kapsanmayan.length - 6}</span>}</>}
+        </p>
+      )}
+
+      <div className="anlam-satir esik-satir">
+        <span className="alan-baslik">3 · Eşik</span>
+        <label className="kucuk onay-mini">
+          <input type="checkbox" checked={esikDeger === null} disabled={mesgul}
+            onChange={(e) => setEsikDeger(e.target.checked ? null : 0.85)} /> genel ayar
+        </label>
+        {esikDeger !== null && (
+          <>
+            <input type="range" min={0.5} max={0.99} step={0.01} value={esikDeger} disabled={mesgul}
+              aria-label="Eşik" onChange={(e) => setEsikDeger(Number(e.target.value))} />
+            <span className="esik-deger">%{Math.round(esikDeger * 100)}</span>
+          </>
+        )}
+        <span className="soluk kucuk">yükselt: daha az, daha emin · düşür: daha çok, daha çok yanlış</span>
       </div>
+
       <div className="dugmeler">
-        <button className="mini" disabled={mesgul || bakiyor || !acik} onClick={() => void bak()}>
-          {bakiyor ? 'Bakılıyor…' : 'Önizle'}</button>
-        <button className="mini" disabled={mesgul || !degisti}
+        <button className="dugme ikincil" disabled={mesgul || bakiyor || !acik} onClick={() => void bak()}>
+          {bakiyor ? 'Bakılıyor…' : onizleme && onizlenen !== durum ? 'Yeniden önizle' : 'Önizle'}</button>
+        <button className="dugme" disabled={mesgul || !degisti}
           onClick={() => void onKaydet(metin.trim(), ipuclari.trim(), esikDeger)}>Kaydet</button>
-        {tanim && <button className="mini" disabled={mesgul} onClick={() => void onKaydet('', '', null)}>Tanımı kaldır</button>}
+        {tanim && <button className="dugme metin" disabled={mesgul} onClick={() => void onKaydet('', '', null)}>Tanımı kaldır</button>}
+        {onizleme && onizlenen !== durum && !bakiyor && <span className="soluk kucuk">Ayar değişti, önizleme eski.</span>}
       </div>
       {bakiyor && <p className="soluk kucuk">Model ipucuna uyan cümlelerde çalışıyor; birkaç saniye sürebilir.</p>}
       {hata && <p className="hata kucuk">{hata}</p>}
       {onizleme && !bakiyor && (
-        <AnlamOnizlemeSonucu o={onizleme} cagriAc={cagriAc} esikSec={esikSec} kaydedildiMi={!degisti} />
+        <AnlamOnizlemeSonucu o={onizleme} cagriAc={cagriAc} esikSec={esikSec} kaydedildiMi={!degisti}
+          onListeyeEkle={onListeyeEkle} />
       )}
+
+      <div className="cumle-dene">
+        <label htmlFor="cumle-dene" className="alan-baslik">Bir cümle deneyin
+          <span className="soluk kucuk"> bu tür bu cümlede nasıl bulunur? (anında, model çalışmaz)</span></label>
+        <input id="cumle-dene" value={deneme} maxLength={400} placeholder="ör. ben artık başka bir operatöre geçiyorum"
+          onChange={(e) => setDeneme(e.target.value)} />
+        {dene && deneme.trim().length >= 3 && <DenemeSonucu d={dene} tanimVar={metin.trim().length >= 5} />}
+      </div>
     </div>
   )
 }
 
-function AnlamOnizlemeSonucu({ o, cagriAc, esikSec, kaydedildiMi }: {
+function DenemeSonucu({ d, tanimVar }: { d: CumleDeneme; tanimVar: boolean }) {
+  const liste = new Set(d.liste.flatMap((x) => Array.from({ length: x.bit - x.bas + 1 }, (_, i) => x.bas + i)))
+  const haric = new Set(d.haric.flatMap((x) => Array.from({ length: x.bit - x.bas + 1 }, (_, i) => x.bas + i)))
+  const ipucu = new Set(d.ipucu.uyan)
+  let karar: [string, string]
+  if (d.haric.length) karar = ['red', `Bulunmaz: hariç listesindeki “${d.haric[0].ifade}” geçiyor.`]
+  else if (d.liste.length) karar = ['tamam', `Bulunur (kesin): kelime listesindeki “${d.liste[0].ifade}”. Model bakmaz.`]
+  else if (!tanimVar) karar = ['bos', 'Bulunmaz: listede eşleşen ifade yok, anlamdan bul için tanım yazılmamış.']
+  else if (d.ipucu.var && !d.ipucu.uyan.length)
+    karar = ['bos', `Model bakmaz: ipucunun ${d.ipucu.eksik_gruplar.map((i) => `“${d.ipucu.gruplar[i].join(' / ')}”`).join(' ve ')} grubundan kelime yok.`]
+  else karar = ['model', 'Listede yok; model bakar. Bulunup bulunmayacağını eşik ve tanım belirler (Önizle ile görün).']
+  return (
+    <div className="deneme-sonuc">
+      <p className="deneme-cumle">
+        {d.kelimeler.map((k, i) => (
+          <span key={i} className={haric.has(i) ? 'k-haric' : liste.has(i) ? 'k-liste' : ipucu.has(i) ? 'k-ipucu' : ''}>
+            {i > 0 && ' '}{k}
+          </span>
+        ))}
+      </p>
+      <p className={`deneme-karar ${karar[0]}`}>{karar[1]}</p>
+      <p className="soluk kucuk deneme-anahtar">
+        <span className="k-liste">liste</span> · <span className="k-ipucu">ipucu</span> · <span className="k-haric">hariç</span>
+      </p>
+    </div>
+  )
+}
+
+function AnlamOnizlemeSonucu({ o, cagriAc, esikSec, kaydedildiMi, onListeyeEkle }: {
   o: AnlamOnizleme; cagriAc: (id: string, dosya: string) => void; esikSec: (e: number) => void; kaydedildiMi: boolean
+  onListeyeEkle: (ifade: string) => Promise<void> | void
 }) {
   const bulunan = o.ornekler.filter((x) => x.bulunur)
   const yakin = o.ornekler.filter((x) => !x.bulunur)
@@ -355,23 +474,42 @@ function AnlamOnizlemeSonucu({ o, cagriAc, esikSec, kaydedildiMi }: {
         <b>{o.bulunan} cümle, {o.cagri} çağrı</b> bulunur.
         {o.kesildi && ` Süre için yalnız ilk ${o.puanlanan} cümleye bakıldı.`}
       </p>
-      <p className="kucuk">
-        Eşiğe göre bulunacak cümle:{' '}
-        {Object.entries(o.dagilim).map(([e, n]) => (
-          <button key={e} className={`mini cip${Number(e) === o.esik ? ' secili' : ''}`} onClick={() => esikSec(Number(e))}
-            title="Bu eşikle tekrar önizle">{e}: {n}</button>
-        ))}
-      </p>
-      {bulunan.length > 0 && <OrnekListe baslik="Bulunacaklar (doğru mu?)" satirlar={bulunan} cagriAc={cagriAc} />}
-      {yakin.length > 0 && <OrnekListe baslik="Eşiğin biraz altında kalanlar (kaçırılıyor mu?)" satirlar={yakin}
-        cagriAc={cagriAc} soluk />}
+      <div className="esik-grafik" aria-label="Eşiğe göre bulunacak cümle sayısı">
+        <span className="soluk kucuk">Eşiğe göre bulunacak cümle (tıklayın):</span>
+        <div className="esik-cubuklar">
+          {(() => {
+            const en = Math.max(1, ...Object.values(o.dagilim))
+            return Object.entries(o.dagilim).map(([e, n]) => (
+              <button key={e} className={`esik-cubuk${Number(e) === o.esik ? ' secili' : ''}`} onClick={() => esikSec(Number(e))}
+                title={`Eşik ${e}: ${n} cümle — bu eşikle tekrar önizle`}>
+                <span className="cubuk-say">{n}</span>
+                <span className="cubuk" style={{ height: `${Math.max(4, (n / en) * 56)}px` }} />
+                <span className="cubuk-ad">{e}</span>
+              </button>
+            ))
+          })()}
+        </div>
+      </div>
+      {bulunan.length > 0 && <OrnekListe baslik="Bulunacaklar (doğru mu?)" satirlar={bulunan} cagriAc={cagriAc}
+        onListeyeEkle={onListeyeEkle} />}
+      {yakin.length > 0 && <OrnekListe baslik="Eşiğin biraz altında kalanlar (kaçırılıyor mu? doğruysa listeye ekleyin)"
+        satirlar={yakin} cagriAc={cagriAc} soluk onListeyeEkle={onListeyeEkle} />}
       {!kaydedildiMi && <p className="soluk kucuk">Beğendiyseniz Kaydet, sonra eski çağrılara uygulamak için Uygula.</p>}
     </div>
   )
 }
 
-function OrnekListe({ baslik, satirlar, cagriAc, soluk = false }: {
+/** Örnek cümlede ipucuna uyan kelimeler arasındaki parça: listeye eklenecek ifade önerisi (en çok 6 kelime). */
+function odakIfadesi(x: AnlamOrnegi): string {
+  const k = x.cumle.split(' ')
+  if (!x.odak.length) return k.slice(0, 6).join(' ')
+  const bas = Math.min(...x.odak), bit = Math.max(...x.odak)
+  return k.slice(bas, Math.min(bit + 1, bas + 6)).join(' ')
+}
+
+function OrnekListe({ baslik, satirlar, cagriAc, soluk = false, onListeyeEkle }: {
   baslik: string; satirlar: AnlamOrnegi[]; cagriAc: (id: string, dosya: string) => void; soluk?: boolean
+  onListeyeEkle?: (ifade: string) => Promise<void> | void
 }) {
   return (
     <div className={soluk ? 'soluk' : undefined}>
@@ -385,6 +523,13 @@ function OrnekListe({ baslik, satirlar, cagriAc, soluk = false }: {
             “{x.cumle.split(' ').map((k, j) => (
               <span key={j}>{j > 0 && ' '}{x.odak.includes(j) ? <b>{k}</b> : k}</span>
             ))}”
+            {onListeyeEkle && (
+              <button className="mini ekle-mini" title={`“${odakIfadesi(x)}” aranacaklara eklensin (kesin bulunur)`}
+                onClick={() => {
+                  const ifade = window.prompt('Aranacak ifade olarak eklensin (düzeltebilirsiniz):', odakIfadesi(x))
+                  if (ifade?.trim()) void onListeyeEkle(ifade.trim())
+                }}>+ listeye</button>
+            )}
           </li>
         ))}
       </ul>

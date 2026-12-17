@@ -443,3 +443,20 @@ export const sistemAyarlariKaydet = (degerler: Record<string, number | boolean |
 export interface KontrolSonucu { durum: '✓' | '!' | '✗'; baslik: string; ayrinti: string; cozum: string }
 export const sistemKontrolu = () =>
   istek<{ hata: number; uyari: number; sonuclar: KontrolSonucu[] }>('/api/kontrol', undefined, 60000)
+
+// canlı yardımcılar (Kelime Listeleri › Anlamdan bul): model çalışmaz, anında
+export interface IpucuKapsam { ifade_sayisi: number; kapsanan: number; kapsanmayan: string[]; gruplar: string[][] }
+export const ipucuKapsam = (tur: string, ipucu: string) =>
+  istek<IpucuKapsam>(`/api/listeler/ipucu-kapsam?${new URLSearchParams({ tur, ipucu })}`)
+export interface CumleDeneme {
+  kelimeler: string[]
+  liste: { ifade: string; bas: number; bit: number }[]
+  haric: { ifade: string; bas: number; bit: number }[]
+  ipucu: { var: boolean; uyan: number[]; eksik_gruplar: number[]; gruplar: string[][] }
+  anlam_bakar: boolean
+}
+export const cumleDene = (tur: string, metin: string, ipucu?: string) => {
+  const p = new URLSearchParams({ tur, metin })
+  if (ipucu !== undefined) p.set('ipucu', ipucu)
+  return istek<CumleDeneme>(`/api/listeler/dene?${p}`)
+}

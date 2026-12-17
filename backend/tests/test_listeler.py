@@ -220,3 +220,28 @@ def test_ayarlari_disa_ice_aktar(istemci):
                      {**veri, "listeler": {"YOK": {"ara": ["x"]}}}):
             assert c.post("/api/ayarlar/ice-aktar", params={"mod": "degistir"}, json=kotu).status_code == 422
         assert c.get("/api/ayarlar/disa-aktar").json()["listeler"] == son["listeler"]
+
+
+def test_ipucu_kapsam_ve_cumle_dene(istemci):
+    """Canlı yardımcılar: ipucu listenin kaçına uyuyor; bir cümlede liste / hariç / ipucu / anlam ne yapar."""
+    with istemci() as c:
+        K = c.post("/api/flag-turleri", json={"ad": "Rakip firma"}).json()["kod"]
+        for x in ("başka firmaya geçeceğim", "rakip şirkete gidiyorum", "numaramı taşıyacağım"):
+            c.post("/api/listeler", json={"tur": K, "tip": "ara", "ifade": x})
+        c.post("/api/listeler", json={"tur": K, "tip": "haric", "ifade": "geçmeyeceğim"})
+        k = c.get("/api/listeler/ipucu-kapsam", params={"tur": K, "ipucu": "başka, rakip + geç"}).json()
+        assert k["ifade_sayisi"] == 3 and k["kapsanan"] == 1 and set(k["kapsanmayan"]) == {
+            "rakip şirkete gidiyorum", "numaramı taşıyacağım"}
+        assert k["gruplar"] == [["baska", "rakip"], ["gec"]]
+
+        d = c.get("/api/listeler/dene", params={"tur": K, "metin": "Ben BAŞKA FİRMAYA geçeceğim artık"}).json()
+        assert d["liste"][0]["ifade"] == "başka firmaya geçeceğim" and (d["liste"][0]["bas"], d["liste"][0]["bit"]) == (1, 3)
+        assert d["anlam_bakar"] is False  # tanım yok
+        c.patch(f"/api/flag-turleri/{K}", json={"tanim": "Müşteri başka firmaya geçeceğini söylüyor",
+                                                 "ipucu": "başka, rakip + geç, git"})
+        d = c.get("/api/listeler/dene", params={"tur": K, "metin": "başka bir operatöre geçiyorum"}).json()
+        assert not d["liste"] and d["ipucu"]["uyan"] == [0, 3] and d["anlam_bakar"] is True
+        d = c.get("/api/listeler/dene", params={"tur": K, "metin": "başka bir şey soracağım"}).json()
+        assert d["ipucu"]["eksik_gruplar"] == [1] and d["anlam_bakar"] is False
+        d = c.get("/api/listeler/dene", params={"tur": K, "metin": "başka yere geçmeyeceğim"}).json()
+        assert d["haric"] and d["anlam_bakar"] is False
