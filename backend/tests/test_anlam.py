@@ -251,17 +251,25 @@ def test_anlam_flag_ipucu_bolumune_konur_iptal_bolunur(istemci, sahte_gliner, mo
 
 
 def test_ipucu_oner():
-    from flagapi.listeler import ipucu_oner
+    from flagapi.listeler import ipucu_kapsami, ipucu_oner
 
     # 16.12 gerçek liste (15 ifade): genel kelimeler (sizden, devam, istem, etme, alır) önerilmez
     liste = ["başka bir firmaya", "başka bir firmaya geçeceğim", "başka firmaya", "başka firmaya geçeceğim",
              "başka yerden alırım", "başka şirkete geçeceğim", "bir daha sizden almam", "numaramı taşımak istiyorum",
              "numaramı taşıyacağım", "operatör değiştireceğim", "rakip firmaya geçeceğim", "rakiplere geçeceğim",
              "sizinle devam etmeyeceğim", "X firması daha ucuz", "başka operatöre geçeceğim"]
-    assert ipucu_oner(liste) == "başka, firma, numara, operat, rakip + geç, taşı"
-    # az ifade: en sık olanlar
-    isim, fiil = ipucu_oner(["başka firmaya geçeceğim", "rakip şirkete gidiyorum"]).split(" + ")
-    assert "başka" in isim and "geç" in fiil and "gid" in fiil
+    # iki grup ("… + geç, taşı") fiilsiz ifadeleri dışarıda bırakırdı → tek grup; genel ifade ("devam") kapsanmaz
+    oneri = ipucu_oner(liste)
+    assert oneri.startswith("başka, firma, numara, operat, rakip") and "+" not in oneri and "devam" not in oneri
+    assert ipucu_kapsami(oneri, liste) == 14
+    # iki grup her ifadeyi kapsıyorsa dar olan iki grup kalır
+    assert ipucu_oner(["başka firmaya geçeceğim", "rakip firmaya geçeceğim"]) == "firma + geç"
+    # 16.12 hata: "dava + ver" listenin hiçbir ifadesine uymuyordu
+    hukuk = ["avukatıma vereceğim", "mahkemeye vereceğim", "dava açacağım", "size dava açarım",
+             "tüketici hakem heyetine başvuracağım", "savcılığa şikayet edeceğim"]
+    assert ipucu_kapsami(ipucu_oner(hukuk), hukuk) == len(hukuk)
+    tesekkur = ["çok teşekkür ederim", "teşekkürler", "sağ olun", "çok sağ olun yardımınız için"]
+    assert ipucu_kapsami(ipucu_oner(tesekkur), tesekkur) == len(tesekkur)
     assert ipucu_oner([], "Müşteri kampanyadan yararlanmak istiyor").startswith("kampan")
     assert ipucu_oner([], None) is None
 
@@ -284,7 +292,8 @@ def test_onizle_ve_oneri_ve_tur_esigi(istemci, sahte_gliner):
         # tür + kelime listesi → ipucu önerisi; türe özel eşik
         c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme", "anlam_esik": 0.97})
         c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "ifade": "başka firmaya geçeceğim"})
-        assert c.get("/api/flag-turleri/RAKIP_FIRMA/ipucu-oner").json()["oneri"] == "başka, firma + geç"
+        assert c.get("/api/flag-turleri/RAKIP_FIRMA/ipucu-oner").json() == {
+            "oneri": "başka, firma + geç", "ifade_sayisi": 1, "kapsanan": 1}
         c.post(f"/api/calls/{r['cagri_id']}/flagle")
         assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["tur"] == "RAKIP_FIRMA"]
         assert c.patch("/api/flag-turleri/RAKIP_FIRMA", json={"anlam_esik": 0}).json()["anlam_esik"] is None

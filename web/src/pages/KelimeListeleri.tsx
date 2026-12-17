@@ -332,8 +332,11 @@ function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, onKaydet 
     setHata(null)
     try {
       const o = await ipucuOner(kod)
-      if (o.oneri) setIpuclari(o.oneri)
-      else setHata('Öneri için önce kelime listesine birkaç “aranacak” ifade ya da bir tanım ekleyin.')
+      if (o.oneri) {
+        setIpuclari(o.oneri)
+        if (o.ifade_sayisi && o.kapsanan !== undefined && o.kapsanan < o.ifade_sayisi)
+          setHata(`Öneri listedeki ${o.ifade_sayisi} ifadeden ${o.kapsanan} tanesine uyuyor; kalanlar çok genel kelimelerden oluşuyor. Gerekirse ipucuna kendiniz ekleyin.`)
+      } else setHata('Öneri için önce kelime listesine birkaç “aranacak” ifade ya da bir tanım ekleyin.')
     } catch (e) { setHata(e instanceof Error ? e.message : String(e)) }
   }
 

@@ -188,6 +188,8 @@ _DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya",
           "soz", "ediyor", "eder", "etmek", "istiyor", "istiyorum", "olan", "olarak", "kendi", "sizin", "bizim",
           "sizi", "size", "sizden", "sizinle", "sizde", "bize", "bizden", "bana", "beni", "benim", "tamam",
           "hep", "boyle", "sey", "lutfen", "ise", "eger"}
+# tek başına ipucu olamayacak kadar genel kökler (her konuşmada geçer)
+_GENEL_KOK = {"devam", "al", "alm", "ver", "yap", "gel", "git", "ol", "et", "yer", "sey", "kal", "bak", "soyl"}
 # yardımcı fiiller: ifadenin son kelimesi bunlardan biriyle başlıyorsa asıl fiil ondan önceki kelimedir
 # ("taşımak istiyorum" → taşı, "devam etmeyeceğim" → devam)
 _YARDIMCI = ("isti", "iste", "etm", "ede", "edi", "eder", "olur", "olac", "olm", "olsun", "yapa", "yapm", "kal")
@@ -262,7 +264,43 @@ def ipucu_oner(ifadeler: list[str], tanim: str | None = None) -> str | None:
     fiil = [f for f in sec(fiil_say, 6) if f not in isim]
     if not isim and not fiil:
         return None
-    return " + ".join(", ".join(yazilis.get(x, x) for x in g) for g in (isim, fiil) if g)
+
+    def yaz(gruplar: list[list[str]]) -> str:
+        return " + ".join(", ".join(yazilis.get(x, x) for x in g) for g in gruplar if g)
+
+    iki = yaz([isim, fiil])
+    if not ifadeler:
+        return iki
+    # "+" grupları birlikte aranır: öneri listenin kendi ifadelerini dışarıda bırakmamalı (ör. "dava + ver" →
+    # "dava açacağım" ipucuna uymaz). İki grup her ifadeyi kapsamıyorsa tek grup (biri yeter) denenir: önerilen
+    # isimler + kapsanmayan her ifadenin genel olmayan bir kökü. Hangisi daha çok ifadeyi kapsıyorsa o seçilir
+    # (eşitse dar olan iki grup).
+    tek = list(dict.fromkeys(isim + ([] if isim else fiil)))
+    for ifade in ifadeler:
+        if len(tek) >= 12 or ipucu_bul(ipucu_coz(yaz([tek])), ifade.split()):
+            continue
+        k = [(y, kt) for y, kt in _kelimeler(ifade) if kt not in _DURAK]
+        if len(k) >= 2 and k[-1][1].startswith(_YARDIMCI):
+            k = k[:-1]
+        adaylar = [kok(y, kt, _AD_EKI, 5, 6) for y, kt in (k[:-1] if len(k) > 1 else k)]
+        if len(k) > 1:
+            adaylar.append(kok(*k[-1], _FIIL_EKI, 3, 5))
+        adaylar = [a for a in adaylar if len(a) >= 3 and a not in _GENEL_KOK]
+        if adaylar:
+            tek.append(max(adaylar, key=len))
+    tek_metin = yaz([tek])
+
+    def kapsar(m: str) -> int:
+        g = ipucu_coz(m)
+        return sum(bool(ipucu_bul(g, x.split())) for x in ifadeler)
+
+    return tek_metin if kapsar(tek_metin) > kapsar(iki) else iki
+
+
+def ipucu_kapsami(ipucu: str | None, ifadeler: list[str]) -> int:
+    """Listedeki ifadelerden kaçı ipucuna uyuyor (arayüz "öneri X/Y ifadeye uyuyor" der)."""
+    g = ipucu_coz(ipucu)
+    return sum(bool(ipucu_bul(g, x.split())) for x in ifadeler) if g else 0
 
 
 def ipucu_yaz(metin: str | None) -> str | None:

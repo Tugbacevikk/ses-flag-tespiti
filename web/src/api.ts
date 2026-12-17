@@ -403,7 +403,7 @@ export interface AnlamOnizleme {
 export const anlamOnizle = (govde: { tur?: string; tanim: string; ipucu?: string; esik?: number }) =>
   gorevIstegi<AnlamOnizleme>('/api/anlam/onizle', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const ipucuOner = (kod: string) =>
-  istek<{ oneri: string | null; ifade_sayisi: number }>(`/api/flag-turleri/${kod}/ipucu-oner`)
+  istek<{ oneri: string | null; ifade_sayisi: number; kapsanan?: number }>(`/api/flag-turleri/${kod}/ipucu-oner`)
 export const onizle = (tur: string, ifade: string) =>
   istek<Onizleme>(`/api/listeler/onizle?${new URLSearchParams({ tur, ifade })}`)
 /** Türün her ifadesinin son çağrılarda kaç yerde / kaç çağrıda geçtiği (anahtar: ifade id). */

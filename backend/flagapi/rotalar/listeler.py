@@ -113,7 +113,7 @@ def kur(b: Baglam) -> APIRouter:
     @r.get("/api/flag-turleri/{kod}/ipucu-oner")
     def ipucu_onerisi(kod: str):
         """Türün kelime listesinden (ve tanımından) ipucu önerisi: "isim kökleri + fiil kökleri" (düzeltilebilir)."""
-        from ..listeler import ipucu_oner
+        from ..listeler import ipucu_kapsami, ipucu_oner
 
         with Oturum() as s:
             t = s.get(FlagTuruKaydi, kod)
@@ -122,7 +122,8 @@ def kur(b: Baglam) -> APIRouter:
             ifadeler = [x.yazilis or x.ifade for x in s.scalars(
                 select(ListeIfadesi).where(ListeIfadesi.tur == kod, ListeIfadesi.tip == "ara"))]
             tanim = t.tanim
-        return {"oneri": ipucu_oner(ifadeler, tanim), "ifade_sayisi": len(ifadeler)}
+        oneri = ipucu_oner(ifadeler, tanim)
+        return {"oneri": oneri, "ifade_sayisi": len(ifadeler), "kapsanan": ipucu_kapsami(oneri, ifadeler)}
 
     @r.post("/api/anlam/onizle")
     def anlam_onizle(istek: AnlamOnizleIstegi):
