@@ -1,18 +1,18 @@
 """Çalışmak için gereken bütün modelleri indirir → modeller/
 
     python src/modelleri_indir.py                  # hepsi (eksik olanlar)
-    python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v7
+    python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v8b
     python src/modelleri_indir.py --yalniz whisper-tel-ct2   # önceki sürüm
 
-1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v4, modeller-v3, modeller-v2);
+1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v5, modeller-v4, modeller-v3, modeller-v2);
    indirilen zip'in sha256'sı listeyle doğrulanır. Repo gizliyse `gh` (GitHub CLI) girişiyle indirilir.
-   flag-model-kendi-v7 + v4f (flag topluluğu), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
+   flag-model-kendi-v8b + v8c (flag topluluğu, modeller-v5; önceki v7 + v4f --yalniz ile), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
    rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü). "varsayilan": false olan eski sürümler yalnız --yalniz ile iner.
 2) Hazır modeller, kendi kaynağından: konuşmacı ayırma (sherpa-onnx sürümleri) → modeller/diarizasyon/ (~33 MB).
    Lisans: pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0.
 
 Sonra backend/.env (yerel çalıştırma; Docker'da compose bu yolları kendisi verir):
-    FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f
+    FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c
     DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
     DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 """
@@ -153,7 +153,7 @@ def main() -> None:
     if not yalniz or "diarizasyon" in yalniz:
         diarizasyon_indir()
     print("\ntamam. Yerel çalıştırma için backend/.env:\n"
-          "FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f\n"
+          "FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c\n"
           f"DIARIZASYON_SEGMENT={MODELLER / 'diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx'}\n"
           f"DIARIZASYON_GOMME={MODELLER / 'diarizasyon/wespeaker_en_voxceleb_resnet34.onnx'}")
 

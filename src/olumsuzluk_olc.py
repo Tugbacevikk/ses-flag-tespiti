@@ -4,7 +4,7 @@ koyuyor mu, "çözülmezse iptal ederim" gibi koşullu cümlelerde ne yapıyor?
 Cümleler bu dosyada, elle yazılmış YAPAY cümlelerdir (gerçek çağrı yok, test3 kullanılmaz). STT çıktısına
 benzesin diye küçük harf ve noktalamasız yazıldı. Bu yüzden yanlış çıkan cümleleri ekrana yazmak serbesttir.
 
-    python src/olumsuzluk_olc.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \\
+    python src/olumsuzluk_olc.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c \\
         --rapor docs/olumsuzluk.md
 
 İki set var: set 1 (16.12'de v6 ölçüldü, sorunu buldu) ve set 2 (v7 şablonları yazıldıktan SONRA, onlardan farklı

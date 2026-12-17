@@ -13,11 +13,11 @@ verilmiş ve kaçanların "Flag / listeye ekle" ile işaretlenmiş olması demek
 
 1. Önce verinin yeterli olup olmadığını kontrol edin. Bu adım eğitim yapmaz, birkaç saniye sürer:
 
-       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f --kuru
+       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c --kuru
 
 2. Veri yeterliyse modeli güncelleyin:
 
-       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \
+       python src/firma_guncelle.py --mevcut modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c \
            --cikti modeller/flag-model-firma-2026-12 --genel-test data/bilou/test2_altin.jsonl
 
    Süre ekran kartıyla 5–15 dakika, yalnız işlemciyle daha uzun.
@@ -41,7 +41,7 @@ verildiyse orada da hiçbir tür 0,03'ten fazla düşmemeli.
 
 Çalışan topluluğun **ilk** modeli (ör. v6) ince ayardan geçirilir. Eğitim verisi firma verisi ile 1.000 şablon
 diyaloğudur; şablon diyalogları modelin eski bildiklerini unutmasını azaltır. Ayar düşük öğrenme oranıyla
-(2e-5) ve 3 epok yapılır. Topluluğun ikinci modeli (v4f, küfürde güçlü) aynen kalır.
+(2e-5) ve 3 epok yapılır. Topluluğun ikinci modeli (şu an v8c) aynen kalır.
 
 Tür eşikleri çalışan modelden kopyalanır. Küçük veride yeniden seçilen eşikler uç değerlere kaçabiliyor: 16.12'de
 v7 için İADE −3,0 seçildi ve İADE 0,90'dan 0,83'e düştü. Aynı model v6'nın eşikleriyle v6'yı geçti. Eşikleri
@@ -59,7 +59,7 @@ Arayüzdeki güven yüzdesinin gerçekte ne kadar tuttuğunu ölçer. Örneğin 
 gerçekten ~%90'ı doğru mu?
 
     # etiketli doğrulama cümlelerinde (model gerekir)
-    python src/guven_olc.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f
+    python src/guven_olc.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c
 
     # arayüzde incelenmiş gerçek çağrılarda (kayıtlı güven + insan kararı; model gerekmez)
     python src/guven_olc.py --db

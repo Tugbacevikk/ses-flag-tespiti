@@ -17,7 +17,7 @@
 
 ```
 ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol → kişisel veri maskeleme
-                → flag modeli (v7+v4f topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
+                → flag modeli (v8b+v8c topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
                 → veritabanı → arayüz / CSV / API
 ```
 
@@ -51,7 +51,7 @@ python src/modelleri_indir.py
 `backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
 
 ```
-FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f
+FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c
 DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
 DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 DIARIZASYON_KISI=2
@@ -73,7 +73,7 @@ npm run dev
 
 API başka bir portta çalışıyorsa (ör. 8002) arayüz için `web/.env` dosyasına `BACKEND_URL=http://localhost:8002` yaz.
 
-Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v7+flag-model-kendi-v4f`,
+Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v8b+flag-model-kendi-v8c`,
 `stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
 
 ## Kılavuzlar
@@ -236,7 +236,7 @@ Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevi
 
 | Model | Ne | Boyut |
 |---|---|---|
-| `flag-model-kendi-v7`, `flag-model-kendi-v4f` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
+| `flag-model-kendi-v8b`, `flag-model-kendi-v8c` | Flag modeli (topluluk), int8 ONNX | 2 × 58 MB |
 | `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 781 MB (indirme 657 MB) |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |

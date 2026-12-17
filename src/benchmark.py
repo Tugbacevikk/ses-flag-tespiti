@@ -2,7 +2,7 @@
 geldiğinde (ses tanıma konuşmayı böldüğünde) ikisinin ne kadar etiket koruduğunu ölçer.
 
     pip install gliner2
-    python src/benchmark.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \\
+    python src/benchmark.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c \\
         --gliner sevket09/GLiNER2.5-Decide-TR --veri-ek data/bilou/test2_altin.jsonl \\
         --ses data/sentetik-cagrilar --api http://localhost:8001 --rapor data/benchmark.md
 

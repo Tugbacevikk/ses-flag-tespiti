@@ -381,3 +381,15 @@ kaba; iade/iptal kuralı ya da ücreti şikâyeti ŞİKAYET kalır). Ölçüm i�
 şablondan önce ve farklı kelimelerle yazıldı. Değerlendirme setlerinin altın etiketleri eski kurala göre; v8 hem
 eski hem dönüştürülmüş (`_v8`) altınla ölçülür, test3'e dokunulmaz.
 
+
+## K-038 Çalışan flag modeli v8b+v8c, v7 eşikleriyle (17.12.2026)
+
+v8b ve v8c (K-037 kuralıyla, düzeltilmiş dönüştürücü + şablon v8, iki tohum) topluluk olarak v7+v4f'nin yerini
+aldı. Doğrulamada seçilen eşiklerle (İPTAL 0.0, İADE 0.0) İPTAL/İADE gerilemişti; v7'nin eşikleriyle (ŞİK 1.0,
+İPT 1.25, KÜF −1.0, İAD 0.25) her sette cümle düzeyi eşit ya da daha iyi: test2 %81 → %83 (yanlış alarm 17 → 12),
+model test bölümü %82 = %82 (108 → 103), Whisper (yodas hariç) %77 → %79; bekleyen iade/iptal 22'de 1 → 17.
+Bedeli Whisper İPTAL 0.84 → 0.81, İADE 0.89 → 0.83 ve set 2 koşullu iptalde 6/6 → 4/6 (ayrıntı `olcumler.md`).
+Eşikler `flag-model-kendi-v8b/toplu_esikler.json` içinde; doğrulamada seçilenler kullanıcı makinesinde
+`toplu_esikler_secilen.json` yedeğinde. Modeller `modeller-v5` Release'inde; v7 ve v4f geri dönüş için
+`--yalniz` ile indirilebilir (`FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f`). Açık kalanlar: kibar/dolaylı
+istek ("paketimden çıkmak istiyorum"), "defolu parçayı" → KÜFÜR.

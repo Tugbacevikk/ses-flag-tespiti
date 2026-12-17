@@ -33,7 +33,8 @@
         "baglam.json",
         "bolum.json",
         "metrikler.json"
-      ]
+      ],
+      "varsayilan": false
     },
     {
       "ad": "rol-modeli",
@@ -104,7 +105,44 @@
       "dosya": "flag-model-kendi-v7.zip",
       "boyut": 61351877,
       "sha256": "7f6db25caebc8754c8fbd0982a9d561081723ffd0058b68c4e8daf1f7e96a392",
-      "etiket": "modeller-v4"
+      "etiket": "modeller-v4",
+      "varsayilan": false
+    },
+    {
+      "ad": "flag-model-kendi-v8b",
+      "dosya": "flag-model-kendi-v8b.zip",
+      "boyut": 61352171,
+      "sha256": "2f5abb6cc0d7340eae4054d6ac6b232d5cc63875b8eda947791cf629b6d8576d",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx",
+        "esikler.json",
+        "toplu_esikler.json",
+        "baglam.json",
+        "bolum.json",
+        "egitim_komutu.json",
+        "metrikler.json"
+      ],
+      "etiket": "modeller-v5"
+    },
+    {
+      "ad": "flag-model-kendi-v8c",
+      "dosya": "flag-model-kendi-v8c.zip",
+      "boyut": 61351695,
+      "sha256": "66941c670baac999e1a4e0d8be7113fd0fe5665f6b29e85b3f9a271e5c3178e0",
+      "icerik": [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model-int8.onnx",
+        "baglam.json",
+        "bolum.json",
+        "egitim_komutu.json",
+        "metrikler.json"
+      ],
+      "etiket": "modeller-v5"
     }
   ]
 }

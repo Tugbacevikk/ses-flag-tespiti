@@ -30,7 +30,7 @@ KAYIT = "ghcr.io/tugbacevikk"
 TABAN_IMAJLAR = ["postgres:16-alpine", "redis:7-alpine"]
 IZLEME_IMAJLAR = ["prom/prometheus:v2.54.1", "grafana/grafana:11.2.0"]
 # çalışmak için gereken modeller (modeller/ altındaki klasör adları); "?" ile bitenler isteğe bağlı
-MODELLER = ["flag-model-kendi-v7", "flag-model-kendi-v4f", "whisper-tel2-ct2", "diarizasyon?", "rol-modeli?",
+MODELLER = ["flag-model-kendi-v8b", "flag-model-kendi-v8c", "whisper-tel2-ct2", "diarizasyon?", "rol-modeli?",
             "konusmaci-metin?"]
 ANLAM_MODELI = "gliner-decide-tr"
 

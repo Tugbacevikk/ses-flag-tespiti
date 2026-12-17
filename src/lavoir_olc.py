@@ -3,7 +3,7 @@ diyalogları, 16 alan). Bizim flag modeli ile GLiNER'i bizim veri üretim zincir
 
     pip install datasets
     python src/lavoir_olc.py --incele                         # yalnız veri yapısı (alanlar, etiketler, örnek)
-    python src/lavoir_olc.py modeller/flag-model-kendi-v7+modeller/flag-model-kendi-v4f \\
+    python src/lavoir_olc.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c \\
         --gliner sevket09/GLiNER2.5-Decide-TR --en-cok 150 --rapor data/lavoir_rapor.md
 
 Yalnız TEST içindir (eğitime girmez, repoya konmaz; NOTICE.md). Veri sentetik; rapor yalnız sayı içerir.
