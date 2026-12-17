@@ -188,3 +188,33 @@ def test_onizle_ve_ifade_sayilari(istemci):
         idler = {x["ifade"]: str(x["id"]) for x in c.get("/api/listeler").json()}
         assert say["ifadeler"][idler["kampanya"]] == {"eslesme": 1, "cagri": 1}
         assert say["ifadeler"][idler["yok böyle bir şey"]]["eslesme"] == 0
+
+
+def test_ayarlari_disa_ice_aktar(istemci):
+    with istemci() as c:
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme", "ipucu": "başka + geç",
+                                          "anlam_esik": 0.85})
+        c.post("/api/listeler", json={"tur": "RAKIP_FIRMA", "ifade": "başka operatöre geçeceğim"})
+        c.post("/api/listeler", json={"tur": "SIKAYET", "ifade": "rezalet"})
+        d = c.get("/api/ayarlar/disa-aktar")
+        assert "attachment" in d.headers["content-disposition"]
+        veri = d.json()
+        assert veri["bicim"] == "ses-flag-ayarlar" and veri["turler"][0]["anlam_esik"] == 0.85
+        assert veri["listeler"]["RAKIP_FIRMA"]["ara"] == ["başka operatöre geçeceğim"]
+        assert veri["listeler"]["SIKAYET"]["ara"] == ["rezalet"]
+        # birleştir: aynı dosya ikinci kez → yeni bir şey eklenmez
+        y = c.post("/api/ayarlar/ice-aktar", json=veri).json()
+        assert y["tur_eklenen"] == 0 and y["tur_guncellenen"] == 1 and y["ifade_eklenen"] == 0
+        # değiştir: başka bir hâl kurulur, eskisi gider
+        c.post("/api/listeler", json={"tur": "SIKAYET", "ifade": "berbat"})
+        yeni = {**veri, "turler": [{**veri["turler"][0], "ad": "Rakip"}], "listeler": {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"]}}}
+        y = c.post("/api/ayarlar/ice-aktar", params={"mod": "degistir"}, json=yeni).json()
+        assert y["silinen_ifade"] == 3 and y["ifade_eklenen"] == 1
+        son = c.get("/api/ayarlar/disa-aktar").json()
+        assert son["listeler"] == {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"], "haric": []}}
+        assert son["turler"][0]["ad"] == "Rakip"
+        # hatalı dosya: hiçbir şey değişmez
+        for kotu in ({"bicim": "baska"}, {**veri, "turler": [{"kod": "SIKAYET", "ad": "x"}]},
+                     {**veri, "listeler": {"YOK": {"ara": ["x"]}}}):
+            assert c.post("/api/ayarlar/ice-aktar", params={"mod": "degistir"}, json=kotu).status_code == 422
+        assert c.get("/api/ayarlar/disa-aktar").json()["listeler"] == son["listeler"]

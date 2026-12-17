@@ -508,3 +508,4 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .metin-dugme { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .metin-dugme:hover { color: var(--metin); }
 .metin-dugme:focus-visible { outline: 2px solid var(--metin); border-radius: 3px; }
+.ayar-dugmeler { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

@@ -349,6 +349,21 @@ export const ifadeEkle = (tur: string, tip: ListeIfadesi['tip'], ifade: string) 
 export const ifadeSil = (id: number) => istek(`/api/listeler/${id}`, { method: 'DELETE' })
 export const listeleriUygula = () => istek<UygulamaDurumu>('/api/listeler/uygula', { method: 'POST' })
 export const uygulamaDurumu = () => istek<UygulamaDurumu>('/api/listeler/uygula')
+
+/** Ayarlar (özel türler + anlam ayarları + bütün listeler): test → canlı taşıma, yedek. */
+export interface AyarYuklemeSonucu {
+  tur_eklenen: number
+  tur_guncellenen: number
+  ifade_eklenen: number
+  ifade_atlanan: number
+  silinen_tur: number
+  silinen_ifade: number
+}
+export const ayarlariGetir = () => istek<Record<string, unknown>>('/api/ayarlar/disa-aktar')
+export const ayarlariYukle = (veri: unknown, mod: 'birlestir' | 'degistir') =>
+  istek<AyarYuklemeSonucu>(`/api/ayarlar/ice-aktar?mod=${mod}`, {
+    method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(veri),
+  })
 export interface TopluSonuc { eklenen: number; zaten_var: number; gecersiz: string[]; gecersiz_sayi: number }
 /** Çok ifade tek seferde (satır, virgül ya da noktalı virgülle ayrılmış); var olanlar atlanır. */
 export const topluEkle = (tur: string, tip: ListeIfadesi['tip'], metin: string) =>

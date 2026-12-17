@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  anlamOnizle, flagAra, flagTurleri, ipucuOner, yenidenFlagle, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
+  anlamOnizle, ayarlariGetir, ayarlariYukle, flagAra, flagTurleri, ipucuOner, yenidenFlagle, ifadeSayilari, ifadeSil, onizle, listeleriGetir, listeleriUygula, topluEkle, turEkle, turGuncelle, turSil, uygulamaDurumu,
   type AnlamOnizleme, type AnlamOrnegi, type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
@@ -211,6 +211,67 @@ export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false 
           onClick={() => yap(async () => setUygulama(await listeleriUygula()))}>
           {uygulama?.durum === 'calisiyor' ? 'Uygulanıyor…' : 'Uygula'}
         </button>
+      </div>
+
+      <AyarTasima mesgul={mesgul} yap={yap} bilgi={setBilgiMesaji} />
+    </div>
+  )
+}
+
+/** Ayarları dosyaya indir / dosyadan yükle: test sunucusunda hazırlanan türleri ve listeleri canlıya taşımak için. */
+function AyarTasima({ mesgul, yap, bilgi }: {
+  mesgul: boolean
+  yap: (is: () => Promise<unknown>, turlerDegisti?: boolean) => Promise<void>
+  bilgi: (m: string | null) => void
+}) {
+  const [mod, setMod] = useState<'birlestir' | 'degistir'>('birlestir')
+  const dosyaRef = useRef<HTMLInputElement>(null)
+
+  async function indir() {
+    const veri = await ayarlariGetir()
+    const url = URL.createObjectURL(new Blob([JSON.stringify(veri, null, 1)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `ses-flag-ayarlar-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function yukle(dosya: File) {
+    const veri = JSON.parse(await dosya.text())
+    if (mod === 'degistir' && !window.confirm('Bütün özel türler ve bütün kelime listeleri silinip dosyadaki hâl kurulacak. Devam?')) return
+    const s = await ayarlariYukle(veri, mod)
+    bilgi(`Ayarlar yüklendi: ${s.tur_eklenen} tür eklendi, ${s.tur_guncellenen} güncellendi · ${s.ifade_eklenen} ifade eklendi`
+      + (s.ifade_atlanan ? `, ${s.ifade_atlanan} zaten vardı` : '')
+      + (mod === 'degistir' ? ` · önce ${s.silinen_tur} tür, ${s.silinen_ifade} ifade silindi` : '')
+      + '. Eski çağrılar için "Uygula".')
+  }
+
+  return (
+    <div className="uygula-kutu">
+      <div>
+        <b>Ayarları taşı</b>
+        <p className="soluk kucuk">
+          Özel flag türleri, anlamdan bul ayarları ve bütün kelime listeleri tek dosyada. Test sunucusunda hazırlayıp
+          canlıya yükleyin ya da yedek olarak saklayın.
+        </p>
+        <label className="kucuk">
+          Yüklerken{' '}
+          <select value={mod} onChange={(e) => setMod(e.target.value as 'birlestir' | 'degistir')}>
+            <option value="birlestir">birleştir (var olanlar kalır)</option>
+            <option value="degistir">değiştir (önce hepsi silinir)</option>
+          </select>
+        </label>
+      </div>
+      <div className="ayar-dugmeler">
+        <button className="dugme ikincil" disabled={mesgul} onClick={() => yap(indir)}>Ayarları indir</button>
+        <button className="dugme" disabled={mesgul} onClick={() => dosyaRef.current?.click()}>Ayarları yükle</button>
+        <input ref={dosyaRef} type="file" accept="application/json,.json" hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) void yap(() => yukle(f), true)
+          }} />
       </div>
     </div>
   )

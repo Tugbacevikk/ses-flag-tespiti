@@ -11,7 +11,8 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, select
 
 from ..db import Cagri, FlagTuruKaydi, Gorev, Inceleme, ListeIfadesi
-from ..listeler import YERLESIK, ifade_normal, ipucu_yaz, tara, tur_kimde, tur_kodu, tur_listesi
+from ..listeler import (YERLESIK, ayarlari_disa_aktar, ayarlari_ice_aktar, ifade_normal, ipucu_yaz, tara, tur_kimde,
+                        tur_kodu, tur_listesi)
 from ..semalar import TUR_KALIBI, AnlamOnizleIstegi, IfadeIstegi, TopluIfadeIstegi, TurGuncelleme, TurIstegi
 from ..yetki import aktif_kullanici
 from . import Baglam
@@ -199,6 +200,24 @@ def kur(b: Baglam) -> APIRouter:
             s.delete(x)
             s.commit()
         return {"silindi": ifade_id}
+
+    @r.get("/api/ayarlar/disa-aktar")
+    def ayarlari_indir():
+        """Özel flag türleri + anlamdan bul ayarları + bütün kelime listeleri (JSON; test → canlı taşıma, yedek)."""
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(ayarlari_disa_aktar(Oturum),
+                            headers={"Content-Disposition": 'attachment; filename="ses-flag-ayarlar.json"'})
+
+    @r.post("/api/ayarlar/ice-aktar")
+    def ayarlari_yukle(veri: dict, mod: str = Query("birlestir", pattern="^(birlestir|degistir)$")):
+        """Ayar dosyasını yükler (yalnız yönetici). birlestir: var olanlar kalır; degistir: önce özel türler ve bütün
+        listeler silinir. Hatalı dosyada hiçbir şey değişmez. Eski çağrılara uygulamak için ardından
+        POST /api/listeler/uygula."""
+        try:
+            return ayarlari_ice_aktar(Oturum, veri, mod, aktif_kullanici.get())
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     def _uygulama(gr: Gorev | None) -> dict:
         """Görev kaydı → arayüzün beklediği "listeleri uygulama" durumu."""
