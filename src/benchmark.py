@@ -121,10 +121,10 @@ def parca_dogrulari(dogru: dict, transkript: dict) -> list[dict]:
 
 class Bizim:
     def __init__(self, model: str, filtre: bool):
+        from flagapi.flag import ModelFlagMotoru  # çalışan sistemle aynı yol: uzun sıralar pencerelere bölünür
         from olumsuzluk import filtrele
-        from tahmin import model_ac
 
-        self.m, self.filtre, self._f = model_ac(model, onnx="model-int8.onnx"), filtre, filtrele
+        self.m, self.filtre, self._f = ModelFlagMotoru(model, "model-int8.onnx"), filtre, filtrele
         self.sure, self.adet = 0.0, 0
 
     def etiketle(self, cumleler: list[list[str]], baglamlar: list[list[str]] | None = None) -> list[list[str]]:
@@ -133,7 +133,7 @@ class Bizim:
         for i in range(0, len(cumleler), 32):
             p = cumleler[i: i + 32]
             b = baglamlar[i: i + 32] if baglamlar else None
-            out += self.m.etiketle(p, baglamlar=b) if b else self.m.etiketle(p)
+            out += self.m.etiketle(p, baglamlar=b)
         self.sure += time.perf_counter() - t0
         self.adet += len(cumleler)
         return [self._f(c, e)[0] for c, e in zip(cumleler, out)] if self.filtre else out

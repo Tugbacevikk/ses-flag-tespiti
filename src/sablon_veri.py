@@ -216,6 +216,12 @@ DURUM_SIKAYET = ["ödemem iki kere çekilmiş", "tarife yanlış uygulanmış", 
 OZNE_KOSUL = ["teknisyen yine gelmezse", "kurye bir daha gecikirse", "bu arıza tekrarlarsa",
               "fatura yine yüksek gelirse", "temsilciniz yine kaba davranırsa", "paket yarın da ulaşmazsa",
               "kimse geri dönmezse", "bu hafta da bağlanamazsam", "ücret yine yanlış çekilirse"]
+# "sık-" kökü küfür değildir (17.12 lavoir: "canımı sıktı" → KÜFÜR yanlış alarmı): can sıkıntısı ŞİKAYET'tir
+CAN_SIKINTISI = ["bu iş canımı çok sıktı", "beklemekten canım sıkıldı", "bu mesele beni bayağı sıktı",
+                 "yeter artık canımı sıkıyorsunuz", "sürekli aramak beni sıktı", "her seferinde canımı sıkan bir şey çıkıyor",
+                 "bu kadar uğraşmak canımı sıkıyor", "açıkçası bu tavır canımı sıktı"]
+SIKMA_O = ["vidayı sıkıştırdım ama yine gevşek", "musluğu sıkıca kapattım", "kemeri sıktık bu ay", "dişimizi sıkıyoruz",
+           "bilgisayar sıkışmış gibi", "kart makineye sıkıştı"]
 SIKAYET_TEHDIT2 = SIKAYET_TEHDIT + ["bakanlığa yazarım", "btk'ya şikayet ederim", "sosyal medyada paylaşırım",
                                     "tüketici derneğine giderim", "üst yönetime şikayet edeceğim"]
 
@@ -371,6 +377,13 @@ def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dic
         diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(DURUM_SIKAYET),
                 r.choice(["", "bakar mısınız", "ne olacak şimdi"]), "SIKAYET")
 
+    def can_sikintisi():  # v8: "canımı sıktı" ŞİKAYET, KÜFÜR değil; "sık-" fiili düz anlamda O
+        if r.random() < 0.6:
+            diyalog(r.choice(GENEL_BAGLAM + ACILIS_BAGLAM), r.choice(["", "ya", "valla", "bakın"]),
+                    r.choice(CAN_SIKINTISI), r.choice(SONEK), "SIKAYET")
+        else:
+            diyalog(r.choice(DENEME_SORU + GENEL_BAGLAM), r.choice(["", "evet", "şey"]), r.choice(SIKMA_O), "", None)
+
     def ozne_kosul():  # v8: özneli koşul + şikâyet tehdidi (koşul dahil)
         diyalog(r.choice(GENEL_BAGLAM + ["Ekibimiz en kısa sürede dönecek."]), r.choice(["", "bakın", "tamam ama"]),
                 f"{r.choice(OZNE_KOSUL)} {r.choice(SIKAYET_TEHDIT2)}", r.choice(SONEK), "SIKAYET")
@@ -382,10 +395,10 @@ def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dic
     if surum >= 7:  # v6 paylarından SONRA: aynı tohumla v6 kısmı birebir aynı kalır; toplam adet × 1,28 diyalog
         paylar += [(f, pay * v7_pay) for f, pay in [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05),
                                                      (kosullu_sikayet, 0.05), (kosullu_iade, 0.04), (iade_kisa, 0.04)]]
-    if surum >= 8:  # v7'den SONRA: aynı tohumla v6+v7 kısmı birebir aynı; toplam adet × 1,51 diyalog
+    if surum >= 8:  # v7'den SONRA: aynı tohumla v6+v7 kısmı birebir aynı; toplam adet × 1,53 diyalog
         # 17.12 v8 ölçümü: kibar istek ve kısa durum şikâyeti set 4'te genellemedi (IPTAL kontrol 2/6) → payları artırıldı
         paylar += [(bekleyen_ayrik, 0.04), (bekleyen_fiil, 0.03), (tamamlanmis, 0.02), (kibar_istek, 0.08),
-                   (durum_sikayet, 0.04), (ozne_kosul, 0.02)]
+                   (durum_sikayet, 0.04), (ozne_kosul, 0.02), (can_sikintisi, 0.02)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()

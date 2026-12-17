@@ -556,3 +556,17 @@ def test_metrikler(istemci):
         assert 'flag_cagri{durum="bitti"} 1' in t and "flag_kuyruk_bekleyen 0" in t and "flag_isci_canli 1" in t
         assert 'flag_http_istek_toplam{yontem="POST",yol="/api/calls",kod="202"} 1' in t
         assert 'yol="/api/jobs/{id}"' in t and "flag_analiz_son100_rtf_ort" in t
+
+
+def test_kufur_haric_can_sikintisi(istemci):
+    """Göç 0004: "canımı sıktı" KÜFÜR değil; hariç listesi model flag'ini kaldırır, gerçek küfür kalır."""
+    from flagapi.listeler import Katman, ifade_normal
+
+    with istemci() as c:
+        haric = [x["ifade"] for x in c.get("/api/listeler", params={"tur": "KUFUR"}).json() if x["tip"] == "haric"]
+    assert "canımı sıkt" in haric
+    k = Katman(haric={"KUFUR": [tuple(ifade_normal(h).split()) for h in haric]})
+    assert k.uygula(["bu", "durum", "canımı", "sıktı"], ["O", "O", "O", "U-KUFUR"])[0] == ["O"] * 4
+    assert k.uygula(["canımı", "sıkma", "siktir", "git"], ["O", "U-KUFUR", "B-KUFUR", "L-KUFUR"])[0] == [
+        "O", "O", "B-KUFUR", "L-KUFUR"]
+    assert ifade_normal("Canımı Sıktı") == "canimi sikti"

@@ -210,7 +210,8 @@ def test_ayarlari_disa_ice_aktar(istemci):
         yeni = {**veri, "turler": [{**veri["turler"][0], "ad": "Rakip"}], "listeler": {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"]}}}
         y = c.post("/api/ayarlar/ice-aktar", params={"mod": "degistir"}, json=yeni).json()
         # yerleşik küfür listesi (göç 0002) de dışa aktarılanlardadır; "değiştir" yeni dosyada olmadığı için onu da siler
-        assert y["silinen_ifade"] == 3 + len(veri["listeler"]["KUFUR"]["ara"]) and y["ifade_eklenen"] == 1
+        kufur = veri["listeler"]["KUFUR"]
+        assert y["silinen_ifade"] == 3 + len(kufur["ara"]) + len(kufur.get("haric", [])) and y["ifade_eklenen"] == 1
         son = c.get("/api/ayarlar/disa-aktar").json()
         assert son["listeler"] == {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"], "haric": []}}
         assert son["turler"][0]["ad"] == "Rakip"

@@ -231,8 +231,13 @@ def main() -> None:
         cumle.append(t)
         bag.append(baglam.get(i, []))
         baglam[i] = t
-    for (i, _), e in zip(duz, bizim.etiketle(cumle, bag)):
+    from bilou import bilou_to_spans
+
+    for d in dlar:
+        d["bizim_ifade"] = []
+    for (i, t), e in zip(duz, bizim.etiketle(cumle, bag)):
         dlar[i]["bizim"] |= turler(e)
+        dlar[i]["bizim_ifade"] += [(s["tur"], " ".join(t[s["bas"]: s["bit"] + 1])) for s in bilou_to_spans(t, e)]
     modeller = ["bizim"]
     if a.gliner:
         from gliner_dene import dogrulama_cumleleri
@@ -256,6 +261,8 @@ def main() -> None:
         print(f"\n=== Örnekler: {baslik} ({len(secilen)} diyalog, ilk {a.ornek_adet}) ===")
         for d in secilen[: a.ornek_adet]:
             print(f"[{d['alan']} / {d['gold']}] bizim: {', '.join(sorted(d['bizim'])) or '—'}")
+            for tur, ifade in d["bizim_ifade"]:
+                print(f"   → {tur}: «{ifade[:160]}»")
             for soz in d["sozler"]:
                 print(f"   müşteri: {soz[:300]}")
     metin = rapor(dlar, modeller, f"Bağımsız metin testi: {AD}")

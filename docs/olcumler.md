@@ -510,3 +510,16 @@ durum şikâyeti genellemedi. Dönüştürücünün ilk sürümü fazla geniş �
 uğraşmak istemiyorum", öbeğin başındaki şikâyet); ikinci sürüm yalnız müşterinin talebini çevirir. Sonraki deneme
 (v8b/v8c): düzeltilmiş dönüştürücü, kibar istek ve durum şikâyeti payları artırıldı, iki tohumla iki model (v4f yerine
 v8b+v8c topluluğu), eşikler doğrulamada seçilir.
+
+## lavoir bağımsız metin testi (17.12.2026, v7+v4f)
+
+`moganai/lavoir-dialogues-tr`, 2400 diyalog, çoğunda yalnız müşterinin açılış mesajı (2417 söz). Zayıf etiket:
+yönlendirmesinde "iade" geçen 113 diyalogda İADE %4. Örneklere bakınca iki ayrı neden çıktı:
+1. Ölçüm hatası: lavoir/benchmark betikleri uzun mesajı modelin 128 alt-kelime sınırında kırpıyordu (çalışan sistem
+   pencerelere böler, `flag.pencereli_etiketle`); iade isteği çoğu zaman uzun mesajın sonunda. Betikler artık çalışan
+   sistemin yolunu (`ModelFlagMotoru`) kullanıyor; kısa hâlinde "paranın iadesini tercih ediyorum" İADE bulunuyor.
+   Ayrıca yönlendirme ≠ müşteri isteği: "fikrimi değiştirdim", "takip çalışmıyor" iade masasına gidiyor ama İADE değil.
+2. Gerçek yanlış alarm: "bu durum canımı sıktı", "beni çok sıktınız" → KÜFÜR ("sık-" kökü; ASCII yazımda "sikti" de).
+   Çalışan sistemde hemen: göç 0004 KÜFÜR hariç listesine "canımı sıkt/sıkıyor/sıkma/sıkan" ekler (tek başına "sıktı"
+   eklenmez: katlanınca "sikti" ile aynı). Eğitimle: şablon v8 "can sıkıntısı" (ŞİKAYET) ve düz anlamda "sık-" (O);
+   olumsuzluk set 4'e "küfür değil" grubu (8 cümle).

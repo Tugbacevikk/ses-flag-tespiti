@@ -395,6 +395,17 @@ CUMLELER4: dict[tuple[str, str], list[str]] = {
         "siparişim eksik paketlenmiş",
         "hizmet bedeli yanlış yazılmış",
     ],
+    # 17.12 lavoir: "canımı sıktı" → KÜFÜR (sık- kökü). Bunlar küfür DEĞİL (şablon v8 "can sıkıntısı"ndan önce yazıldı)
+    ("olumsuz", "KUFUR"): [
+        "bu durum canımı sıktı",
+        "beni çok sıktınız",
+        "açıkçası canım sıkıldı",
+        "bu bekleme beni sıktı artık",
+        "sıkıcı bir süreç oldu",
+        "vidayı biraz daha sıkın",
+        "dişimi sıkıp bekledim",
+        "kemerlerimizi sıkmamız gerekiyor",
+    ],
     ("kosul", "SIKAYET"): [
         "teslimat yine gecikirse tüketici hakem heyetine giderim",
         "çağrım yine yanıtsız kalırsa şikayetçi olacağım",
