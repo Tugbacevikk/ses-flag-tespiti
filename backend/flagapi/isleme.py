@@ -368,9 +368,9 @@ class Isleyici:
     # -------------------------------------------------------------- flag aşaması (metin → flag)
     def liste_katmani(self):
         """Arayüzdeki kelime listeleri; her analizde veritabanından okunur (değişiklik hemen geçerli)."""
-        from .listeler import Katman, katman_yukle
+        from .listeler import Katman, esnek_ayarla, katman_yukle
         try:
-            return katman_yukle(self.oturum)
+            return esnek_ayarla(katman_yukle(self.oturum), self.a)
         except Exception:  # noqa: BLE001 — liste okunamazsa analiz yine model + sözlükle biter
             log.exception("kelime listeleri okunamadı; yalnız model ve sözlük")
             return Katman()

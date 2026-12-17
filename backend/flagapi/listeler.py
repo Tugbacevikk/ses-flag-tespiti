@@ -58,15 +58,92 @@ def _kelime_eslesir(kalip: str, kelime: str) -> bool:
     return kelime == kalip or (len(kalip) >= EK_ALAN_EN_AZ and kelime.startswith(kalip))
 
 
-def ifade_bul(ifadeler: list[tuple[str, ...]], kelimeler: list[str]) -> list[tuple[int, int, int]]:
+# ---------------------------------------------------------------- esnek eşleşme (ses tanımanın bozduğu kelime)
+ESNEK_EN_AZ = 5  # yalnız bu uzunluk ve üstündeki tek kelimelik ifadelerde 1 harf farkına izin verilir
+
+
+def _bir_fark(a: str, b: str) -> bool:
+    """a ile b arasında en çok bir düzenleme var mı (harf ekleme, silme, değiştirme ya da yan yana iki harfin yer
+    değiştirmesi)."""
+    if a == b:
+        return True
+    la, lb = len(a), len(b)
+    if abs(la - lb) > 1:
+        return False
+    if la == lb:
+        fark = [i for i in range(la) if a[i] != b[i]]
+        return len(fark) == 1 or (len(fark) == 2 and fark[1] == fark[0] + 1
+                                  and a[fark[0]] == b[fark[1]] and a[fark[1]] == b[fark[0]])
+    if la > lb:
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:]
+
+
+def esnek_eslesir(kalip: str, kelime: str, normal: frozenset[str], kaliplar: tuple[str, ...] = ()) -> bool:
+    """Ses tanımanın bir harfini bozduğu kelime ("sktir", "siktiğ" → "siktir"). Tam/ekli eşleşmeyen kelimeler için.
+    Kurallar (yanlış alarmı sınırlamak için):
+      - kalıp en az ESNEK_EN_AZ harf, ilk harf aynı;
+      - kelimenin başı kalıptan tek harfle ya da yan yana iki harfin yer değiştirmesiyle farklı (kalanı ek sayılır:
+        "siktiğimin"); harf düşmesi/eklenmesi yalnız eksiz kelimede ("sktir", "orspu"; "pisikolog" → "pislik" olmaz);
+      - kelime kalıbın yarım kalmış hâli değil ("sıktı" → "siktir" değil);
+      - kelime bilinen olağan bir kelimeyle başlamıyor (normal: flag modelinin sözlüğündeki bütün kelimeler, 4+ harf,
+        katlanmış; "iptal" → "aptal", "şekerim" → "sikerim" olmaz). kaliplar: aynı listenin kalıpları (sözlükteki
+        küfürler olağan kelime sayılmaz)."""
+    if len(kalip) < ESNEK_EN_AZ or not kelime or kelime[0] != kalip[0] or len(kelime) < len(kalip) - 1:
+        return False
+    if kalip.startswith(kelime):
+        return False
+    n = len(kalip)
+    degisik = len(kelime) >= n and _bir_fark(kelime[:n], kalip)  # bir harf değişmiş/yer değişmiş; kalanı ek olabilir
+    eksik_fazla = len(kelime) in (n - 1, n + 1) and _bir_fark(kelime, kalip)  # harf düşmüş/eklenmiş: ek yokken
+    if not (degisik or eksik_fazla):
+        return False
+    for n in range(4, len(kelime) + 1):
+        bas = kelime[:n]
+        if bas in normal and not any(_kelime_eslesir(k, bas) for k in kaliplar):
+            return False
+    return True
+
+
+_NORMAL_ONBELLEK: dict[str, frozenset[str]] = {}
+
+
+def normal_kelimeler(tokenizer_yolu: str) -> frozenset[str]:
+    """Flag modelinin sözlüğündeki bütün kelimeler (WordPiece: "##" ile başlamayan, yalnız harf, 4+ harf), katlanmış.
+    Olağan Türkçe kelimelerin yaklaşık listesi; esnek eşleşmede yanlış alarmı keser. Dosya yoksa boş küme."""
+    if tokenizer_yolu not in _NORMAL_ONBELLEK:
+        import json
+        from pathlib import Path
+
+        kume: set[str] = set()
+        try:
+            v = json.loads(Path(tokenizer_yolu).read_text(encoding="utf-8"))["model"]["vocab"]
+            ogeler = v.keys() if isinstance(v, dict) else (x[0] for x in v)
+            kume = {katla(w) for w in ogeler if len(w) >= 4 and w.isalpha()}
+        except (OSError, KeyError, ValueError):
+            pass
+        _NORMAL_ONBELLEK[tokenizer_yolu] = frozenset(kume)
+    return _NORMAL_ONBELLEK[tokenizer_yolu]
+
+
+def ifade_bul(ifadeler: list[tuple[str, ...]], kelimeler: list[str],
+              normal: frozenset[str] | None = None) -> list[tuple[int, int, int]]:
     """Kelimelerde geçen ifadeler: [(bas, bit, ifade sırası)] (iki uç dahil, çakışmasız, soldan sağa; aynı yerde
-    başlayan ifadelerden en uzunu)."""
+    başlayan ifadelerden en uzunu). normal verilirse tek kelimelik ifadeler bir harf farkla da eşleşir
+    (esnek_eslesir; önce tam eşleşme denenir)."""
     k = [katla(x).strip(_NOKTALAMA) for x in kelimeler]
     sirali = sorted(range(len(ifadeler)), key=lambda j: -len(ifadeler[j]))
+    tekler = tuple(f[0] for f in ifadeler if len(f) == 1)
     sonuc, i = [], 0
     while i < len(k):
         bulunan = next((j for j in sirali if ifadeler[j] and i + len(ifadeler[j]) <= len(k)
                         and all(_kelime_eslesir(p, k[i + n]) for n, p in enumerate(ifadeler[j]))), None)
+        if bulunan is None and normal is not None:
+            bulunan = next((j for j in sirali if len(ifadeler[j]) == 1
+                            and esnek_eslesir(ifadeler[j][0], k[i], normal, tekler)), None)
         if bulunan is None:
             i += 1
             continue
@@ -96,6 +173,10 @@ class Katman:
     # özel tür → ipucu grupları ("başka, rakip + geç, git": her gruptan en az biri cümlede geçmeli)
     ipucu: dict[str, list[list[tuple[str, ...]]]] = field(default_factory=dict)
     esik: dict[str, float] = field(default_factory=dict)  # özel tür → kendi anlam eşiği (yoksa genel ANLAM_ESIK)
+    # esnek eşleşme açık türler (ses tanımanın bir harfini bozduğu kelime; şimdilik yalnız KÜFÜR, canlı ayar
+    # kufur_esnek) ve olağan kelimeler (flag modelinin sözlüğü; boşsa esnek eşleşme yapılmaz)
+    esnek: set[str] = field(default_factory=set)
+    normal: frozenset[str] = frozenset()
 
     def ipucu_var(self, tur: str, kelimeler: list[str]) -> bool:
         """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız her ipucu grubundan
@@ -134,7 +215,8 @@ class Katman:
                         kalkan.add(j)
         for tur, ifadeler in self.ara.items():
             haric_ifadeler = self.haric.get(tur, [])
-            for bas, bit, _ in ifade_bul(ifadeler, kelimeler):
+            esnek = self.normal if tur in self.esnek and self.normal else None
+            for bas, bit, _ in ifade_bul(ifadeler, kelimeler, esnek):
                 if any(et[i] != "O" for i in range(bas, bit + 1)):
                     continue
                 if haric_ifadeler and any(b <= bit and s >= bas for b, s, _ in ifade_bul(haric_ifadeler, kelimeler)):
@@ -313,6 +395,18 @@ def ipucu_yaz(metin: str | None) -> str | None:
         if parcalar:
             gruplar.append(", ".join(dict.fromkeys(parcalar)))
     return " + ".join(gruplar) or None
+
+
+def esnek_ayarla(k: Katman, ayarlar) -> Katman:
+    """Canlı ayar kufur_esnek açıksa KÜFÜR listesinde esnek eşleşmeyi açar (olağan kelimeler: ilk flag modelinin
+    tokenizer.json'u; bulunamazsa esnek eşleşme yapılmaz)."""
+    if getattr(ayarlar, "kufur_esnek", False):
+        from pathlib import Path
+
+        ilk = Path(str(ayarlar.flag_model_dir).split("+")[0])
+        k.normal = normal_kelimeler(str(ilk / "tokenizer.json"))
+        k.esnek = {"KUFUR"} if k.normal else set()
+    return k
 
 
 def katman_yukle(oturum_fabrikasi) -> Katman:

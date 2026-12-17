@@ -44,6 +44,11 @@ ALANLAR: dict[str, Alan] = {
         "Olumsuz cümle filtresi", "“İptal etmek istemiyorum”, “şikayetim yok” gibi cümlelerde modelin koyduğu İPTAL, "
         "İADE ya da ŞİKAYET flag'ini kaldırır.", "acik_kapali", "Flag'ler",
         ipucu="Ölçüm: olumsuz cümlelerde yanlış flag 44 → 6; gerçek iptallerde kayıp yok (test2)."),
+    "kufur_esnek": Alan(
+        "Bozuk yazılmış küfürü de bul", "Ses tanıma küfrün bir harfini yanlış yazdığında (“sktir”, “siktiğ”, "
+        "“oruspu”) Küfür listesindeki kelimeyle yine eşleştirir. Olağan kelimeler (“iptal”, “şekerim”) eşleşmez.",
+        "acik_kapali", "Flag'ler",
+        ipucu="Yalnız Küfür listesindeki 5+ harfli tek kelimelerde, en çok 1 harf farkla. Hariç ifadeler yine geçerli."),
     "anlam_esik": Alan(
         "Anlamdan bul eşiği", "Özel türlerde (ör. Rakip firma) anlamdan bulunan bir cümlenin flag'lenmesi için gereken "
         "en düşük güven. Türün kendi eşiği varsa o kullanılır.", "oran", "Anlamdan bul",

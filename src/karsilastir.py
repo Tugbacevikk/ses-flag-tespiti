@@ -99,6 +99,49 @@ def sozluk_uygula(kelimeler: list[str], etiketler: list[str], oy: bool = False) 
     return et
 
 
+def liste_katmani(esnek: bool, tokenizer: Path):
+    """Çalışan sistemdeki KÜFÜR kelime listesinin kurulumdaki hâli (göç 0002 + 0004 + 0005; arayüzden eklenenler
+    yok). esnek: bir harf farkla eşleşme (canlı ayar kufur_esnek; olağan kelimeler ilk modelin sözlüğünden)."""
+    import importlib.util
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "backend"))
+    from flagapi.listeler import Katman, ifade_normal, normal_kelimeler
+
+    surumler = Path(__file__).parents[1] / "backend" / "flagapi" / "goc" / "versions"
+
+    def goc(ad: str):
+        sp = importlib.util.spec_from_file_location(ad, next(surumler.glob(f"{ad}_*.py")))
+        m = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+
+    g2, g4, g5 = goc("0002"), goc("0004"), goc("0005")
+    ara = [y for y in g2.YAZILIS if ifade_normal(y) != "defol"] + g5.ARA
+    haric = g4.YAZILIS + g5.HARIC
+    k = Katman(ara={"KUFUR": [tuple(ifade_normal(y).split()) for y in ara]},
+               haric={"KUFUR": [tuple(ifade_normal(y).split()) for y in haric]})
+    if esnek:
+        k.normal = normal_kelimeler(str(tokenizer))
+        k.esnek = {"KUFUR"}
+        if not k.normal:
+            sys.exit(f"esnek eşleşme için sözlük yok: {tokenizer}")
+    return k
+
+
+def esnek_ornekleri_yaz(satirlar: list[dict], once: list[list[str]], sonra: list[list[str]], adet: int) -> None:
+    """Esnek eşleşmenin eklediği kelimeler: altın etiketi KÜFÜR olanlar (kazanç) ve olmayanlar (yanlış alarm)."""
+    from collections import Counter
+
+    dogru, yanlis = Counter(), Counter()
+    for s, e1, e2 in zip(satirlar, once, sonra):
+        for i, (a, b) in enumerate(zip(e1, e2)):
+            if a == "O" and b.endswith("-KUFUR"):
+                (dogru if s["etiketler"][i].endswith("-KUFUR") else yanlis)[s["tokenler"][i].lower()] += 1
+    print(f"\nesnek eşleşmenin eklediği kelimeler: altını KÜFÜR {sum(dogru.values())}, değil {sum(yanlis.values())}")
+    print("  KÜFÜR (kazanç):", ", ".join(f"{w} ×{n}" for w, n in dogru.most_common(adet)) or "—")
+    print("  KÜFÜR değil (yanlış alarm):", ", ".join(f"{w} ×{n}" for w, n in yanlis.most_common(adet)) or "—")
+
+
 def main() -> None:
     from tahmin import model_ac
 
@@ -115,6 +158,11 @@ def main() -> None:
                          "KÜFÜR ekler) uygula; 'ikisi': sözlüksüz ve sözlüklü iki sütun. Not: test verisinin KÜFÜR "
                          "etiketleri kısmen aynı sözlükle tamamlandı (kufur_tamamla), sözlüğün kazancı biraz şişkin çıkar. 'uc': "
                          "sözlüksüz, sözlüklü ve sözlüklü+oyma (ŞİKAYET öbeği içindeki küfrü de KÜFÜR yapar)")
+    ap.add_argument("--kufur-liste", choices=["tam", "esnek", "ikisi"],
+                    help="çalışan sistemdeki KÜFÜR kelime listesini (göçlerdeki kurulum hâli) model + filtre sonrası "
+                         "uygula: tam = olduğu gibi, esnek = bir harf farkla da (canlı ayar kufur_esnek), ikisi = "
+                         "listesiz + tam + esnek sütunları. --kufur-sozluk yerine geçer")
+    ap.add_argument("--esnek-ornek", type=int, default=20, help="esnek eşleşmenin eklediği en sık kaç kelime yazılsın")
     ap.add_argument("--id-haric", help="kimliği bu düzenli ifadeye uyan cümleleri çıkar (ör. '^yodas_': altın "
                                        "etiketi gürültülü YouTube parçaları)")
     ap.add_argument("--baglam-veri", nargs="*",
@@ -154,7 +202,12 @@ def main() -> None:
 
     filtre_ler = {None: (False,), "hepsi": (True,), "ikisi": (False, True)}[a.olumsuzluk_filtresi]
     sozluk_ler = {None: (False,), "hepsi": (True,), "ikisi": (False, True), "uc": (False, True, "oy")}[a.kufur_sozluk]
+    if a.kufur_liste:
+        sozluk_ler = {"tam": ("liste",), "esnek": ("esnek",), "ikisi": (False, "liste", "esnek")}[a.kufur_liste]
     sutunlar = [(m, f, z) for m in a.modeller for f in filtre_ler for z in sozluk_ler]
+    katmanlar = {z: liste_katmani(z == "esnek", Path(a.modeller[0].split("+")[0]) / "tokenizer.json")
+                 for z in sozluk_ler if z in ("liste", "esnek")}
+    ara_tahmin = {}
     sonuc = {}
     tahminler = {}
     for m in a.modeller:
@@ -172,13 +225,17 @@ def main() -> None:
         tahmin, ms = tahminler[m]
         if filtreli:
             tahmin = [filtrele(s["tokenler"], et)[0] for s, et in zip(satirlar, tahmin)]
-        if sozluklu:
+        if sozluklu in katmanlar:
+            tahmin = [katmanlar[sozluklu].uygula(s["tokenler"], et)[0] for s, et in zip(satirlar, tahmin)]
+            ara_tahmin[(m, filtreli, sozluklu)] = tahmin
+        elif sozluklu:
             tahmin = [sozluk_uygula(s["tokenler"], et, oy=sozluklu == "oy") for s, et in zip(satirlar, tahmin)]
         sonuc[(m, filtreli, sozluklu)] = {**skorla(satirlar, tahmin), "ms": ms}
 
     adlar = ["+".join(Path(x).name for x in m.split("+")) + ("*" if (Path(m.split("+")[0]) / (
         "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "")
-        + (" +olumsuz" if f else "") + (" +sözlük+oy" if z == "oy" else " +sözlük" if z else "") for m, f, z in sutunlar]
+        + (" +olumsuz" if f else "") + {"oy": " +sözlük+oy", "liste": " +liste", "esnek": " +liste esnek"}.get(z, " +sözlük" if z else "")
+        for m, f, z in sutunlar]
     gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
           + ", ".join(f"{t} {sonuc[sutunlar[0]]['gercek'][t]}" for t in TURLER))
@@ -193,6 +250,9 @@ def main() -> None:
     satir("yanlış alarm", [str(sonuc[m]["yanlis"]) for m in sutunlar])
     satir("kaçırılan", [str(sonuc[m]["kacan"]) for m in sutunlar])
     satir("ms / cümle (CPU)", ["%.1f" % sonuc[m]["ms"] for m in sutunlar])
+    for m, f, z in sutunlar:
+        if z == "esnek" and (m, f, "liste") in ara_tahmin:
+            esnek_ornekleri_yaz(satirlar, ara_tahmin[(m, f, "liste")], ara_tahmin[(m, f, z)], a.esnek_ornek)
     if any(x.endswith("*") for x in adlar):
         print("* tür eşikleriyle (esikler.json / toplu_esikler.json); eşiksiz görmek için --esiksiz")
 
