@@ -1,9 +1,15 @@
 # Tek komutla kurulum:
 #   1) .env.docker.ornek dosyasını .env olarak kopyala, yolları ve anahtarları doldur
-#   2) docker compose up -d --build
+#   2) docker compose up -d          (hazır imajlar GitHub'dan iner; kaynaktan derlemek için: --build)
 #   3) arayüz: http://localhost:8080   (işçi sayısı: docker compose up -d --scale isci=4)
+#   4) kontrol: docker compose exec api python -m flagapi.kontrol
+# İnternetsiz sunucu: python deploy/paket_hazirla.py ile hazırlanan paketteki kur.sh / kur.ps1 (docs/yonetici_kilavuzu.md)
 # Mimari: alici (klasör izler) / web (nginx) → api (FastAPI) → Redis Streams kuyruğu → isci × N (Whisper STT + konuşmacı ayırma + flag modeli)
 #          → PostgreSQL. Modeller imaja girmez: MODELLER_DIR salt okunur olarak /modeller'e bağlanır.
+
+# proje adı sabit: kurulum paketi hangi klasöre açılırsa açılsın aynı veritabanı ve ses birimleri kullanılır
+# (güncellemede veri yerinde kalır). Repo klasörünün eski varsayılan adıyla aynı.
+name: ses-flag-tespiti
 
 services:
   postgres:
@@ -31,7 +37,8 @@ services:
 
   api: &backend
     build: {context: ., dockerfile: docker/backend.Dockerfile, args: {ANLAM: "${ANLAM:-0}"}}
-    image: ses-flag-backend
+    # hazır imaj (GitHub Container Registry; .github/workflows/imajlar.yml); ANLAM=1 için SURUM=<sürüm>-anlam
+    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}
     environment: &ortam
       DB_URL: postgresql+psycopg://flag:${POSTGRES_SIFRE}@postgres:5432/flag
       REDIS_URL: redis://redis:6379/0
@@ -105,7 +112,7 @@ services:
 
   # gelen kayıtlar klasörünü izler, yeni sesleri API'ye yükler (santral/SFTP buraya bırakır); işlenen islendi/'ye taşınır
   alici:
-    image: ses-flag-backend
+    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}
     command: ["python", "-m", "flagapi.alici"]
     environment:
       GELEN_DIR: /gelen
@@ -123,6 +130,7 @@ services:
 
   web:
     build: {context: ., dockerfile: docker/web.Dockerfile}
+    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-web:${SURUM:-1.0.0}
     ports: ["${WEB_PORT:-8080}:80"]
     depends_on: [api]
     restart: unless-stopped

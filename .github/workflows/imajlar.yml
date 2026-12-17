@@ -1,0 +1,59 @@
+# Hazır Docker imajları: "v1.0.0" gibi bir sürüm etiketi itilince (ya da elle) derlenir ve GitHub Container
+# Registry'ye (ghcr.io/<sahip>/ses-flag-*) yüklenir. Firma imajı derlemeden kurar: docker compose up -d
+#   ses-flag-backend:<sürüm>         API + işçiler + alıcı (anlamdan bul yok, küçük)
+#   ses-flag-backend:<sürüm>-anlam   aynısı + torch (CPU) + gliner2 (anlamdan bul)
+#   ses-flag-web:<sürüm>             arayüz (nginx)
+# Modeller imaja girmez (lisans ve boyut): modelleri_indir.py ya da internetsiz paket.
+name: imajlar
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "imaj etiketi (ör. 1.0.0)"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  imaj:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {ad: backend, dosya: docker/backend.Dockerfile, anlam: "0", ek: ""}
+          - {ad: backend, dosya: docker/backend.Dockerfile, anlam: "1", ek: "-anlam"}
+          - {ad: web, dosya: docker/web.Dockerfile, anlam: "0", ek: ""}
+    steps:
+      - uses: actions/checkout@v4
+      - name: sürüm
+        id: s
+        run: |
+          SURUM="${{ github.event.inputs.surum }}"
+          [ -z "$SURUM" ] && SURUM="${GITHUB_REF_NAME#v}"
+          echo "surum=$SURUM" >> "$GITHUB_OUTPUT"
+          echo "kayit=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dosya }}
+          build-args: ANLAM=${{ matrix.anlam }}
+          push: true
+          tags: |
+            ${{ steps.s.outputs.kayit }}/ses-flag-${{ matrix.ad }}:${{ steps.s.outputs.surum }}${{ matrix.ek }}
+            ${{ steps.s.outputs.kayit }}/ses-flag-${{ matrix.ad }}:latest${{ matrix.ek }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.s.outputs.surum }}
+          cache-from: type=gha,scope=${{ matrix.ad }}${{ matrix.ek }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.ad }}${{ matrix.ek }}

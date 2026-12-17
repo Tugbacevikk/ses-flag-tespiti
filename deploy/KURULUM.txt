@@ -1,0 +1,25 @@
+SES FLAG TESPİTİ {SURUM} — İNTERNETSİZ KURULUM PAKETİ
+
+Gereksinimler
+  - Docker + Docker Compose (Linux: Docker Engine 24+; Windows: Docker Desktop)
+  - İşlemci: en az 4 çekirdek (önerilen 8+); bellek: en az 8 GB (önerilen 16 GB); disk: paket + 20 GB
+  - Ekran kartı gerekmez
+
+Kurulum
+  Linux  : sh kur.sh
+  Windows: powershell -ExecutionPolicy Bypass -File kur.ps1
+  Betik: dosyaları doğrular, imajları yükler, ilk kurulumda .env'i rastgele şifre ve yönetici anahtarıyla
+  oluşturur, sistemi başlatır ve sistem kontrolünü çalıştırır. Arayüz: http://<sunucu>:8080
+
+Güncelleme
+  Yeni paketi ayrı bir klasöre açın, ESKİ klasördeki .env dosyasını yeni klasöre kopyalayın ve kur betiğini
+  çalıştırın. Betik önce veritabanının yedeğini alır (yedekler/), sonra yeni sürümü başlatır; veritabanı yeni
+  sürüme kendiliğinden geçer. Veriler Docker birimlerinde durur, klasör değişse de korunur.
+
+Sonrası
+  Sistem kontrolü : docker compose exec api python -m flagapi.kontrol
+  Günlükler       : docker compose logs -f api isci isci-hafif
+  İşçi sayısı     : docker compose up -d --no-build --scale isci=4
+  Ayrıntı         : docs/yonetici_kilavuzu.md (repo) — kullanıcılar, yedek, saklama süreleri, sorun giderme
+
+Lisanslar: NOTICE.md. Modeller ve imajlar bu sürümle test edilmiştir; ayrı ayrı güncellemeyin.

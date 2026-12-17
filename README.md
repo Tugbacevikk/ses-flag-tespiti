@@ -84,9 +84,17 @@ salt okunur bağlanır. Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat 
 ```
 python src/modelleri_indir.py
 copy .env.docker.ornek .env      # POSTGRES_SIFRE, MODELLER_DIR (ve sunucuda API_ANAHTARI) yaz
-docker compose up -d --build
+docker compose up -d             # hazır imajlar (ghcr.io); kaynaktan derlemek için: docker compose up -d --build
+docker compose exec api python -m flagapi.kontrol   # sistem kontrolü: ✓ / ! / ✗ ve ne yapılacağı
 docker compose up -d --scale isci=4 --scale isci-hafif=1   # yük artınca ses işçisi sayısı (WHISPER_IS_PARCACIGI'yı işçi başına çekirdeğe indir)
 ```
+
+- **İnternetsiz sunucu:** internete bağlı bir makinede `python deploy/paket_hazirla.py` → `dist/kurulum/ses-flag-<sürüm>/`
+  (imajlar + modeller + kur betikleri) hedefe kopyalanır, orada `sh kur.sh` ya da `kur.ps1`. Güncelleme aynı yolla;
+  betik önce veritabanı yedeği alır. Ayrıntı: [docs/yonetici_kilavuzu.md](docs/yonetici_kilavuzu.md).
+- **Veritabanı sürümü:** açılışta kendiliğinden güncellenir (Alembic, `flagapi/gocler.py`); elle:
+  `python -m flagapi.gocler durum | yukselt`.
+- **Ayarları taşıma:** Kelime Listeleri → "Ayarları taşı" (özel türler + listeler tek JSON; test → canlı).
 
 Not: PostgreSQL şifresi hacim ilk oluşturulurken kaydedilir. Sonradan `.env`'deki `POSTGRES_SIFRE` değişirse API/işçi
 "password authentication failed" verir; hacmi silmeden eşitlemek için:
