@@ -268,13 +268,14 @@ def ses_bolumu(gl: Gliner, klasor: Path, api: str) -> list[str]:
         print(f"\r  ses {i}/{len(sesler)}", end="", flush=True)
     print()
     if not parcalar:
-        return ["### Sentetik ses", "", "İşlenen çağrı yok.", ""]
+        return [f"### Sentetik ses — {klasor.name}", "", "İşlenen çağrı yok.", ""]
     g_t = gl.turler(gl.olasilik([p["metin"] for p in parcalar]))
     for p, g in zip(parcalar, g_t):
         p["gliner"] = g
     gercek = [p["dogru"] for p in parcalar]
     sk = {"bizim sistem": skor(gercek, [p["bizim"] for p in parcalar]), "GLiNER": skor(gercek, g_t)}
-    m = tablo(f"Sentetik ses: ses tanımanın ürettiği müşteri parçaları ({len(sesler)} çağrı, {len(parcalar)} parça)",
+    m = tablo(f"Sentetik ses — {klasor.name}: ses tanımanın ürettiği müşteri parçaları ({len(sesler)} çağrı, "
+              f"{len(parcalar)} parça)",
               sk, f"Sistem: {saglik.get('stt_motoru')} · {saglik.get('model_surumu')}. Doğru türler doğru metnin "
                   "parçaya hizalanan kelimelerinden.")
     f = lambda x: "—" if x is None else f"%{100 * x:.0f}"  # noqa: E731
@@ -300,7 +301,8 @@ def main() -> None:
     ap.add_argument("--gliner", required=True, help="GLiNER2.5-Decide-TR: Hugging Face kimliği ya da yerel klasör")
     ap.add_argument("--veri", nargs="+", help="doğrulama cümleleri için BILOU dosyaları (varsayılan: egitim_komutu.json)")
     ap.add_argument("--veri-ek", nargs="*", default=[], help="tamamı ölçülecek ek BILOU dosyaları (ör. altın test2)")
-    ap.add_argument("--ses", help="sentetik çağrı klasörü (.wav + doğru .json; ornek-veri-v1/sentetik-cagrilar)")
+    ap.add_argument("--ses", nargs="+", help="sentetik çağrı klasör(ler)i (.wav + doğru .json; ornek-veri-v1/"
+                                                "sentetik-cagrilar alt klasörleri, ör. ses_gurultu ses_mono); her biri ayrı tablo")
     ap.add_argument("--api", default="http://localhost:8001", help="--ses için çalışan backend")
     ap.add_argument("--en-cok", type=int, default=0, help="en çok kaç doğrulama cümlesi (0 = hepsi)")
     ap.add_argument("--toplu", type=int, default=8)
@@ -349,8 +351,10 @@ def main() -> None:
     rapor += ["## 2. Parçalanmış metin", ""] + parca_bolumu(bizim, gl, dog, a.tohum)
 
     if a.ses:
-        print("3) sentetik ses…", flush=True)
-        rapor += ["## 3. Sentetik ses", ""] + ses_bolumu(gl, Path(a.ses), a.api)
+        rapor += ["## 3. Sentetik ses", ""]
+        for klasor in a.ses:
+            print(f"3) sentetik ses: {klasor}…", flush=True)
+            rapor += ses_bolumu(gl, Path(klasor), a.api)
 
     hiz = lambda x: 1000 * x.sure / max(x.adet, 1)  # noqa: E731
     rapor += ["## Hız (işlemci)", "", f"Bizim: {hiz(bizim):.1f} ms/cümle · GLiNER: {hiz(gl):.1f} ms/cümle "
