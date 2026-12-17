@@ -32,14 +32,15 @@ from bilou import bilou_to_spans  # noqa: E402
 from toparla import _bilou  # noqa: E402
 
 _KATLA = str.maketrans("çğıöşüâîû", "cgiosuaiu")
-TALEP_ADI = ("talep", "taleb", "basvur", "kayd", "kayit", "islem", "istek", "isteg", "dosya")
-# 1. tekil iyelik (+ hâl eki): iadem, iademi, talebime, başvurum, isteğimi, işlemimin
-_IYELIK_1T = re.compile(r"[iu]?m([iu]|e|a|in|un|de|da|den|dan|le|la)?$")
+# talep adı + 1. tekil iyelik: talebim(e/i), başvurum(u/a), isteğim(i/e). "işlem/kayıt" alınmaz: "iptal işlemim
+# sırasında sorun yaşadım" süreç şikâyetidir, "iade işlemi" 3. kişi (17.12 ikinci deneme örnekleri)
+_TALEP_1T = re.compile(r"^(talebim|basvurum|istegim)")
+_TUR_1T = re.compile(r"^(iadem|iptalim|feshim)")  # "iademi", "iademin" (ama "iadesi" değil)
 # firmanın yapmadığı: 2. çoğul olumsuz ("etmediniz", "yapmıyorsunuz") ya da edilgen olumsuz ("edilmedi", "yapılmazsa")
 _YAPMADINIZ = re.compile(r"^(et|yap|gerceklestir|kapat|sonlandir|feshet|bitir|ode|yatir|ver|gonder|aktar|yolla)"
-                         r"m[eaiu]\w*(niz|nuz)$")
+                         r"m[eaiu](d|y|z|m)\w*(niz|nuz)$")  # "etmediniz", "etmiyorsunuz"; "etmeniz" değil
 _YAPILMADI = re.compile(r"^(ed|yap|gerceklestir|kapat|sonlandir|feshed|bitir|ode|yatir|ver|gonder|aktar|yolla)"
-                        r"(il|ul|n)m[ea](d|z|m|y|s)")
+                        r"(il|ul|n)m[ea](d|z|m|y)")  # "edilmedi", "yapılmazsa", "edilmemiş"; "edilmesini" değil
 IPTAL_FIIL = ("kapat", "sonlandir", "feshe", "feshed", "bitir")
 GERI_FIIL = ("ode", "yatir", "ver", "gonder", "aktar", "yolla")
 
@@ -58,9 +59,9 @@ def _cevir(k: list[str]) -> tuple[str, str, int, int] | None:
         tur = "IADE" if w.startswith("iade") else "IPTAL" if w.startswith(("iptal", "fesih")) else None
         if tur:
             # isim öbeği: "iadem" / "iade talebim" / "iptal isteğimi"
-            if i + 1 < len(k) and k[i + 1].startswith(TALEP_ADI) and _IYELIK_1T.search(k[i + 1]):
+            if i + 1 < len(k) and _TALEP_1T.match(k[i + 1]):
                 return "isim", tur, i, i + 1
-            if w not in ("iade", "iptal") and _IYELIK_1T.search(w):
+            if _TUR_1T.match(w):
                 return "isim", tur, i, i
             # fiil: "iade etmediniz", "iade edilmedi", "iadesi yapılmazsa"
             if i + 1 < len(k) and _firma_yapmadi(k[i + 1]):

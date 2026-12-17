@@ -46,7 +46,12 @@ def test_ilk_surumun_yanlis_cevirdikleri_sikayet_kalir():
               "benimki iki saat sonra iptal edildi",
               "Bugün kendi kendine iade edilmiş",
               "nombi'den aldığım çay makinesi için iade ettim satıcı iadeyi reddettim",
-              "iade politikanız berbat", "iptal ücreti çok yüksek", "modem sürekli kapanıyor"):
+              "iade politikanız berbat", "iptal ücreti çok yüksek", "modem sürekli kapanıyor",
+              # ikinci sürümün ilk denemesinde yanlış çevrilenler (17.12)
+              "talimatın iptal edilmesini müşteri temsilcisine izah ettiğim halde savunmaya geçtiler",
+              "alt tarafı bir iade işlemi yapılacak ama her seferinde beni yoruyorsunuz",
+              "geçen ay bilet iptal işlemim sırasında çok büyük sorun yaşadım",
+              "iptal etmeniz gerekiyordu diyorlar"):
         assert set(_turler(m)) == {"SIKAYET"}, m
 
 
