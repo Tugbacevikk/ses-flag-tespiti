@@ -275,6 +275,8 @@ export async function flagAra(suzgec: {
   dusukGuven?: boolean // yalnız modelin emin olmadığı, henüz incelenmemiş flag'ler (en az emin olunan önce)
   konu?: string // alt kategori
   kaynak?: 'model' | 'liste' | 'sozluk' | 'anlam' // flag'i ne buldu
+  /** birden çok tür: herhangi (birleşim) · cagri (hepsi aynı çağrıda) · sira (hepsi aynı sözde) */
+  eslesme?: 'herhangi' | 'cagri' | 'sira'
   boyut?: number
 }): Promise<AramaCevabi> {
   const p = new URLSearchParams()
@@ -286,6 +288,7 @@ export async function flagAra(suzgec: {
   if (suzgec.bitTarih) p.set('bit_tarih', suzgec.bitTarih)
   if (suzgec.konu) p.set('alt_kategori', suzgec.konu)
   if (suzgec.kaynak) p.set('kaynak', suzgec.kaynak)
+  if (suzgec.eslesme && suzgec.eslesme !== 'herhangi' && suzgec.turler.length > 1) p.set('eslesme', suzgec.eslesme)
   if (suzgec.dusukGuven) {
     p.set('en_cok_guven', String(ESIKLER.dusuk_guven))
     p.set('incelenmemis', 'true')

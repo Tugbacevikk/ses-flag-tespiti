@@ -14,6 +14,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
   const [dusukGuven, setDusukGuven] = useState(false)
   const [konu, setKonu] = useState('')
   const [kaynak, setKaynak] = useState<'' | 'model' | 'liste' | 'sozluk' | 'anlam'>('')
+  const [eslesme, setEslesme] = useState<'herhangi' | 'cagri' | 'sira'>('herhangi')
   const [sayfa, setSayfa] = useState(1)
   const [cevap, setCevap] = useState<AramaCevabi | null>(null)
   const [hata, setHata] = useState<string | null>(null)
@@ -23,7 +24,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
     setHata(null)
     setYukleniyor(true)
     try {
-      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven, konu, kaynak: kaynak || undefined }))
+      setCevap(await flagAra({ turler, q: q.trim(), dosya: dosya.trim(), konusmaci, basTarih, bitTarih, sayfa: s, dusukGuven, konu, kaynak: kaynak || undefined, eslesme }))
       setSayfa(s)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -59,6 +60,18 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
             </button>
           ))}
           <span className="soluk kucuk">{turler.length ? '' : 'tür seçilmezse hepsi'}</span>
+          {turler.length > 1 && (
+            <div className="secenek-grup eslesme" role="radiogroup" aria-label="Seçilen türler nasıl birleşsin">
+              {([['herhangi', 'Herhangi biri', 'türlerden biri geçen flag\'ler'],
+                 ['cagri', 'Hepsi aynı çağrıda', 'seçilen türlerin hepsinin geçtiği çağrılar'],
+                 ['sira', 'Hepsi aynı sözde', 'aynı konuşma sırasında birlikte geçenler']] as const).map(([d, ad, acik]) => (
+                <button type="button" key={d} role="radio" aria-checked={eslesme === d} title={acik}
+                  className={eslesme === d ? 'secili' : ''} onClick={() => setEslesme(d)}>
+                  <b>{ad}</b><span>{acik}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="arama-alanlar">
           <label>Sözde geçen<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ör. fatura, iptal" /></label>

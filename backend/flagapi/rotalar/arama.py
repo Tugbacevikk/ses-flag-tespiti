@@ -28,6 +28,10 @@ def kur(b: Baglam) -> APIRouter:
                  kaynak: str | None = Query(None, pattern="^(model|liste|sozluk|anlam)$",
                                             description="flag'i ne buldu: model, liste (kelime listesi), sozluk (küfür), "
                                                         "anlam (tanımdan, anlamdan bul)"),
+                 eslesme: str = Query("herhangi", pattern="^(herhangi|cagri|sira)$",
+                                      description="birden çok tür seçiliyse: herhangi = türlerden biri (birleşim); "
+                                                  "cagri = seçilen türlerin HEPSİNİN geçtiği çağrılar; sira = hepsinin "
+                                                  "aynı konuşma sırasında (aynı sözde) geçtiği yerler"),
                  sirala: str = Query("yeni", pattern="^(yeni|guven)$",
                                      description="yeni: en yeni çağrı önce; guven: en emin olunmayan önce"),
                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
@@ -49,6 +53,19 @@ def kur(b: Baglam) -> APIRouter:
                     raise HTTPException(422, f"bilinmeyen tür: {bad}")
         if turler:
             kosul.append(Flag.tur.in_(turler))
+        if eslesme != "herhangi" and len(set(turler)) > 1:
+            # kesişim: her seçilen tür için o çağrıda (ya da o sırada) en az bir flag olmalı
+            from sqlalchemy import and_, exists
+            from sqlalchemy.orm import aliased
+
+            for t in set(turler):
+                F2 = aliased(Flag)
+                ayni = [F2.cagri_id == Flag.cagri_id, F2.tur == t]
+                if eslesme == "sira":
+                    ayni.append(F2.sira_no == Flag.sira_no)
+                if konusmaci:
+                    ayni.append(F2.konusmaci == konusmaci.upper())
+                kosul.append(exists().where(and_(*ayni)))
         if q:
             from ..stt import tr_kucuk  # metin küçük harfle saklanır (STT çıktısı); İ/I için Türkçe küçültme
 

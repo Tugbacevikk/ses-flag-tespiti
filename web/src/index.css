@@ -711,3 +711,6 @@ input[type=range] { accent-color: var(--metin); }
 .kaydet-cubugu > .soluk { flex: 1; min-width: 200px; }
 .iskelet-kart { height: 180px; border-radius: 12px; background: linear-gradient(90deg, var(--yuzey) 25%, var(--yuzey-2) 50%, var(--yuzey) 75%); background-size: 200% 100%; animation: iskelet 1.2s infinite linear; }
 @keyframes iskelet { to { background-position: -200% 0; } }
+
+.secenek-grup.eslesme { margin-left: auto; }
+.secenek-grup.eslesme button { padding: 0.35rem 0.6rem; }

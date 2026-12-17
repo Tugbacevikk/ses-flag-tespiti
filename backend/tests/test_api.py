@@ -586,3 +586,28 @@ def test_kufur_defolu_kufur_degil(istemci):
     assert k.uygula(["ürün", "defolu", "çıktı"], ["O", "U-KUFUR", "O"])[0] == ["O", "O", "O"]  # modelin yanlışı
     assert k.uygula(["defolun", "buradan"], ["O", "O"])[0] == ["U-KUFUR", "O"]
     assert k.uygula(["defol", "git"], ["O", "O"])[0] == ["B-KUFUR", "L-KUFUR"]
+
+
+def test_ara_eslesme_kesisim(istemci):
+    """eslesme=cagri: seçilen türlerin hepsi aynı çağrıda; sira: aynı sözde. herhangi: birleşim (varsayılan)."""
+    from datetime import datetime
+
+    from flagapi.db import Cagri, Flag
+
+    with istemci() as c:
+        with c.app.state.oturum() as s:
+            def cagri(cid, flaglar):
+                s.add(Cagri(id=cid, dosya_adi=f"{cid}.wav", sha256=cid, yol=f"/yok/{cid}.wav", durum="bitti",
+                            olusturma=datetime(2026, 12, 1)))
+                for sira, tur in flaglar:
+                    s.add(Flag(cagri_id=cid, sira_no=sira, tur=tur, metin="x", kelime_bas=0, kelime_bit=0, bas=0, bit=1,
+                               konusmaci="MUSTERI", model_surumu="m"))
+            cagri("ikisi_ayni_sira", [(1, "SIKAYET"), (1, "KUFUR")])
+            cagri("ikisi_farkli_sira", [(1, "SIKAYET"), (2, "KUFUR")])
+            cagri("yalniz_sikayet", [(1, "SIKAYET")])
+            s.commit()
+        p = [("tur", "SIKAYET"), ("tur", "KUFUR")]
+        cag = lambda e: {x["cagri_id"] for x in c.get("/api/ara", params=p + [("eslesme", e)]).json()["sonuclar"]}  # noqa: E731
+        assert cag("herhangi") == {"ikisi_ayni_sira", "ikisi_farkli_sira", "yalniz_sikayet"}
+        assert cag("cagri") == {"ikisi_ayni_sira", "ikisi_farkli_sira"}
+        assert cag("sira") == {"ikisi_ayni_sira"}
