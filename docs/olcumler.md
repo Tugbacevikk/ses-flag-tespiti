@@ -600,3 +600,19 @@ kapattırmak istiyorum", "paketimden çıkmak istiyorum", "beğenmedim geri yoll
 değiştirdiler" → KÜFÜR (modelden; kelime listesindeki hariç ifadeleri bu kalıbı kapsamıyor).
 
 Sonuç: neden (1) eşikti; eğitim verisi değil. Her sette cümle düzeyi eşit ya da daha iyi, K-037 hedefi korunuyor.
+
+## Küfür listesinde esnek eşleşme (17.12.2026, v8b+v8c + olumsuzluk filtresi)
+
+`karsilastir.py --kufur-liste ikisi` (listesiz / tam liste / esnek liste), yalnız müşteri cümleleri:
+
+| Set | KÜFÜR F1 listesiz → tam → esnek | Kaçırılan | Yanlış alarm | Esnek eşleşmenin eklediği |
+|---|---|---|---|---|
+| test2 (166) | 1.00 → 1.00 → 1.00 | 23 = 23 = 23 | 12 = 12 = 12 | 0 |
+| Model test bölümü (752) | 0.93 → 0.94 → 0.94 | 81 → 78 → 78 | 103 = 103 = 103 | 0 |
+| Whisper (648) | 0.80 → 0.80 → 0.80 | 107 → 106 → 106 | 92 = 92 = 92 | 0 |
+| Whisper, yodas hariç (503) | 0.82 → 0.82 → 0.82 | 69 = 69 = 69 | 71 = 71 = 71 | 0 |
+
+Esnek eşleşme hiçbir sette tek kelime eklemedi: ne kazanç ne yanlış alarm. Modelin kaçırdığı küfürler bir harf
+bozulmuş liste kelimeleri değil (çok bozuk, listede olmayan kelime ya da başka bir flag öbeğinin içinde). Tam liste
+v8b+v8c'de de küçük katkı veriyor (bölüm −3, Whisper −1 kaçırılan, yanlış alarm yok). Karar: esnek eşleşme kodda
+kalır, varsayılan kapalı (K-039); gerçek çağrılarda ses tanıma küfrü tek harfle bozuyorsa Sistem sayfasından açılır.

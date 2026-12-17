@@ -394,7 +394,7 @@ Eşikler `flag-model-kendi-v8b/toplu_esikler.json` içinde; doğrulamada seçile
 `--yalniz` ile indirilebilir (`FLAG_MODEL_DIR=flag-model-kendi-v7+flag-model-kendi-v4f`). Açık kalanlar: kibar/dolaylı
 istek ("paketimden çıkmak istiyorum"), "defolu parçayı" → KÜFÜR.
 
-## K-039 Küfür listesinde esnek eşleşme (17.12.2026, ölçüm bekliyor)
+## K-039 Küfür listesinde esnek eşleşme (17.12.2026): kodda, varsayılan kapalı
 
 Whisper testinde KÜFÜR F1 0.78–0.80; kaçırılanların bir kısmı ses tanımanın bir harfini bozduğu küfür ("sktir",
 "siktiğ", "oruspu"), liste tam eşleşme aradığı için yakalanmıyordu. KÜFÜR listesine esnek eşleşme eklendi
@@ -402,5 +402,6 @@ Whisper testinde KÜFÜR F1 0.78–0.80; kaçırılanların bir kısmı ses tan�
 5+ harfli tek kelimelik ifadeler; ilk harf aynı; tek harf değişimi ya da yan yana iki harfin yer değiştirmesi (kalanı
 ek sayılır), harf düşmesi/eklenmesi yalnız eksiz kelimede; kalıbın yarım hâli ("sıktı" → "siktir") eşleşmez; kelime
 flag modelinin sözlüğündeki olağan bir kelimeyle (4+ harf; "iptal" → "aptal", "şekerim" → "sikerim") başlıyorsa
-eşleşmez; hariç ifadeler yine geçerli. Önce tam eşleşme denenir. Varsayılan kapalı; `karsilastir.py --kufur-liste
-ikisi` ölçümüne göre açılır.
+eşleşmez; hariç ifadeler yine geçerli. Önce tam eşleşme denenir. Varsayılan kapalı. Ölçüm (`karsilastir.py --kufur-liste ikisi`, 4 set): esnek eşleşme hiç kelime eklemedi
+(kazanç da yanlış alarm da 0); test setlerinde kaçan küfürler tek harf bozulması değil. Kapalı kalır, gerçek çağrıda
+ihtiyaç görülürse açılır.
