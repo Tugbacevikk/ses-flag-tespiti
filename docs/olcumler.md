@@ -436,3 +436,29 @@ ISSAI'nin dev/test bölümü ve Common Voice doğrulama/test cümleleri dışlan
 - ISSAI okunmuş konuşma: okunmuş cümlede (Common Voice) iyileşti, gerçek gündelik konuşmada ve bağımsız setlerde
   değişmedi. Gerçek konuşma setleri 40'ar ses; ±1–2 puan fark gürültü düzeyinde.
 - Karar kuralı (gerçek konuşmada belirgin iyileşme) sağlanmadı: **whisper-tel2 kalır** (K-032).
+
+## Benchmark: flag modeli (v7+v4f) ve GLiNER2.5-Decide-TR (17.12.2026)
+
+`src/benchmark.py`. Bizim: ONNX int8, tür eşikleri, olumsuzluk filtresi. GLiNER: çoklu etiket sorusu, eşikleri
+doğrulamada seçildi (ŞİK 0.3, İPT 0.9, KÜF 0.8, İAD 0.4). Doğrulama setinde bizim eşiklerimiz de seçildiği için asıl
+karşılaştırma test2 ve sentetik sestir.
+
+| Set | F1 bizim (ŞİK/İPT/KÜF/İAD) | F1 GLiNER | Tam doğru cümle | Yanlış alarm | Kaçırılan |
+|---|---|---|---|---|---|
+| Doğrulama (683) | 0.83 / 0.84 / 0.90 / 0.93 | 0.70 / 0.64 / 0.64 / 0.82 | %82 – %58 | 79 – 246 | 61 – 95 |
+| test2 (166) | 0.87 / 0.89 / 0.91 / 0.90 | 0.77 / 0.70 / 0.64 / 0.87 | %81 – %61 | 14 – 46 | 23 – 33 |
+| Olumsuzluk 1–3 (219) | 0.86 / 0.89 / — / 0.89 | 0.75 / 0.73 / — / 0.71 | %88 – %62 | 6 – 81 | 20 – 2 |
+| Ses: ses_gurultu (225 parça) | 0.81 / 0.84 / 0.86 / 0.83 | 0.64 / 0.78 / 0.67 / 0.80 | %82 – %63 | 25 – 61 | 17 – 26 |
+| Ses: ses_mono (135 parça) | 0.83 / 0.89 / 0.90 / 0.91 | 0.69 / 0.86 / 0.57 / 0.77 | %78 – %55 | 19 – 45 | 12 – 23 |
+
+Parçalanmış metin (646 doğrulama cümlesi): bizim tam doğru %81 → %80 (2 parça) → %79 (3 parça) → %75 (4 kelimelik
+pencere); GLiNER %56 → %39 ve yanlış alarmı 246 → 462. Bütün cümlede bulunan türün parçalı hâlde korunması bizde
+ŞİK %90–93, İPT %85–89, KÜF %99, İAD %100; GLiNER ~%100 ama bunun bedeli yanlış alarm patlaması. Seste 1–3 kelimelik
+parçada bulunan: bizim %83, GLiNER %50.
+
+Hız (işlemci): bizim 9,5 ms/cümle, GLiNER 156,5 ms/cümle (~16 kat).
+
+Sonuç: dört temel türde model her sette ve her türde önde; GLiNER yalnız özel türler için (anlamdan bul) kalır,
+temel türlere eklenmez (K-031 doğrulandı). Açık iki nokta: (1) olumsuzluk setlerinde bizim 20 kaçırılan (olumsuz
+biçimli gerçek flag'ler, ör. "bir daha almam"); (2) parçalanınca İPTAL'in %11–15'i kayboluyor ("aboneliğimi" |
+"iptal edin" ayrı parçalara düşünce).
