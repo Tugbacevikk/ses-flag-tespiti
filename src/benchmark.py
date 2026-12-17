@@ -238,6 +238,21 @@ def parca_bolumu(bizim: Bizim, gl: Gliner, satirlar: list[dict], tohum: int) -> 
     return m + [""]
 
 
+def dayanikli(c, yontem: str, yol: str, deneme: int = 6, **kw):
+    """Bağlantı koparsa (uzun ölçümde keep-alive soketi düşebilir) birkaç kez yeniden dener."""
+    import httpx
+
+    for i in range(deneme):
+        try:
+            r = c.request(yontem, yol, **kw)
+            r.raise_for_status()
+            return r
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            if isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500 or i == deneme - 1:
+                raise
+            time.sleep(2 * (i + 1))
+
+
 def ses_bolumu(gl: Gliner, klasor: Path, api: str) -> list[str]:
     import json
     import os
@@ -248,22 +263,23 @@ def ses_bolumu(gl: Gliner, klasor: Path, api: str) -> list[str]:
 
     basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
     c = httpx.Client(base_url=api, timeout=120, headers=basliklar)
-    saglik = c.get("/api/saglik").json()
+    saglik = dayanikli(c, "GET", "/api/saglik").json()
     parcalar = []
     sesler = sorted(p for p in klasor.iterdir() if p.suffix.lower() in {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
                     and p.with_suffix(".json").exists())
     for i, wav in enumerate(sesler, 1):
-        r = c.post("/api/calls", files={"dosya": (wav.name, wav.read_bytes(), "application/octet-stream")}).json()
+        r = dayanikli(c, "POST", "/api/calls",
+                      files={"dosya": (wav.name, wav.read_bytes(), "application/octet-stream")}).json()
         if r.get("tekrar"):
             flagle_bekle(c, r["cagri_id"])
         for _ in range(1200):
-            d = c.get(f"/api/jobs/{r['is_id']}").json() if r.get("is_id") else {"durum": "bitti"}
+            d = dayanikli(c, "GET", f"/api/jobs/{r['is_id']}").json() if r.get("is_id") else {"durum": "bitti"}
             if d["durum"] in ("bitti", "hata"):
                 break
             time.sleep(0.5)
         if d["durum"] != "bitti":
             continue
-        tr = c.get(f"/api/calls/{r['cagri_id']}/transcript").json()
+        tr = dayanikli(c, "GET", f"/api/calls/{r['cagri_id']}/transcript").json()
         parcalar += parca_dogrulari(json.loads(wav.with_suffix(".json").read_text(encoding="utf-8")), tr)
         print(f"\r  ses {i}/{len(sesler)}", end="", flush=True)
     print()
@@ -308,8 +324,15 @@ def main() -> None:
     ap.add_argument("--toplu", type=int, default=8)
     ap.add_argument("--tohum", type=int, default=7)
     ap.add_argument("--filtresiz", action="store_true", help="bizim modelde olumsuzluk filtresini kapat")
-    ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
+    ap.add_argument("--bolum", default="1,2,3", help="çalışacak bölümler (ör. 3: yalnız sentetik ses; GLiNER eşiği "
+                                                        "yine doğrulamada seçilir)")
+    ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz (her bölümden sonra güncellenir)")
     a = ap.parse_args()
+    bolumler = {x.strip() for x in a.bolum.split(",")}
+
+    def kaydet() -> None:
+        if a.rapor:
+            Path(a.rapor).write_text("\n".join(rapor) + "\n", encoding="utf-8")
 
     from firma_guncelle import test_satirlari
     from gliner_dene import dogrulama_cumleleri
@@ -322,47 +345,57 @@ def main() -> None:
 
     print("1) metin: doğrulama cümleleri…", flush=True)
     dog = dogrulama_cumleleri(a.model, a.veri, a.en_cok)
-    rapor += ["## 1. Metin", ""] + metin_bolumu(bizim, gl, dog, "Doğrulama cümleleri", esik_sec=True)
+    bolum1 = metin_bolumu(bizim, gl, dog, "Doğrulama cümleleri", esik_sec=True)  # GLiNER eşiği her durumda
+    if "1" in bolumler:
+        rapor += ["## 1. Metin", ""] + bolum1
     rapor += ["GLiNER eşikleri (doğrulamada seçildi): " + " · ".join(f"{t} {gl.esik[t]}" for t in TURLER), ""]
-    for y in a.veri_ek:
+    kaydet()
+    for y in (a.veri_ek if "1" in bolumler else []):
         print(f"1) metin: {y}…", flush=True)
         rapor += metin_bolumu(bizim, gl, test_satirlari([y]), Path(y).name)
-    # olumsuzluk setleri: yapay cümleler, beklenen tür kümesi grubundan
-    sat = []
-    for set_ in SETLER.values():
-        for (grup, tur), cumleler in set_.items():
-            if grup not in BEKLENEN:
-                continue
-            for c in cumleler:
-                tok = c.split()
-                sat.append({"tokenler": tok, "etiketler": ["O"] * len(tok), "_beklenen": {tur} if BEKLENEN[grup] else set(),
-                            "_tur": tur})
-    b_et = bizim.etiketle([s["tokenler"] for s in sat])
-    g_t = gl.turler(gl.olasilik([" ".join(s["tokenler"]) for s in sat]))
-    # yalnız hedef türe bakılır (olumsuzluk_olc.py ile aynı): cümlede başka tür olması sayılmaz
-    gercek = [s["_beklenen"] for s in sat]
-    sk = {"bizim": skor(gercek, [turler(e) & {s["_tur"]} for e, s in zip(b_et, sat)]),
-          "GLiNER": skor(gercek, [g & {s["_tur"]} for g, s in zip(g_t, sat)])}
-    rapor += tablo(f"Olumsuzluk setleri 1–3 ({len(sat)} yapay cümle; olumsuz, koşullu, olumsuz biçimli gerçek flag, "
-                   "kontrol)", sk, "Yalnız cümlenin hedef türüne bakılır. Yanlış alarm burada büyük ölçüde olumsuz "
-                   "cümleye konan flag'dir.")
+    if "1" in bolumler:
+        # olumsuzluk setleri: yapay cümleler, beklenen tür kümesi grubundan
+        sat = []
+        for set_ in SETLER.values():
+            for (grup, tur), cumleler in set_.items():
+                if grup not in BEKLENEN:
+                    continue
+                for c in cumleler:
+                    tok = c.split()
+                    sat.append({"tokenler": tok, "etiketler": ["O"] * len(tok), "_beklenen": {tur} if BEKLENEN[grup] else set(),
+                                "_tur": tur})
+        b_et = bizim.etiketle([s["tokenler"] for s in sat])
+        g_t = gl.turler(gl.olasilik([" ".join(s["tokenler"]) for s in sat]))
+        # yalnız hedef türe bakılır (olumsuzluk_olc.py ile aynı): cümlede başka tür olması sayılmaz
+        gercek = [s["_beklenen"] for s in sat]
+        sk = {"bizim": skor(gercek, [turler(e) & {s["_tur"]} for e, s in zip(b_et, sat)]),
+              "GLiNER": skor(gercek, [g & {s["_tur"]} for g, s in zip(g_t, sat)])}
+        rapor += tablo(f"Olumsuzluk setleri 1–3 ({len(sat)} yapay cümle; olumsuz, koşullu, olumsuz biçimli gerçek flag, "
+                       "kontrol)", sk, "Yalnız cümlenin hedef türüne bakılır. Yanlış alarm burada büyük ölçüde olumsuz "
+                       "cümleye konan flag'dir.")
+    kaydet()
 
-    print("2) parçalanmış metin…", flush=True)
-    rapor += ["## 2. Parçalanmış metin", ""] + parca_bolumu(bizim, gl, dog, a.tohum)
+    if "2" in bolumler:
+        print("2) parçalanmış metin…", flush=True)
+        rapor += ["## 2. Parçalanmış metin", ""] + parca_bolumu(bizim, gl, dog, a.tohum)
+        kaydet()
 
-    if a.ses:
+    if a.ses and "3" in bolumler:
         rapor += ["## 3. Sentetik ses", ""]
         for klasor in a.ses:
             print(f"3) sentetik ses: {klasor}…", flush=True)
-            rapor += ses_bolumu(gl, Path(klasor), a.api)
+            try:
+                rapor += ses_bolumu(gl, Path(klasor), a.api)
+            except Exception as e:  # noqa: BLE001 — bir klasörün hatası ötekileri ve raporu durdurmasın
+                rapor += [f"### Sentetik ses — {Path(klasor).name}", "", f"HATA: {type(e).__name__}: {e}", ""]
+            kaydet()
 
     hiz = lambda x: 1000 * x.sure / max(x.adet, 1)  # noqa: E731
     rapor += ["## Hız (işlemci)", "", f"Bizim: {hiz(bizim):.1f} ms/cümle · GLiNER: {hiz(gl):.1f} ms/cümle "
               f"(toplu {a.toplu}; {bizim.adet} / {gl.adet} cümle)", ""]
-    metin = "\n".join(rapor)
-    print("\n" + metin)
+    kaydet()
+    print("\n" + "\n".join(rapor))
     if a.rapor:
-        Path(a.rapor).write_text(metin, encoding="utf-8")
         print(f"rapor: {a.rapor}")
 
 

@@ -78,3 +78,19 @@ def test_metin_bolumu_ve_esik():
     gl = SahteGliner()
     m = bm.metin_bolumu(SahteBizim(), gl, satirlar, "deneme", esik_sec=True)
     assert any("F1 IPTAL (örnek 1)" in x for x in m) and gl.esik["IPTAL"] > 0.3
+
+
+def test_dayanikli_yeniden_dener(monkeypatch):
+    import httpx
+
+    sayac = {"n": 0}
+
+    def isleyici(istek):
+        sayac["n"] += 1
+        if sayac["n"] < 3:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        return httpx.Response(200, json={"durum": "bitti"})
+
+    monkeypatch.setattr(bm.time, "sleep", lambda s: None)
+    c = httpx.Client(transport=httpx.MockTransport(isleyici), base_url="http://x")
+    assert bm.dayanikli(c, "GET", "/api/jobs/1").json() == {"durum": "bitti"} and sayac["n"] == 3
