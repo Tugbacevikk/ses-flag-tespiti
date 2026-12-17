@@ -68,6 +68,18 @@ def kur(b: Baglam) -> APIRouter:
                 d["son_analiz"] = {"stt_motoru": son.stt_motoru, "model_surumu": son.model_surumu}
         return d
 
+    @r.get("/api/kontrol")
+    def sistem_kontrolu():
+        """python -m flagapi.kontrol ile aynı denetimler (yalnız yönetici): modeller, veritabanı sürümü, kuyruk ve
+        işçiler, depo, kimlik. Hiçbir şeyi değiştirmez."""
+        from dataclasses import asdict
+
+        from ..kontrol import HATA, UYARI, hepsi
+
+        s = hepsi(a)
+        return {"hata": sum(x.durum == HATA for x in s), "uyari": sum(x.durum == UYARI for x in s),
+                "sonuclar": [asdict(x) for x in s]}
+
     @r.get("/api/gorevler/{gorev_id}")
     def gorev_durumu(gorev_id: str):
         """Arka plan görevi (yeniden flag'leme, listeleri uygulama, anlam önizleme): durum, ilerleme, sonuç."""

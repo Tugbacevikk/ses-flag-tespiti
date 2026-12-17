@@ -83,7 +83,7 @@ def bul(kullanicilar: list[Kullanici], verilen: str) -> Kullanici | None:
 
 def izinli(rol: str, yontem: str, yol: str) -> bool:
     if yontem in ("GET", "HEAD", "OPTIONS"):
-        return yol != "/api/islem-gecmisi" or rol == "yonetici"
+        return yol not in ("/api/islem-gecmisi", "/api/kontrol") or rol == "yonetici"
     if rol == "yonetici":
         return True
     if rol == "kalite":
