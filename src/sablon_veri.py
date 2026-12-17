@@ -212,7 +212,9 @@ KIBAR_IADE = ["ürünü size geri yolluyorum", "paketi geri postalayacağım", "
 DURUM_SIKAYET = ["ödemem iki kere çekilmiş", "tarife yanlış uygulanmış", "montaj eksik yapılmış",
                  "teknisyen işi yarım bıraktı", "hesap özetim hatalı gelmiş", "paket yanlış tanımlanmış",
                  "indirim yansıtılmamış", "kampanya ücreti fazla alınmış", "kargo yanlış adrese gitmiş",
-                 "sipariş eksik gönderilmiş", "faturaya fazladan kalem eklenmiş", "hattım haber vermeden kesilmiş"]
+                 "sipariş eksik gönderilmiş", "faturaya fazladan kalem eklenmiş", "hattım haber vermeden kesilmiş",
+                 # "defolu" küfür değil (17.12 lavoir: "defolu" → KÜFÜR yanlış alarmı)
+                 "ürün defolu çıktı", "bana defolu mal gönderdiniz", "kutudan defolu bir cihaz çıktı"]
 OZNE_KOSUL = ["teknisyen yine gelmezse", "kurye bir daha gecikirse", "bu arıza tekrarlarsa",
               "fatura yine yüksek gelirse", "temsilciniz yine kaba davranırsa", "paket yarın da ulaşmazsa",
               "kimse geri dönmezse", "bu hafta da bağlanamazsam", "ücret yine yanlış çekilirse"]

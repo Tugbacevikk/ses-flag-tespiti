@@ -405,6 +405,8 @@ CUMLELER4: dict[tuple[str, str], list[str]] = {
         "vidayı biraz daha sıkın",
         "dişimi sıkıp bekledim",
         "kemerlerimizi sıkmamız gerekiyor",
+        "aldığım ayakkabı defolu geldi",
+        "defolu parçayı değiştirdiler",
     ],
     ("kosul", "SIKAYET"): [
         "teslimat yine gecikirse tüketici hakem heyetine giderim",

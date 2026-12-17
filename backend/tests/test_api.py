@@ -570,3 +570,19 @@ def test_kufur_haric_can_sikintisi(istemci):
     assert k.uygula(["canımı", "sıkma", "siktir", "git"], ["O", "U-KUFUR", "B-KUFUR", "L-KUFUR"])[0] == [
         "O", "O", "B-KUFUR", "L-KUFUR"]
     assert ifade_normal("Canımı Sıktı") == "canimi sikti"
+
+
+def test_kufur_defolu_kufur_degil(istemci):
+    """Göç 0005: hazır listede "defol" kökü "defolu"yu yakalamaz; "defolun" ve "defol git" yakalanır."""
+    from flagapi.listeler import Katman, ifade_normal
+
+    with istemci() as c:
+        liste = c.get("/api/listeler", params={"tur": "KUFUR"}).json()
+    ara = [tuple(ifade_normal(x["ifade"]).split()) for x in liste if x["tip"] == "ara"]
+    haric = [tuple(ifade_normal(x["ifade"]).split()) for x in liste if x["tip"] == "haric"]
+    assert ("defol",) not in ara and ("defolun",) in ara
+    k = Katman(ara={"KUFUR": ara}, haric={"KUFUR": haric})
+    assert k.uygula(["ürün", "defolu", "çıktı"], ["O", "O", "O"])[0] == ["O", "O", "O"]
+    assert k.uygula(["ürün", "defolu", "çıktı"], ["O", "U-KUFUR", "O"])[0] == ["O", "O", "O"]  # modelin yanlışı
+    assert k.uygula(["defolun", "buradan"], ["O", "O"])[0] == ["U-KUFUR", "O"]
+    assert k.uygula(["defol", "git"], ["O", "O"])[0] == ["B-KUFUR", "L-KUFUR"]

@@ -523,3 +523,11 @@ yönlendirmesinde "iade" geçen 113 diyalogda İADE %4. Örneklere bakınca iki 
    Çalışan sistemde hemen: göç 0004 KÜFÜR hariç listesine "canımı sıkt/sıkıyor/sıkma/sıkan" ekler (tek başına "sıktı"
    eklenmez: katlanınca "sikti" ile aynı). Eğitimle: şablon v8 "can sıkıntısı" (ŞİKAYET) ve düz anlamda "sık-" (O);
    olumsuzluk set 4'e "küfür değil" grubu (8 cümle).
+
+Pencereli ölçümle (aynı gün, ikinci koşu): İADE beklenen diyalogda %4 → %12 (para iadesi birimi %12 → %35, garanti
+servisi %20 → %50); ŞİKAYET de uzun mesajların sonundaki şikâyetlerle arttı. KÜFÜR yanlış alarmlarının hepsi iki
+kaynaktan: (a) Türkçe karaktersiz yazılmış metin ("yardiminizi", "aciklayabilir", "yogun", "yari", "sikti") — çağrıda
+Whisper hep Türkçe karakterle yazdığı için çalışan sistemi etkilemez, ama model bu yazımda kırılgan (eğitimde rastgele
+karakter düzleştirme ileride denenebilir); (b) "defolu" (kusurlu ürün): hem model hem hazır küfür listesindeki "defol"
+kökü (4+ harf ekli eşleşir) yakalıyordu → göç 0005: liste "defol" yerine "defol git/defolun/defolsun/defolup",
+hariç listesine "defolu ürün/çıktı/geldi/mal"; şablon v8 ve set 4'e "defolu" cümleleri.
