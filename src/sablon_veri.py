@@ -382,9 +382,10 @@ def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dic
     if surum >= 7:  # v6 paylarından SONRA: aynı tohumla v6 kısmı birebir aynı kalır; toplam adet × 1,28 diyalog
         paylar += [(f, pay * v7_pay) for f, pay in [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05),
                                                      (kosullu_sikayet, 0.05), (kosullu_iade, 0.04), (iade_kisa, 0.04)]]
-    if surum >= 8:  # v7'den SONRA: aynı tohumla v6+v7 kısmı birebir aynı; toplam adet × 1,44 diyalog
-        paylar += [(bekleyen_ayrik, 0.04), (bekleyen_fiil, 0.03), (tamamlanmis, 0.02), (kibar_istek, 0.04),
-                   (durum_sikayet, 0.02), (ozne_kosul, 0.01)]
+    if surum >= 8:  # v7'den SONRA: aynı tohumla v6+v7 kısmı birebir aynı; toplam adet × 1,51 diyalog
+        # 17.12 v8 ölçümü: kibar istek ve kısa durum şikâyeti set 4'te genellemedi (IPTAL kontrol 2/6) → payları artırıldı
+        paylar += [(bekleyen_ayrik, 0.04), (bekleyen_fiil, 0.03), (tamamlanmis, 0.02), (kibar_istek, 0.08),
+                   (durum_sikayet, 0.04), (ozne_kosul, 0.02)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()

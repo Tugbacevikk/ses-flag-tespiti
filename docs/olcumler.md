@@ -490,3 +490,23 @@ kelimelere konmuş otomatik etiket ("destek", "ciddi", "anlamı", "kadın"). Bu 
 `--id-haric "^yodas_"` ile raporlanır. Ayırma ("oy") 1 küfür kazandırıyor: sisteme eklenmedi (karmaşıklığa değmez).
 Gerçek kayıp ses tanımanın bozduğu küfürler ("terefsizlik", "becerikçisiniz"): v8 eğitimindeki STT biçimli veriyle
 izlenecek.
+
+## v8 ilk deneme (K-037, 17.12.2026): benimsenmedi
+
+`flag-model-kendi-v8` (aynı ayarlar, `_v8` veri, şablon v8; RTX 3050 Ti 13 dk, en iyi 6. epok). Olumsuzluk + filtre:
+
+| Set | v7+v4f | v8 (eşiksiz) | v8+v4f |
+|---|---|---|---|
+| test2 cümle / yanlış alarm / kaçırılan | %81 / 17 / 26 | %77 / 12 / 37 | %77 / 18 / 29 |
+| Doğrulama (683) | %82 / 107 / 80 | %80 / 87 / 98 | %81 / 101 / 83 |
+| Model test bölümü (752) | %82 / 108 / 84 | %83 / 88 / 92 | %83 / 102 / 76 |
+| Whisper (648) | %75 / 91 / 110 | %77 / 73 / 115 | %77 / 91 / 107 |
+| Set 3+4 bekleyen iade/iptal (bulmalı, 22) | 1 | 17 | 9 |
+| Set 4 kibar istek / durum şikâyeti (kontrol, 17) | 9 | 7 | 9 |
+
+v8 hedef kuralı öğrendi (bekleyen iade/iptal 1 → 17) ama test2'de geriledi; v8 tek başına eşiksizdi (esikler.json
+yok), daha temkinli. v4f eski kuralla eğitildiği için toplulukta yeni kuralı söndürüyor (17 → 9). Kibar istek ve
+durum şikâyeti genellemedi. Dönüştürücünün ilk sürümü fazla geniş çevirmişti (firmanın kendi iptali, "iade ile
+uğraşmak istemiyorum", öbeğin başındaki şikâyet); ikinci sürüm yalnız müşterinin talebini çevirir. Sonraki deneme
+(v8b/v8c): düzeltilmiş dönüştürücü, kibar istek ve durum şikâyeti payları artırıldı, iki tohumla iki model (v4f yerine
+v8b+v8c topluluğu), eşikler doğrulamada seçilir.

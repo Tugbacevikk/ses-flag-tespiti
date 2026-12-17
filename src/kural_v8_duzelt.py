@@ -1,16 +1,20 @@
 """Etiketli BILOU verisine K-037 (v8) kuralını uygular: bekleyen / yapılmamış iade-iptal artık ŞİKAYET değil.
 
 Eski kural: "iadenin yapılmadığına sitem → ŞİKAYET". Yeni kural (prompts.py, K-037): talep IADE/IPTAL, sitem ŞİKAYET.
-Eski veride iade/iptal sözü geçen ŞİKAYET öbekleri kelimeye bakılarak çevrilir:
+Eski veride iade/iptal sözü geçen ŞİKAYET öbekleri, YALNIZ müşterinin kendi talebi kesin görünüyorsa çevrilir
+(17.12 ikinci sürüm: ilk sürüm firmanın iptal ettiği seferi, "iade ile uğraşmak istemiyorum" gibi cümleleri ve
+öbeğin başındaki bütün şikâyeti de çeviriyordu):
 
-  - Talep öbeğin başında bir İSİM öbeğiyse ("iade talebim", "iadem", "iptal başvurum") ve arkasında sitem varsa
-    ayrılır: "iade talebim hala sonuçlanmadı" → "iade talebim" IADE + "hala sonuçlanmadı" ŞİKAYET.
-  - Talep fiildeyse ya da ayrılamıyorsa öbeğin tamamı IADE/IPTAL olur: "param hala iade edilmedi" → IADE.
-  - "kapat" yalnız hat/abonelik/üyelik/hesap/sözleşme ile birlikte iptal sayılır ("modem kapanıyor" ŞİKAYET kalır).
+  - Talep, müşterinin İSİM öbeğiyse ("iadem", "iade talebim", "iptal başvurum", "iptal isteğimi"): yalnız o isim
+    öbeği IADE/IPTAL olur, öncesi ve sonrası ŞİKAYET kalır ("İletişim numaraları yok , | iademi | yapmıyorlar").
+  - Talebi FİRMANIN YAPMADIĞI fiilde söyleniyorsa (2. çoğul olumsuz ya da edilgen olumsuz: "iade etmediniz",
+    "iade edilmedi", "iptal yapılmadı", "hattımı kapatmadınız", "geri ödemediniz", "iadesi yapılmazsa"): öbeğin tamamı
+    IADE/IPTAL.
+  - Başka her şey ŞİKAYET kalır: firmanın kendi iptali ("sefer iptal edildi"), müşterinin yaptığı ("iade ettim"),
+    süreç şikâyeti ("iade süreciyle uğraşmaktan bıktım"), kural/ücret şikâyeti ("iptal ücreti yüksek").
 
-Kelimeyle yapıldığı için kaba bir dönüştürmedir: çıktıdaki sayıları ve --ornek ile örnekleri kontrol edin.
-Yalnız EĞİTİM dosyalarına uygulayın; değerlendirme setlerini (test2, doğrulama) çevirmek ölçümü değiştirir, ayrı
-sütun olarak ölçün (--ornek ile hangi cümlelerin değiştiği görülür; gerçek çağrıdan gelen dosyada --ornek kullanmayın).
+Yalnız EĞİTİM dosyalarına uygulayın; değerlendirme setlerinin çevrilmiş kopyası AYRI dosya olur (asıl altın kalır).
+--ornek ile değişen öbekler önce/sonra yazılır (gerçek çağrıdan gelen dosyada --ornek kullanmayın).
 
     python src/kural_v8_duzelt.py data/bilou/a.jsonl data/bilou/b.jsonl --ornek 15   # → a_v8.jsonl, b_v8.jsonl
 """
@@ -18,38 +22,54 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bilou import bilou_to_spans  # noqa: E402
-from toparla import _bilou, bitisikleri_birlestir  # noqa: E402
+from toparla import _bilou  # noqa: E402
 
 _KATLA = str.maketrans("çğıöşüâîû", "cgiosuaiu")
-TALEP_ADI = ("talep", "taleb", "basvur", "kayd", "kayit", "islem", "istek", "isteg", "surec", "dosya")
-FIIL_ARDI = ("ed", "et", "ol", "yap", "yaptir", "yapil", "ettir")
-KAPAT_NESNE = ("hat", "abone", "uyel", "hesab", "hesap", "sozles", "paket", "polic", "kart")
-GERI_FIIL = ("ode", "yat", "gonder", "al", "ver", "yolla", "aktar", "yukle")
-# iade/iptal'in kendisi değil, kuralı ya da ücreti şikâyet ediliyor ("iade politikanız berbat", "iptal ücreti yüksek"):
-# ŞİKAYET kalır
-KURAL_ADI = ("politik", "sart", "kosul", "ucret", "bedel", "ceza", "prosedur", "sistem", "sayfa", "buton", "link",
-             "kural", "suresi")
+TALEP_ADI = ("talep", "taleb", "basvur", "kayd", "kayit", "islem", "istek", "isteg", "dosya")
+# 1. tekil iyelik (+ hâl eki): iadem, iademi, talebime, başvurum, isteğimi, işlemimin
+_IYELIK_1T = re.compile(r"[iu]?m([iu]|e|a|in|un|de|da|den|dan|le|la)?$")
+# firmanın yapmadığı: 2. çoğul olumsuz ("etmediniz", "yapmıyorsunuz") ya da edilgen olumsuz ("edilmedi", "yapılmazsa")
+_YAPMADINIZ = re.compile(r"^(et|yap|gerceklestir|kapat|sonlandir|feshet|bitir|ode|yatir|ver|gonder|aktar|yolla)"
+                         r"m[eaiu]\w*(niz|nuz)$")
+_YAPILMADI = re.compile(r"^(ed|yap|gerceklestir|kapat|sonlandir|feshed|bitir|ode|yatir|ver|gonder|aktar|yolla)"
+                        r"(il|ul|n)m[ea](d|z|m|y|s)")
+IPTAL_FIIL = ("kapat", "sonlandir", "feshe", "feshed", "bitir")
+GERI_FIIL = ("ode", "yatir", "ver", "gonder", "aktar", "yolla")
 
 
 def _k(x: str) -> str:
     return x.replace("I", "ı").replace("İ", "i").lower().strip(".,!?;:'\"’…-").translate(_KATLA)
 
 
-def _tur_ve_yer(k: list[str]) -> tuple[str, int] | None:
-    """Öbekte iade/iptal sözünün türü ve ilk geçtiği yer (yoksa None)."""
+def _firma_yapmadi(w: str) -> bool:
+    return bool(_YAPMADINIZ.match(w) or _YAPILMADI.match(w))
+
+
+def _cevir(k: list[str]) -> tuple[str, str, int, int] | None:
+    """("isim"|"fiil", tür, talep başı, talep sonu) ya da None (ŞİKAYET kalır)."""
     for i, w in enumerate(k):
-        if w.startswith("iade") or (w == "geri" and i + 1 < len(k) and k[i + 1].startswith(GERI_FIIL)):
-            return "IADE", i
-        if w.startswith(("iptal", "fesih", "feshe", "sonlandir")):
-            return "IPTAL", i
-        if w.startswith("kapat") and i > 0 and k[i - 1].startswith(KAPAT_NESNE):
-            return "IPTAL", i - 1
+        tur = "IADE" if w.startswith("iade") else "IPTAL" if w.startswith(("iptal", "fesih")) else None
+        if tur:
+            # isim öbeği: "iadem" / "iade talebim" / "iptal isteğimi"
+            if i + 1 < len(k) and k[i + 1].startswith(TALEP_ADI) and _IYELIK_1T.search(k[i + 1]):
+                return "isim", tur, i, i + 1
+            if w not in ("iade", "iptal") and _IYELIK_1T.search(w):
+                return "isim", tur, i, i
+            # fiil: "iade etmediniz", "iade edilmedi", "iadesi yapılmazsa"
+            if i + 1 < len(k) and _firma_yapmadi(k[i + 1]):
+                return "fiil", tur, i, i + 1
+            continue
+        if w.startswith(IPTAL_FIIL) and _firma_yapmadi(w):  # "hattımı kapatmadınız", "üyeliğim sonlandırılmadı"
+            return "fiil", "IPTAL", i, i
+        if w == "geri" and i + 1 < len(k) and k[i + 1].startswith(GERI_FIIL) and _firma_yapmadi(k[i + 1]):
+            return "fiil", "IADE", i, i + 1  # "geri ödemediniz", "geri yatırılmadı"
     return None
 
 
@@ -61,32 +81,25 @@ def duzelt(satir: dict) -> tuple[dict, Counter]:
         if s["tur"] != "SIKAYET":
             yeni.append(s)
             continue
-        k = [_k(x) for x in kel[s["bas"]: s["bit"] + 1]]
-        bul = _tur_ve_yer(k)
-        if bul is None:
+        c = _cevir([_k(x) for x in kel[s["bas"]: s["bit"] + 1]])
+        if c is None:
             yeni.append(s)
             continue
-        tur, i = bul
-        if i + 1 < len(k) and k[i + 1].startswith(KURAL_ADI):
-            yeni.append(s)
-            say["kural/ücret şikâyeti, kaldı"] += 1
-            continue
-        son = i
-        isim = k[i].startswith(("iade", "iptal", "fesih"))
-        if k[i].startswith(("iade", "iptal", "fesih")) and i + 1 < len(k) and k[i + 1].startswith(TALEP_ADI):
-            son = i + 1  # "iade talebim", "iptal başvurum"
-        fiil = son + 1 < len(k) and k[son + 1].startswith(FIIL_ARDI) and son == i
-        if isim and not fiil and son + 1 < len(k):
-            # isim öbeği + sitem: ayır (öbeğin başından talep sözüne kadar talep sayılır: "geçen seferki iadem")
-            yeni.append({**s, "bit": s["bas"] + son, "tur": tur})
-            yeni.append({**s, "bas": s["bas"] + son + 1, "tur": "SIKAYET"})
-            say[f"ayrildi {tur}+SIKAYET"] += 1
-        else:
+        bicim, tur, i, j = c
+        if bicim == "fiil":
             yeni.append({**s, "tur": tur})
             say[f"tamami {tur}"] += 1
-    if not any(not x.startswith("kural") for x in say):
+            continue
+        bas, bit = s["bas"] + i, s["bas"] + j
+        if bas > s["bas"]:
+            yeni.append({**s, "bit": bas - 1})
+        yeni.append({**s, "bas": bas, "bit": bit, "tur": tur})
+        if bit < s["bit"]:
+            yeni.append({**s, "bas": bit + 1})
+        say[f"ayrildi {tur}"] += 1
+    if not say:
         return satir, say
-    return {**satir, "etiketler": bitisikleri_birlestir(kel, _bilou(len(kel), yeni))}, say
+    return {**satir, "etiketler": _bilou(len(kel), yeni)}, say
 
 
 def main() -> None:
