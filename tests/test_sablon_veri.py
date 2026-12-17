@@ -35,7 +35,7 @@ def test_v7_v6_kismini_degistirmez_ve_olumsuzlari_ekler():
 def test_olumsuzluk_test_cumleleri_sablonda_birebir_yok():
     from olumsuzluk_olc import SETLER
 
-    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=8)[1::2]}
+    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=9)[1::2]}
     testler = {c for d in SETLER.values() for v in d.values() for c in v}
     assert not (uretilen & testler)
     # set 2 ve 4 hiçbir şablon cümlesinin içinde de geçmez (set 3'ün iki kısa kontrol cümlesi v4 şablonlarında
@@ -56,3 +56,18 @@ def test_v8_bekleyen_talep_ve_sitem_ayri_obek():
         assert m["etiketler"][ilk].split("-")[1] in ("IADE", "IPTAL") and m["etiketler"][ilk][0] in "BU"
     assert any(set(m["etiketler"]) == {"O"} and "teşekkürler" in m["tokenler"] for m in yeni) or \
         any(set(m["etiketler"]) == {"O"} for m in yeni)  # tamamlanmış iade/iptal flag değil
+
+
+def test_v9_v8_kismini_degistirmez_ve_yeni_kaliplar():
+    v8, v9 = uret(500, 2, surum=8), uret(500, 2, surum=9)
+    assert [m["etiketler"] for m in v9[: len(v8)]] == [m["etiketler"] for m in v8]
+    yeni = v9[len(v8) + 1::2]
+    for m in yeni:
+        assert len(m["tokenler"]) == len(m["etiketler"])
+    metin = [(" ".join(m["tokenler"]), m["etiketler"]) for m in yeni]
+    # "defolu" hiçbir zaman KÜFÜR değil
+    assert all(not any(e.endswith("-KUFUR") for e in e_) for c, e_ in metin if "defolu" in c)
+    assert any("defolu" in c and set(e_) == {"O"} for c, e_ in metin)
+    # ettirgen / ayrılma istekleri İPTAL, edilgen bekleyen iade İADE
+    assert any("kapattırmak" in c and any(e.endswith("-IPTAL") for e in e_) for c, e_ in metin)
+    assert any("iade edilmedi" in c and any(e.endswith("-IADE") for e in e_) for c, e_ in metin)

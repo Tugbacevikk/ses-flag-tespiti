@@ -24,7 +24,12 @@ v8 (17.12, olumsuzluk set 3 ve benchmark; K-037): bekleyen/yapılmamış iade-ip
 ödenmedi"); tamamlanmış iade/iptal flag değil. Ayrıca kibar istek kipleri ("kapatabilir misiniz", "sonlandıralım
 artık"), "iade" kelimesi geçmeyen iade ("ürünü size geri yolluyorum"), kısa durum şikâyetleri ("tarife yanlış
 uygulanmış") ve özneli koşullu şikâyet ("teknisyen yine gelmezse bakanlığa yazarım").
-v7 kalıpları --surum 7, v8 kalıpları --surum 8 (varsayılan) ile eklenir; --surum 6/7 eski verileri aynen üretir. Olumsuzluk testindeki cümleler
+v9 (17.12, v8b+v8c olumsuzluk set 2–4 kaçırılanları): ayrılma isteği ("tarifeden çıkmak istiyorum"), ettirgen istek
+("hattımı kapattırmak istiyorum", "aboneliği iptal ettirmek istiyorum"), "bitirelim / bırakalım" kipleri; nesneli geri
+gönderme ("ceketi geri yollayacağım", "beğenmedim kargoyla geri göndereceğim"); edilgen bekleyen iade/iptal ("param hala
+iade edilmedi"); koşullu iptal tehdidi özneli ve nesneli ("faturam yine yüksek gelirse hattımı kapatırım"); "defolu"
+düz anlamda (O ya da ŞİKAYET, KÜFÜR değil); hizmet/kurulum durum şikâyetleri.
+v7 kalıpları --surum 7, v8 --surum 8, v9 --surum 9 (varsayılan) ile eklenir; --surum 6/7 eski verileri aynen üretir. Olumsuzluk testindeki cümleler
 (src/olumsuzluk_olc.py) bu kalıplarla birebir üretilmez (tests/test_sablon_veri.py denetler).
 
 Gemini bu kalıpları ya hiç etiketlemedi ya da halk ağzında bozuk Türkçe yazdı; şablon verisi az ama temiz.
@@ -224,11 +229,49 @@ CAN_SIKINTISI = ["bu iş canımı çok sıktı", "beklemekten canım sıkıldı"
                  "bu kadar uğraşmak canımı sıkıyor", "açıkçası bu tavır canımı sıktı"]
 SIKMA_O = ["vidayı sıkıştırdım ama yine gevşek", "musluğu sıkıca kapattım", "kemeri sıktık bu ay", "dişimizi sıkıyoruz",
            "bilgisayar sıkışmış gibi", "kart makineye sıkıştı"]
+# v9 (17.12, v8b+v8c olumsuzluk ölçümü: kibar/dolaylı istek, edilgen bekleyen iade, koşullu iptal, "defolu")
+AYRILMA_YER = ["tarifeden", "kampanyadan", "taahhütten", "üyelik programından", "bu planından", "ek paketten",
+               "sadakat programından", "aile paketinden", "ek hattan", "premium üyelikten"]
+AYRILMA = ["{y} çıkmak istiyorum", "{y} ayrılmak istiyorum", "{y} çıkarsanız sevinirim", "{y} çıkmam lazım",
+           "beni {y} çıkarın", "{y} çıkış yapmak istiyorum"]
+ETTIRGEN = ["{a} kapattırmak istiyorum", "{a} iptal ettirmek istiyorum", "{a} sonlandırtmak istiyorum",
+            "{a} kapattıracağım", "{a} iptal ettireceğim", "{a} feshettirmek istiyorum", "{a} kapattırayım dedim"]
+BITIR = ["{a} bitirelim", "{a} bırakalım artık", "{a} bu ay sonunda bitirelim", "{a} kapatalım gitsin",
+         "{a} sonlandırmak istiyorum artık", "{a} yenilemek istemiyorum kapatın"]
+NESNE_A2 = ["aboneliği", "üyeliği", "hesabı", "paketi", "kartı", "poliçeyi", "sözleşmeyi", "internet aboneliğimi",
+            "ikinci hattımı", "dergi aboneliğimi"]
+URUN_A = ["ceketi", "kulaklığı", "saati", "elbiseyi", "cihazı", "kitabı", "telefonu", "süpürgeyi", "montu",
+          "tableti", "çantayı", "pantolonu"]
+GERI_GONDER = ["{u} geri yollayacağım", "{u} geri göndereceğim", "{u} kargoyla geri göndereceğim",
+               "{u} şubeye geri götüreceğim", "{u} size geri postalıyorum", "{u} iade edeceğim",
+               "{u} kutusuyla geri yolluyorum", "{u} geri vermek istiyorum", "{u} geri iade etmek istiyorum"]
+GERI_ONEK = ["beğenmedim", "olmadı", "bedeni küçük geldi", "rengi farklı", "istediğim gibi değil", "vazgeçtim",
+             "uymadı", "", ""]
+EDILGEN_IADE = ["{x} hala iade edilmedi", "{x} hala geri ödenmedi", "{x} hesabıma iade edilmedi",
+                "{x} bir türlü geri yatırılmadı", "{x} kartıma iade edilmedi", "{x} daha geri verilmedi"]
+EDILGEN_X = ["param", "ücretim", "ödemem", "kesilen tutar", "fazla çekilen ücret", "ürünün parası", "depozitom",
+             "sipariş bedelim"]
+EDILGEN_IPTAL = ["{a} hala kapatılmadı", "{a} bir türlü iptal edilmedi", "{a} hala sonlandırılmadı",
+                 "{a} hala feshedilmedi", "{a} daha kapatılmadı"]
+EDILGEN_A = ["hattım", "aboneliğim", "üyeliğim", "hesabım", "paketim", "sözleşmem", "kartım", "ek hattım"]
+KOSUL_OZNE = ["faturam yine yüksek gelirse", "kesintiler devam ederse", "hız yine düşerse", "bu ay da zam gelirse",
+              "bağlantı yine koparsa", "arıza bu hafta da sürerse", "çözüm bulunmazsa", "ücret yine artarsa"]
+TEHDIT_IPTAL2 = ["{a} kapatırım", "{a} iptal ettiririm", "{a} bırakırım", "{a} kapatacağım", "{a} sonlandıracağım",
+                 "başka operatöre geçeceğim", "{a} taşıyacağım"]
+# "defolu" kusurlu demek, küfür değil (17.12 olumsuzluk set 4: "defolu ..." → KÜFÜR yanlış alarmı)
+DEFOLU_O = ["defolu kapağı yenisiyle değiştirdiler sağ olun", "teknik servis defolu ekranı yeniledi",
+            "defolu ürünlerde değişim süresi ne kadar", "defolu olanı mağazada değiştirdim sorun yok",
+            "kargodaki defolu kutuyu geri aldılar teşekkürler", "defolu çıkan parçayı servis halletti"]
+DEFOLU_SIKAYET = ["kulaklığın biri defolu", "aldığım montun fermuarı defolu", "gelen tablet ekranı defolu",
+                  "ikinci kez defolu ürün geldi", "yine defolu cihaz yolladınız", "telefonun kasası defolu çıktı"]
+HIZMET_DURUM = ["kurulum ekibi işi yarım bıraktı", "teknisyen kablo bağlantısını yapmadan çıktı",
+                "abonelik ücreti yanlış hesaplanmış", "bedel faturaya hatalı işlenmiş", "taksitler yanlış bölünmüş",
+                "servis kaydım yanlış açılmış", "randevuma kimse gelmedi", "adres bilgim yanlış girilmiş"]
 SIKAYET_TEHDIT2 = SIKAYET_TEHDIT + ["bakanlığa yazarım", "btk'ya şikayet ederim", "sosyal medyada paylaşırım",
                                     "tüketici derneğine giderim", "üst yönetime şikayet edeceğim"]
 
 
-def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dict]:
+def uret(adet: int, tohum: int, surum: int = 9, v7_pay: float = 1.0) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
 
@@ -390,6 +433,48 @@ def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dic
         diyalog(r.choice(GENEL_BAGLAM + ["Ekibimiz en kısa sürede dönecek."]), r.choice(["", "bakın", "tamam ama"]),
                 f"{r.choice(OZNE_KOSUL)} {r.choice(SIKAYET_TEHDIT2)}", r.choice(SONEK), "SIKAYET")
 
+    def ayrilma_istek():  # v9: ayrılma, ettirgen, "bitirelim" → IPTAL
+        x = r.random()
+        if x < 0.35:
+            obek = r.choice(AYRILMA).format(y=r.choice(AYRILMA_YER))
+        elif x < 0.7:
+            obek = r.choice(ETTIRGEN).format(a=r.choice(NESNE_A + NESNE_A2))
+        else:
+            obek = r.choice(BITIR).format(a=r.choice(NESNE_A + NESNE_A2))
+        diyalog(r.choice(GENEL_BAGLAM + ACILIS_BAGLAM + ["Başka bir talebiniz var mı?"]),
+                r.choice(["", "artık", "o zaman", "tamam", "bakın", "ben"]), obek, r.choice(["", "lütfen", "efendim"]),
+                "IPTAL")
+
+    def geri_gonderme():  # v9: nesneli geri gönderme → IADE (gerekçe öneki O)
+        diyalog(r.choice(IADE_BAGLAM + GENEL_BAGLAM), r.choice(GERI_ONEK),
+                r.choice(GERI_GONDER).format(u=r.choice(URUN_A)), r.choice(["", "lütfen", "bilginiz olsun"]), "IADE")
+
+    def edilgen_bekleyen():  # v9: edilgen bekleyen iade/iptal → cümleciğin tamamı IADE/IPTAL (K-037)
+        if r.random() < 0.6:
+            diyalog(r.choice(GENEL_BAGLAM + IADE_BAGLAM), r.choice(["", "bakın", "ya", "hanımefendi"]),
+                    r.choice(EDILGEN_IADE).format(x=r.choice(EDILGEN_X)), r.choice(SONEK), "IADE")
+        else:
+            diyalog(r.choice(GENEL_BAGLAM), r.choice(["", "bakın", "ya", "beyefendi"]),
+                    r.choice(EDILGEN_IPTAL).format(a=r.choice(EDILGEN_A)), r.choice(SONEK), "IPTAL")
+
+    def kosullu_iptal2():  # v9: özneli koşul + nesneli iptal tehdidi → IPTAL, koşul dahil
+        diyalog(r.choice(GENEL_BAGLAM + ["Sorunu çözmek için ekibimizi yönlendiriyorum."]),
+                r.choice(["", "bakın", "tamam ama", "valla"]),
+                f"{r.choice(KOSUL_OZNE)} {r.choice(TEHDIT_IPTAL2).format(a=r.choice(NESNE_A + NESNE_A2))}",
+                r.choice(SONEK), "IPTAL")
+
+    def defolu():  # v9: "defolu" düz anlam: tamamlanmış/soru O, kusur bildirimi ŞİKAYET
+        if r.random() < 0.5:
+            diyalog(r.choice(GENEL_BAGLAM + NEG_BAGLAM), r.choice(["", "evet", "merhaba"]), r.choice(DEFOLU_O), "",
+                    None)
+        else:
+            diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(DEFOLU_SIKAYET),
+                    r.choice(["", "ne yapacağız", "bakar mısınız"]), "SIKAYET")
+
+    def hizmet_durum():  # v9: hizmet/kurulum durum şikâyeti
+        diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(HIZMET_DURUM),
+                r.choice(["", "bakar mısınız", "ne olacak şimdi"]), "SIKAYET")
+
     # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
     paylar = [(memnun_olumsuz, 0.12), (olumlu, 0.09), (argo, 0.07), (sikayet_ettim, 0.04), (sorun_acilis, 0.09),
               (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
@@ -401,6 +486,9 @@ def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dic
         # 17.12 v8 ölçümü: kibar istek ve kısa durum şikâyeti set 4'te genellemedi (IPTAL kontrol 2/6) → payları artırıldı
         paylar += [(bekleyen_ayrik, 0.04), (bekleyen_fiil, 0.03), (tamamlanmis, 0.02), (kibar_istek, 0.08),
                    (durum_sikayet, 0.04), (ozne_kosul, 0.02), (can_sikintisi, 0.02)]
+    if surum >= 9:  # v8'den SONRA: aynı tohumla v6–v8 kısmı birebir aynı; toplam adet × 1,74 diyalog
+        paylar += [(ayrilma_istek, 0.06), (geri_gonderme, 0.04), (edilgen_bekleyen, 0.04), (kosullu_iptal2, 0.03),
+                   (defolu, 0.02), (hizmet_durum, 0.02)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -415,8 +503,9 @@ def main() -> None:
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
     ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
-    ap.add_argument("--surum", type=int, default=8, choices=[6, 7, 8],
-                    help="6: v6 kalıpları; 7: + olumsuzluk/koşul; 8: + bekleyen iade/iptal, kibar istek (K-037)")
+    ap.add_argument("--surum", type=int, default=9, choices=[6, 7, 8, 9],
+                    help="6: v6 kalıpları; 7: + olumsuzluk/koşul; 8: + bekleyen iade/iptal, kibar istek (K-037); "
+                         "9: + ayrılma/ettirgen istek, nesneli geri gönderme, edilgen bekleyen, koşullu iptal, defolu")
     ap.add_argument("--v7-pay", type=float, default=1.0,
                     help="v7 kalıplarının payı çarpanı (1 = adet × 0,28 ek diyalog; 0,4 = adet × 0,11)")
     a = ap.parse_args()
