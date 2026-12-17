@@ -572,3 +572,9 @@ K-037 hedefi öğrenildi ama İPTAL/İADE genelde geriledi (Whisper'da İPTAL 0.
 v7+v4f İPTAL'e +1.25 artış veriyor, v8b+v8c 0; (2) şablon v8'in "tamamlanmış iade/iptal → flag yok" örnekleri
 ("hattım kapandı", "aboneliğim sonlanmış") İPTAL kelimelerini bastırıyor olabilir. Önce (1) denenir (eğitimsiz).
 v8b int8 dönüşümünde PyTorch ile token uyumu %96,2 (diğerleri %100).
+
+Gürültü azaltma denemesi (aynı 100 FLEURS sesi, `--gurultu-azalt nr`, noisereduce spektral geçit, GPU):
+temiz %7,9 → %7,3; telefon+ağır gürültü %44,7 → %43,8. İki fark da ölçüm oynaklığı içinde (aynı koşul önceki
+koşuda %43,8 çıkmıştı; CPU ↔ GPU farkı). Basit gürültü azaltma kazanç vermiyor: Whisper durağan gürültüye zaten
+dayanıklı, "zor" koşulundaki asıl zarar arka konuşma, kırpılma ve çok düşük SNR'den geliyor. Sinir ağı tabanlı
+DeepFilterNet ayrı bir Python ortamında denenebilir (eğitim ortamının torch sürümünü değiştirmesin).
