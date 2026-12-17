@@ -553,3 +553,22 @@ Aynı okunmuş cümleler yalnız kanal bozulmasıyla gerçek çağrı düzeyine 
 (hat + gürültü), kendiliğinden konuşmanın payı küçük görünüyor (gerçek çağrıların gürültü düzeyi bilinmediği için
 kesin değil). Hat tek başına hatayı ikiye katlıyor, asıl yük gürültü. Sonraki deneme: Whisper'dan önce gürültü
 azaltma (ör. DeepFilterNet) "tel-zor" koşulunda ölçülür; kazanç varsa gerçek çağrıda doğrulanır.
+
+## v8b / v8c (17.12.2026): benimsenmedi (henüz)
+
+Düzeltilmiş dönüştürücü (5 öbek), şablon v8 (kibar istek/durum şikâyeti payı ×2; "can sıkıntısı"/"defolu" henüz
+yok), iki tohum. Eşikler doğrulamada seçildi (v8b+v8c: ŞİK 1.5, İPT 0.0, KÜF 0.25, İAD 0.0). Olumsuzluk filtresiyle:
+
+| | v7+v4f | v8b | v8b+v8c |
+|---|---|---|---|
+| test2 cümle / YA / kaçırılan | %81 / 17 / 26 | %78 / 10 / 34 | %81 / 17 / 26 |
+| Model test bölümü (752) | %82 / 108 / 84 | %81 / 86 / 103 | %81 / 108 / 82 |
+| Whisper (648) | %75 / 91 / 110 | %75 / 72 / 130 | %76 / 92 / 112 |
+| Whisper İPTAL / İADE F1 | 0.84 / 0.89 | 0.76 / 0.79 | 0.77 / 0.81 |
+| Bekleyen iade/iptal (set 3+4, 22) | 1 | 16 | 12 |
+| Set 2 İPTAL kontrol / koşullu | 5/6, 6/6 | 3/6, 4/6 | 2/6, 4/6 |
+
+K-037 hedefi öğrenildi ama İPTAL/İADE genelde geriledi (Whisper'da İPTAL 0.84 → 0.77). Olası nedenler: (1) eşik —
+v7+v4f İPTAL'e +1.25 artış veriyor, v8b+v8c 0; (2) şablon v8'in "tamamlanmış iade/iptal → flag yok" örnekleri
+("hattım kapandı", "aboneliğim sonlanmış") İPTAL kelimelerini bastırıyor olabilir. Önce (1) denenir (eğitimsiz).
+v8b int8 dönüşümünde PyTorch ile token uyumu %96,2 (diğerleri %100).
