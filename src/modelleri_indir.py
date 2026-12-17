@@ -4,7 +4,7 @@
     python src/modelleri_indir.py --yalniz diarizasyon flag-model-kendi-v7
     python src/modelleri_indir.py --yalniz whisper-tel-ct2   # önceki sürüm
 
-1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v3, modeller-v2);
+1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v4, modeller-v3, modeller-v2);
    indirilen zip'in sha256'sı listeyle doğrulanır. Repo gizliyse `gh` (GitHub CLI) girişiyle indirilir.
    flag-model-kendi-v7 + v4f (flag topluluğu), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
    rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü). "varsayilan": false olan eski sürümler yalnız --yalniz ile iner.
