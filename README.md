@@ -265,7 +265,8 @@ setleri repoda: [degerlendirme/](degerlendirme/). Paketlemek: `python src/ornek_
 2. Veri: `src/uret.py` (LLM diyalog + etiket; `--halk-agzi`, `--tur IADE`…) → `src/tekillestir.py` →
    `src/kufur_tamamla.py` → `src/takviye.py` → `src/donustur.py` (BILOU); `src/sablon_veri.py` (yalnız eğitime);
    `src/ses_uret.py` + `src/stt_veri.py` (Whisper biçiminde metin).
-3. Flag modeli: `src/kural_v4_duzelt.py` (kötüleme → ŞİKAYET) → `src/egit.py --baglam 15 --ek-egitim <şablon v6>`
+3. Flag modeli: `src/kural_v4_duzelt.py` (kötüleme → ŞİKAYET) → `src/kural_v8_duzelt.py` (bekleyen iade/iptal, K-037)
+   → `src/egit.py --baglam 15 --ek-egitim <şablon v8>`
    (tam komut model klasöründe `egitim_komutu.json`) → `src/onnx_cevir.py` → `src/esik_ayarla.py`.
 4. Whisper: `src/whisper_egit.py --ct2` (Kaggle T4; `--yodas-paket` ile gerçek konuşma).
 5. Ölçüm: `src/karsilastir.py` (metin), `src/whisper_olc.py` (STT; `--gercek` ile MediaSpeech gibi bağımsız set,

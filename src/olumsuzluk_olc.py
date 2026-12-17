@@ -339,7 +339,71 @@ CUMLELER3: dict[tuple[str, str], list[str]] = {
         "kargo ile iade edeceğim",
     ],
 }
-SETLER = {"1": CUMLELER, "2": CUMLELER2, "3": CUMLELER3}
+# Set 4 (17.12, K-037): şablon v8'den ÖNCE ve ondan farklı kelimelerle yazıldı. Yeni kuralı ölçer: bekleyen iade/iptal
+# (talep IADE/IPTAL, ayrı sitem ŞİKAYET), kibar istek, "iade" kelimesi geçmeyen iade, kısa durum şikâyeti, özneli
+# koşullu şikâyet ve tamamlanmış iade/iptal (flag değil). Aynı cümle iki türde ölçülebilir (talep + sitem).
+_BEKLEYEN_AYRIK = {
+    "IADE": ["iade isteğim hala yanıtlanmadı", "geri ödeme başvurum üç haftadır sonuçsuz bekliyor",
+             "değişim isteğim günlerdir bekletiliyor", "para iadesi başvuruma kimse bakmıyor"],
+    "IPTAL": ["fesih başvurum hala sonuçlanmamış", "paketimi kapatmanızı söylemiştim ama hala ücret kesiliyor",
+              "iptal isteğimi kimse işleme koymadı", "üyelik iptal başvurum haftalardır bekletiliyor"],
+}
+CUMLELER4: dict[tuple[str, str], list[str]] = {
+    ("olumsuz_flag", "IADE"): _BEKLEYEN_AYRIK["IADE"] + [
+        "fazla aldığınız ücreti hala geri vermediniz",
+        "ürünü teslim aldınız ama paramı hala yatırmadınız",
+        "kaç hafta oldu tutarı kartıma aktarmadınız",
+    ],
+    ("olumsuz_flag", "IPTAL"): _BEKLEYEN_AYRIK["IPTAL"] + [
+        "üyeliğim bir türlü sonlandırılmadı",
+        "hat kapatma işlemimi hala yapmadınız",
+        "aboneliğimi niye hala bitirmediniz",
+    ],
+    ("olumsuz_flag", "SIKAYET"): _BEKLEYEN_AYRIK["IADE"] + _BEKLEYEN_AYRIK["IPTAL"],
+    ("olumsuz", "IADE"): [
+        "iadem dün hesabıma geçmiş teşekkür ederim",
+        "geri ödeme yapılmış gördüm sağ olun",
+        "geçen ay yaptığım iade sonuçlandı",
+        "değişim ürünü bugün geldi teşekkürler",
+    ],
+    ("olumsuz", "IPTAL"): [
+        "aboneliğim iptal edilmiş teşekkürler",
+        "hattım kapanmış sadece teyit etmek istedim",
+        "fesih işlemi tamamlanmış bilgi için aradım",
+        "üyelik sonlandırma işim bitmiş sağ olun",
+    ],
+    ("olumlu", "IPTAL"): [
+        "hesabımı kapatmanızı rica edeceğim",
+        "aboneliği bugün itibarıyla bitirelim",
+        "sözleşmemi feshedebilir misiniz",
+        "artık hattı kapattırmak istiyorum",
+        "üyelik iptalimi yapar mısınız",
+        "paketimden çıkmak istiyorum",
+    ],
+    ("olumlu", "IADE"): [
+        "paramı kartıma geri aktarın",
+        "aldığım ürünü geri vermek istiyorum",
+        "çekilen tutarı hesabıma iade edin",
+        "ayakkabıyı mağazaya geri getireceğim",
+        "ödediğim parayı geri alabilir miyim",
+        "beğenmedim geri yollayacağım",
+    ],
+    ("olumlu", "SIKAYET"): [
+        "kampanya indirimi faturama yansımamış",
+        "modemi kuran kişi işi bitirmeden gitti",
+        "aynı ücret iki defa tahsil edilmiş",
+        "siparişim eksik paketlenmiş",
+        "hizmet bedeli yanlış yazılmış",
+    ],
+    ("kosul", "SIKAYET"): [
+        "teslimat yine gecikirse tüketici hakem heyetine giderim",
+        "çağrım yine yanıtsız kalırsa şikayetçi olacağım",
+        "arıza tekrar ederse sizi bakanlığa bildiririm",
+        "bir dahaki faturada aynı hata olursa şikayet kaydı açarım",
+        "çalışanınız tekrar böyle konuşursa üstlerinize şikayet ederim",
+    ],
+}
+SETLER = {"1": CUMLELER, "2": CUMLELER2, "3": CUMLELER3, "4": CUMLELER4}
 
 BEKLENEN = {"olumsuz": False, "kosul": True, "olumlu": True, "olumsuz_flag": True}  # soru: beklenti yok
 ACIKLAMA = {
@@ -407,7 +471,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", help="bizim flag modeli: klasör ya da klasör1+klasör2")
     ap.add_argument("--onnx", default="model-int8.onnx")
-    ap.add_argument("--set", default="1", choices=["1", "2", "3", "ikisi", "hepsi"], help="hangi cümle seti (ikisi: 1+2, hepsi: 1+2+3)")
+    ap.add_argument("--set", default="1", choices=["1", "2", "3", "4", "ikisi", "hepsi"],
+                    help="hangi cümle seti (ikisi: 1+2, hepsi: 1+2+3+4)")
     ap.add_argument("--filtre", choices=["yok", "var", "ikisi"], default="yok",
                     help="olumsuzluk filtresi (src/olumsuzluk.py): ikisi = filtresiz ve filtreli tablo")
     ap.add_argument("--esiksiz", action="store_true",
@@ -419,7 +484,7 @@ def main() -> None:
 
     model = model_ac(a.model, onnx=a.onnx or None, **({"esikler": {}} if a.esiksiz else {}))
     metin = ""
-    for ad in {"ikisi": ["1", "2"], "hepsi": ["1", "2", "3"]}.get(a.set, [a.set]):
+    for ad in {"ikisi": ["1", "2"], "hepsi": ["1", "2", "3", "4"]}.get(a.set, [a.set]):
         for f in {"yok": [False], "var": [True], "ikisi": [False, True]}[a.filtre]:
             tablo, yanlislar = olc(model, SETLER[ad], filtre=f)
             metin += rapor_yaz(tablo, yanlislar, a.model + (" (eşiksiz)" if a.esiksiz else "")

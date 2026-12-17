@@ -19,7 +19,12 @@ v7 (16.12, olumsuzluk testi: olumsuz cümlelerin %36'sına flag kondu): geniş o
 ("iptal etmeyi düşünmüyorum", "iade talebim yok", "şikayetçi değilim", "bir sorun olmadı", "kesinti yaşamadım");
 arkasına eklenen açıklama da O ("... sadece bilgi almak istedim"); olumsuz + "ama" + gerçek sorun → yalnız sorun
 ŞİKAYET; koşullu şikâyet tehdidi ŞİKAYET, koşullu iade İADE (koşul dahil); kısa iade talepleri İADE.
-v7 kalıpları --surum 7 ile eklenir (varsayılan); --surum 6 v6 verisini aynen üretir. Olumsuzluk testindeki cümleler
+v8 (17.12, olumsuzluk set 3 ve benchmark; K-037): bekleyen/yapılmamış iade-iptal artık talep IADE/IPTAL + sitem
+ŞİKAYET ("iade talebim | hala sonuçlanmadı"); talep fiildeyse cümleciğin tamamı IADE/IPTAL ("ücretim hala geri
+ödenmedi"); tamamlanmış iade/iptal flag değil. Ayrıca kibar istek kipleri ("kapatabilir misiniz", "sonlandıralım
+artık"), "iade" kelimesi geçmeyen iade ("ürünü size geri yolluyorum"), kısa durum şikâyetleri ("tarife yanlış
+uygulanmış") ve özneli koşullu şikâyet ("teknisyen yine gelmezse bakanlığa yazarım").
+v7 kalıpları --surum 7, v8 kalıpları --surum 8 (varsayılan) ile eklenir; --surum 6/7 eski verileri aynen üretir. Olumsuzluk testindeki cümleler
 (src/olumsuzluk_olc.py) bu kalıplarla birebir üretilmez (tests/test_sablon_veri.py denetler).
 
 Gemini bu kalıpları ya hiç etiketlemedi ya da halk ağzında bozuk Türkçe yazdı; şablon verisi az ama temiz.
@@ -173,7 +178,49 @@ IADE_KISA = ["iade sürecini başlatmanızı istiyorum", "iade kaydı açar mıs
              "iadeyi başlatın", "parayı iade etmenizi istiyorum"]
 
 
-def uret(adet: int, tohum: int, surum: int = 7, v7_pay: float = 1.0) -> list[dict]:
+# v8: bekleyen iade/iptal, kibar istek, kelimesiz iade, durum şikâyeti, özneli koşul (K-037)
+IADE_TALEP_NP = ["iade talebim", "iadem", "para iadem", "ücret iadem", "iade kaydım", "değişim talebim",
+                 "geri ödeme talebim", "iade işlemim", "ürün iadem"]
+IPTAL_TALEP_NP = ["iptal talebim", "fesih talebim", "abonelik iptal talebim", "hat kapatma talebim",
+                  "üyelik iptal isteğim", "iptal işlemim", "sözleşme fesih talebim"]
+BEKLEYEN_SITEM = ["hala sonuçlanmadı", "iki haftadır bekliyor", "hala onaylanmadı", "aylardır bekliyor",
+                  "bir türlü tamamlanmadı", "kaç gündür askıda", "hala çözülmedi", "on gündür yerinde sayıyor",
+                  "hala beklemede", "unutulmuş galiba", "kimsenin umurunda değil"]
+IPTAL_ISTEMISTIM = ["aboneliğimi iptal etmenizi istemiştim", "hattımı kapatmanızı söylemiştim",
+                    "üyeliğimi sonlandırın demiştim", "geçen ay iptal talebi vermiştim", "paketi kapatın demiştim"]
+IPTAL_SONRASI_SITEM = ["hala fatura kesiliyor", "hala ücret çekiliyor", "yine borç gelmiş", "hala aktif görünüyor",
+                       "bu ay da para alınmış"]
+IADE_FIIL = ["ücretim hala geri ödenmedi", "fazla çekilen para hala geri yatırılmadı",
+             "kaç gün oldu paramı iade etmediniz", "ürünün bedeli hala hesabıma geçmedi",
+             "iade tutarını hala yatırmadınız", "kesilen ücreti geri vermediniz", "değişim ürününü hala göndermediniz",
+             "geri ödeme bir türlü yapılmadı"]
+IPTAL_FIIL = ["aboneliğimi hala sonlandırmadınız", "üyeliğim hala kapatılmadı", "hattım bir türlü kapanmadı",
+              "iptal ettirdiğim paket hala aktif", "sözleşmemi hala feshetmediniz", "hesabımı neden kapatmıyorsunuz",
+              "fesih işlemini bir türlü yapmadınız"]
+TAMAMLANMIS = ["iadem dün hesaba geçti", "iptal işlemi tamamlanmış", "param yatmış sorun yok", "hattım kapandı",
+               "aboneliğim sonlanmış", "geri ödemem gelmiş", "değişim ürünü elime ulaştı", "üyeliğim kapatılmış"]
+TAMAMLANMIS_SONEK = ["", "teşekkürler", "sağ olun", "sadece teyit için aradım", "bilginiz olsun"]
+NESNE_A = ["hattımı", "aboneliğimi", "üyeliğimi", "hesabımı", "paketimi", "kartımı", "poliçemi", "sözleşmemi"]
+KIBAR_IPTAL = ["{a} kapatabilir misiniz", "{a} sonlandırabilir misiniz", "{a} iptal edebilir misiniz",
+               "{a} kapatmanızı rica ediyorum", "{a} sonlandırmanızı rica ederim", "{a} kapatalım artık",
+               "{a} sonlandıralım artık", "{a} bugün kapatırsanız sevinirim", "{a} iptal ettirelim artık",
+               "{a} feshetmek istiyorum", "iptal sürecimi başlatabilir misiniz", "kapatma işlemini başlatalım"]
+KIBAR_IADE = ["ürünü size geri yolluyorum", "paketi geri postalayacağım", "kutusuyla geri teslim edeceğim",
+              "bunu mağazaya geri götüreceğim", "ücretimi hesabıma geri yatırın", "paramı kartıma geri yükleyin",
+              "bedelini geri alabilir miyim", "ürünü geri almanızı istiyorum", "parayı geri ödeyebilir misiniz",
+              "bunu geri vermek istiyorum", "iade işlemine başlayabilir misiniz", "ürünü geri kargolayacağım"]
+DURUM_SIKAYET = ["ödemem iki kere çekilmiş", "tarife yanlış uygulanmış", "montaj eksik yapılmış",
+                 "teknisyen işi yarım bıraktı", "hesap özetim hatalı gelmiş", "paket yanlış tanımlanmış",
+                 "indirim yansıtılmamış", "kampanya ücreti fazla alınmış", "kargo yanlış adrese gitmiş",
+                 "sipariş eksik gönderilmiş", "faturaya fazladan kalem eklenmiş", "hattım haber vermeden kesilmiş"]
+OZNE_KOSUL = ["teknisyen yine gelmezse", "kurye bir daha gecikirse", "bu arıza tekrarlarsa",
+              "fatura yine yüksek gelirse", "temsilciniz yine kaba davranırsa", "paket yarın da ulaşmazsa",
+              "kimse geri dönmezse", "bu hafta da bağlanamazsam", "ücret yine yanlış çekilirse"]
+SIKAYET_TEHDIT2 = SIKAYET_TEHDIT + ["bakanlığa yazarım", "btk'ya şikayet ederim", "sosyal medyada paylaşırım",
+                                    "tüketici derneğine giderim", "üst yönetime şikayet edeceğim"]
+
+
+def uret(adet: int, tohum: int, surum: int = 8, v7_pay: float = 1.0) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
 
@@ -281,6 +328,53 @@ def uret(adet: int, tohum: int, surum: int = 7, v7_pay: float = 1.0) -> list[dic
         diyalog(r.choice(IADE_BAGLAM + GENEL_BAGLAM), r.choice(["", "tamam", "bakın", "o zaman", "yanlış ürün geldi"]),
                 r.choice(IADE_KISA), r.choice(["", "lütfen", "efendim"]), "IADE")
 
+    def iki_obek(baglam: str, onek: str, ilk: str, ilk_tur: str | None, ikinci: str, ikinci_tur: str | None,
+                 sonek: str = ""):
+        nonlocal n
+        did = f"sab_{n:05d}"
+        n += 1
+        out.append(satir(f"{did}_00", "TEMSILCI", "", baglam, "", None))
+        a = satir(f"{did}_01", "MUSTERI", onek, ilk, "", ilk_tur)
+        b = satir("", "", "", ikinci, sonek, ikinci_tur)
+        out.append({**a, "tokenler": a["tokenler"] + b["tokenler"], "etiketler": a["etiketler"] + b["etiketler"]})
+
+    def bekleyen_ayrik():  # v8: talep (isim öbeği / ayrı cümlecik) IADE/IPTAL + sitem ŞİKAYET
+        bag = r.choice(GENEL_BAGLAM + ACILIS_BAGLAM)
+        on = r.choice(["", "bakın", "merhaba", "ya", "kızım"])
+        x = r.random()
+        if x < 0.45:
+            iki_obek(bag, on, r.choice(IADE_TALEP_NP), "IADE", r.choice(BEKLEYEN_SITEM), "SIKAYET", r.choice(SONEK))
+        elif x < 0.8:
+            iki_obek(bag, on, r.choice(IPTAL_TALEP_NP), "IPTAL", r.choice(BEKLEYEN_SITEM), "SIKAYET", r.choice(SONEK))
+        else:
+            iki_obek(bag, on, r.choice(IPTAL_ISTEMISTIM), "IPTAL", r.choice(IPTAL_SONRASI_SITEM), "SIKAYET",
+                     r.choice(SONEK))
+
+    def bekleyen_fiil():  # v8: talep fiilde → cümleciğin tamamı IADE/IPTAL
+        tur = r.choice(["IADE", "IPTAL"])
+        diyalog(r.choice(GENEL_BAGLAM + IADE_BAGLAM), r.choice(["", "bakın", "ya", "hanımefendi"]),
+                r.choice(IADE_FIIL if tur == "IADE" else IPTAL_FIIL), r.choice(SONEK), tur)
+
+    def tamamlanmis():  # v8: tamamlanmış iade/iptal → O
+        diyalog(r.choice(GENEL_BAGLAM + NEG_BAGLAM), r.choice(["", "merhaba", "evet"]), r.choice(TAMAMLANMIS),
+                r.choice(TAMAMLANMIS_SONEK), None)
+
+    def kibar_istek():  # v8: kibar emir / rica / öneri kipi; "iade" kelimesi geçmeyen iade
+        if r.random() < 0.55:
+            diyalog(r.choice(GENEL_BAGLAM + ["Başka bir talebiniz var mı?"]), r.choice(["", "o zaman", "tamam", "bakın"]),
+                    r.choice(KIBAR_IPTAL).format(a=r.choice(NESNE_A)), r.choice(["", "lütfen", "efendim"]), "IPTAL")
+        else:
+            diyalog(r.choice(IADE_BAGLAM + GENEL_BAGLAM), r.choice(["", "o zaman", "tamam", "beğenmedim"]),
+                    r.choice(KIBAR_IADE), r.choice(["", "lütfen", "efendim"]), "IADE")
+
+    def durum_sikayet():  # v8: kısa durum bildiren şikâyet
+        diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(DURUM_SIKAYET),
+                r.choice(["", "bakar mısınız", "ne olacak şimdi"]), "SIKAYET")
+
+    def ozne_kosul():  # v8: özneli koşul + şikâyet tehdidi (koşul dahil)
+        diyalog(r.choice(GENEL_BAGLAM + ["Ekibimiz en kısa sürede dönecek."]), r.choice(["", "bakın", "tamam ama"]),
+                f"{r.choice(OZNE_KOSUL)} {r.choice(SIKAYET_TEHDIT2)}", r.choice(SONEK), "SIKAYET")
+
     # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
     paylar = [(memnun_olumsuz, 0.12), (olumlu, 0.09), (argo, 0.07), (sikayet_ettim, 0.04), (sorun_acilis, 0.09),
               (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
@@ -288,6 +382,9 @@ def uret(adet: int, tohum: int, surum: int = 7, v7_pay: float = 1.0) -> list[dic
     if surum >= 7:  # v6 paylarından SONRA: aynı tohumla v6 kısmı birebir aynı kalır; toplam adet × 1,28 diyalog
         paylar += [(f, pay * v7_pay) for f, pay in [(olumsuz_genis, 0.10), (olumsuz_ama_sikayet, 0.05),
                                                      (kosullu_sikayet, 0.05), (kosullu_iade, 0.04), (iade_kisa, 0.04)]]
+    if surum >= 8:  # v7'den SONRA: aynı tohumla v6+v7 kısmı birebir aynı; toplam adet × 1,44 diyalog
+        paylar += [(bekleyen_ayrik, 0.04), (bekleyen_fiil, 0.03), (tamamlanmis, 0.02), (kibar_istek, 0.04),
+                   (durum_sikayet, 0.02), (ozne_kosul, 0.01)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -302,7 +399,8 @@ def main() -> None:
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
     ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
-    ap.add_argument("--surum", type=int, default=7, choices=[6, 7], help="6: v6 kalıpları; 7: + olumsuzluk/koşul")
+    ap.add_argument("--surum", type=int, default=8, choices=[6, 7, 8],
+                    help="6: v6 kalıpları; 7: + olumsuzluk/koşul; 8: + bekleyen iade/iptal, kibar istek (K-037)")
     ap.add_argument("--v7-pay", type=float, default=1.0,
                     help="v7 kalıplarının payı çarpanı (1 = adet × 0,28 ek diyalog; 0,4 = adet × 0,11)")
     a = ap.parse_args()

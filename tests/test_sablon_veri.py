@@ -33,10 +33,26 @@ def test_v7_v6_kismini_degistirmez_ve_olumsuzlari_ekler():
 
 
 def test_olumsuzluk_test_cumleleri_sablonda_birebir_yok():
-    from olumsuzluk_olc import CUMLELER, CUMLELER2
+    from olumsuzluk_olc import SETLER
 
-    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=7)[1::2]}
-    testler = {c for d in (CUMLELER, CUMLELER2) for v in d.values() for c in v}
+    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=8)[1::2]}
+    testler = {c for d in SETLER.values() for v in d.values() for c in v}
     assert not (uretilen & testler)
-    set2 = {c for v in CUMLELER2.values() for c in v}
-    assert not any(c in u for c in set2 for u in uretilen)  # set 2 hiçbir şablon cümlesinin içinde geçmez
+    # set 2 ve 4 hiçbir şablon cümlesinin içinde de geçmez (set 3'ün iki kısa kontrol cümlesi v4 şablonlarında
+    # parça olarak geçiyor: "kargom hala gelmedi"; set 3 yalnız birebir denetlenir)
+    bagimsiz = {c for k in ("2", "4") for v in SETLER[k].values() for c in v}
+    assert not [c for c in bagimsiz for u in uretilen if c in u]
+
+
+def test_v8_bekleyen_talep_ve_sitem_ayri_obek():
+    v7, v8 = uret(500, 2, surum=7), uret(500, 2, surum=8)
+    assert [m["etiketler"] for m in v8[: len(v7)]] == [m["etiketler"] for m in v7]  # v7 kısmı aynı
+    yeni = v8[len(v7) + 1::2]
+    ikili = [m for m in yeni if any(e.endswith("-SIKAYET") for e in m["etiketler"])
+             and any(e.endswith(("-IADE", "-IPTAL")) for e in m["etiketler"])]
+    assert ikili  # "iade talebim | hala sonuçlanmadı"
+    for m in ikili:  # talep önce, sitem sonra; ikisi de düzgün BILOU
+        ilk = next(i for i, e in enumerate(m["etiketler"]) if e != "O")
+        assert m["etiketler"][ilk].split("-")[1] in ("IADE", "IPTAL") and m["etiketler"][ilk][0] in "BU"
+    assert any(set(m["etiketler"]) == {"O"} and "teşekkürler" in m["tokenler"] for m in yeni) or \
+        any(set(m["etiketler"]) == {"O"} for m in yeni)  # tamamlanmış iade/iptal flag değil

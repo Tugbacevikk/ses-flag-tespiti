@@ -134,8 +134,16 @@ TÜRLER
   "kesilen ücretin iadesini talep ediyorum", "iade edersem param ne zaman yatar".
   DOLAYLI TALEP de IADE'dir (v4): "o da iade edilmeli", "hemen geri ödeyin", "iade yaparsanız bir bakarım",
   "geri iade etmemiz lazım". DEĞİŞİM talebi de IADE'dir (v4): "ürünün değiştirilmesini istiyorum", "yenisiyle değiştirin".
-  HAYIR: iadenin YAPILMADIĞINA sitem → SIKAYET ("iade ettim param hala yatmadı", "iademi onaylamıyorlar");
-  genel bilgi sorusu ("iade politikanız nedir?"); geçmişte tamamlanmış iade ("geçen ay iade ettim, sorun yok").
+  HAYIR: genel bilgi sorusu ("iade politikanız nedir?"); geçmişte tamamlanmış iade ("geçen ay iade ettim, sorun yok").
+- BEKLEYEN / YAPILMAMIŞ İADE ya da İPTAL (v8, K-037): müşteri iade ya da iptal talebinin hâlâ yapılmadığından
+  yakınıyorsa talep IADE/IPTAL'dir, sitem SIKAYET. Talep bir İSİM öbeğiyle anılıyorsa ("iade talebim", "iadem",
+  "iptal başvurum", "para iadem") ya da ayrı bir cümlecikse ("iptal etmenizi istemiştim") AYRI öbeklerdir:
+  "iade talebime hala dönüş yapılmadı" → "iade talebime" IADE, "hala dönüş yapılmadı" SIKAYET;
+  "iademi onaylamıyorlar" → "iademi" IADE, "onaylamıyorlar" SIKAYET;
+  "aboneliğimi iptal etmenizi istemiştim hala fatura geliyor" → "aboneliğimi iptal etmenizi istemiştim" IPTAL,
+  "hala fatura geliyor" SIKAYET. Talep FİİLİN kendisindeyse cümleciğin tamamı IADE/IPTAL'dir:
+  "param hala iade edilmedi" → IADE; "neden hala iptal etmediniz" → IPTAL; "hattımı kapatmadınız" → IPTAL.
+  Tamamlanmış iade/iptal ("iadem yattı teşekkürler", "aboneliğim kapanmış") flag değildir.
 
 KURALLAR — ÖBEK SINIRI (v2; tutarlılık en önemli şey)
 - SIKAYET ve IPTAL öbeğinin birimi CÜMLECİKTİR: sorunu ya da iptal isteğini anlatan kelime grubunun TAMAMI —
@@ -193,7 +201,7 @@ _ORNEKLER = [
     ("İşleminizi başlatıyorum.",
      "Ürün kırık geldi, üyeliğimi de iptal edin, paramı da hemen iade edin. Geçen seferki iadem hala yatmadı!",
      [("SIKAYET", "Ürün kırık geldi"), ("IPTAL", "üyeliğimi de iptal edin"),
-      ("IADE", "paramı da hemen iade edin"), ("SIKAYET", "Geçen seferki iadem hala yatmadı")]),
+      ("IADE", "paramı da hemen iade edin"), ("IADE", "Geçen seferki iadem"), ("SIKAYET", "hala yatmadı")]),
     ("Servisten ve elemanlardan memnun kaldınız mı?",
      "Yok kalmadım. Vallahi yatak yere yapışıyor, öyle dandik bir yatak.",
      [("SIKAYET", "Yok kalmadım"), ("SIKAYET", "yatak yere yapışıyor öyle dandik bir yatak")]),

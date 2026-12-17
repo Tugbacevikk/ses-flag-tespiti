@@ -8,7 +8,7 @@ geldiğinde (ses tanıma konuşmayı böldüğünde) ikisinin ne kadar etiket ko
 
 Bölümler (test3 KULLANILMAZ; gerçek çağrı yok, rapor yalnız sayı):
   1. Metin: (a) modelin doğrulama cümleleri, (b) --veri-ek dosyalarının tamamı (ör. altın test2), (c) olumsuzluk
-     setleri 1–3 (src/olumsuzluk_olc.py, yapay). Ölçü cümle düzeyinde: "bu cümlede hangi türler var?" — GLiNER cümle
+     setleri 1–4 (src/olumsuzluk_olc.py, yapay). Ölçü cümle düzeyinde: "bu cümlede hangi türler var?" — GLiNER cümle
      sınıflandırır, bizim model kelime düzeyinde bulur ve cümleye indirilir (en az bir flag = var). Bizim modelde ayrıca
      flag düzeyinde esnek F1 (karsilastir.py ile aynı).
   2. Parçalanmış metin: doğrulama cümleleri ses tanımanın böleceği gibi bölünür — 2 parça, 3 parça (sabit tohumla

@@ -368,3 +368,16 @@ Hepsi önce doğrulanır, biri hatalıysa hiçbiri kaydedilmez; değiştirme yal
 yolları, veritabanı, kuyruk, kimlik ve maskeleme (KVKK) canlı değişmez: arayüzde salt okunur gösterilir. Aynı sayfada
 sistem denetimi (`/api/kontrol`) ve ayar taşıma (Kelime Listeleri'nden taşındı) var.
 
+## K-037 Bekleyen iade/iptal: talep IADE/IPTAL, sitem ŞİKAYET (17.12.2026)
+
+Önceki kural "iadenin yapılmadığına sitem → ŞİKAYET" idi; model buna uyuyordu ama "İade" aramasında gecikmiş iadeler
+görünmüyordu (olumsuzluk set 3: "iade talebime hala dönüş yapılmadı" → yalnız ŞİKAYET). Proje sahibi kararı (b):
+talep IADE/IPTAL, sitem ŞİKAYET. Talep isim öbeğiyse ("iade talebim", "iadem", "iptal başvurum") ya da ayrı
+cümlecikse ("iptal etmenizi istemiştim") ayrı öbek; talep fiildeyse ("param hala iade edilmedi", "neden hala iptal
+etmediniz") cümleciğin tamamı IADE/IPTAL. Tamamlanmış iade/iptal flag değil. Uygulama: `prompts.py` kuralı,
+`sablon_veri.py --surum 8` (ayrıca kibar istek kipi, "iade" kelimesi geçmeyen iade, kısa durum şikâyeti, özneli
+koşullu şikâyet: olumsuzluk setlerinde kaçırılanlar), eski eğitim verisi için `kural_v8_duzelt.py` (kelimeyle,
+kaba; iade/iptal kuralı ya da ücreti şikâyeti ŞİKAYET kalır). Ölçüm için set 4 (`olumsuzluk_olc.py --set 4`)
+şablondan önce ve farklı kelimelerle yazıldı. Değerlendirme setlerinin altın etiketleri eski kurala göre; v8 hem
+eski hem dönüştürülmüş (`_v8`) altınla ölçülür, test3'e dokunulmaz.
+
