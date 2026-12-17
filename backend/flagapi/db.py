@@ -189,18 +189,22 @@ def baglan(db_url: str):
             c.execute("PRAGMA foreign_keys=ON")
             c.execute("PRAGMA journal_mode=WAL")
             c.close()
-    Taban.metadata.create_all(motor)
-    eksik_sutunlari_ekle(motor)
+    from .gocler import goc_uygula
+
+    goc_uygula(motor)  # sürümlü göç (Alembic): yeni kurulum, eski kurulum ve yükseltme (gocler.py)
     return motor, sessionmaker(motor, expire_on_commit=False)
 
 
-def eksik_sutunlari_ekle(motor) -> list[str]:
-    """Hafif göç: create_all yeni TABLOYU kurar ama var olan tabloya yeni SÜTUN eklemez. Modelde olup veritabanında
-    olmayan boş bırakılabilir sütunları ALTER TABLE ile ekler (SQLite ve PostgreSQL). Eklenenleri döner."""
+def eksik_sutunlari_ekle(baglanti) -> list[str]:
+    """Göç öncesi (sürüm bilgisi olmayan) kurulumu taban şemaya tamamlarken: modelde olup veritabanında olmayan boş
+    bırakılabilir sütunları ALTER TABLE ile ekler (SQLite ve PostgreSQL). Eklenenleri döner. Yalnız gocler.py kullanır;
+    yeni değişiklikler göç dosyasıyla gelir."""
+    from contextlib import nullcontext
+
     from sqlalchemy import inspect
 
-    denetci, eklenen = inspect(motor), []
-    with motor.begin() as b:
+    denetci, eklenen = inspect(baglanti), []
+    with (baglanti.begin() if hasattr(baglanti, "dispose") else nullcontext(baglanti)) as b:
         for tablo in Taban.metadata.sorted_tables:
             if not denetci.has_table(tablo.name):
                 continue
@@ -208,7 +212,7 @@ def eksik_sutunlari_ekle(motor) -> list[str]:
             for sutun in tablo.columns:
                 if sutun.name in var or not sutun.nullable:
                     continue
-                tur = sutun.type.compile(dialect=motor.dialect)
+                tur = sutun.type.compile(dialect=b.dialect)
                 b.exec_driver_sql(f'ALTER TABLE {tablo.name} ADD COLUMN {sutun.name} {tur}')
                 eklenen.append(f"{tablo.name}.{sutun.name}")
     return eklenen
