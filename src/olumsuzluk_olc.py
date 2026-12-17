@@ -410,17 +410,20 @@ def main() -> None:
     ap.add_argument("--set", default="1", choices=["1", "2", "3", "ikisi", "hepsi"], help="hangi cümle seti (ikisi: 1+2, hepsi: 1+2+3)")
     ap.add_argument("--filtre", choices=["yok", "var", "ikisi"], default="yok",
                     help="olumsuzluk filtresi (src/olumsuzluk.py): ikisi = filtresiz ve filtreli tablo")
+    ap.add_argument("--esiksiz", action="store_true",
+                    help="tür eşiklerini (esikler.json / toplu_esikler.json) yok say: kaçırmanın eşikten mi geldiğini görmek için")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
 
     from tahmin import model_ac
 
-    model = model_ac(a.model, onnx=a.onnx or None)
+    model = model_ac(a.model, onnx=a.onnx or None, **({"esikler": {}} if a.esiksiz else {}))
     metin = ""
     for ad in {"ikisi": ["1", "2"], "hepsi": ["1", "2", "3"]}.get(a.set, [a.set]):
         for f in {"yok": [False], "var": [True], "ikisi": [False, True]}[a.filtre]:
             tablo, yanlislar = olc(model, SETLER[ad], filtre=f)
-            metin += rapor_yaz(tablo, yanlislar, a.model + (" + olumsuzluk filtresi" if f else ""), ad) + "\n"
+            metin += rapor_yaz(tablo, yanlislar, a.model + (" (eşiksiz)" if a.esiksiz else "")
+                               + (" + olumsuzluk filtresi" if f else ""), ad) + "\n"
     print(metin)
     if a.rapor:
         Path(a.rapor).write_text(metin, encoding="utf-8")
