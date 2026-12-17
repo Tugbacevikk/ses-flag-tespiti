@@ -15,6 +15,7 @@ data/ses/
 data/yodas/
 data/youtube/
 data/mediaspeech/
+data/fleurs/
 .env
 data/metin/
 data/stt/

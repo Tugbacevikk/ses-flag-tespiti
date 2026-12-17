@@ -35,6 +35,8 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 | Veri | Kaynak | Lisans |
 |---|---|---|
 | MediaSpeech Türkçe — bağımsız ses tanıma testi (`whisper_olc.py --gercek`) | https://www.openslr.org/108/ (NTR Lab) | CC BY 4.0 |
+| FLEURS Türkçe (tr_tr test) — bağımsız ses tanıma testi (`fleurs_hazirla.py`) | https://huggingface.co/datasets/google/fleurs (Google) | CC BY 4.0 |
+| lavoir-dialogues-tr — bağımsız metin testi (`lavoir_olc.py`; eğitime girmez) | https://huggingface.co/datasets/moganai/lavoir-dialogues-tr | CC BY 4.0 |
 
 Kendi dil modelimiz (`modeller/kendi-dil-modeli`) yukarıdaki verilerin metinleriyle sıfırdan eğitilmiştir; hazır model
 ağırlığı içermez.
