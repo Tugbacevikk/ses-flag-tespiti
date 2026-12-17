@@ -119,8 +119,11 @@ adedi tutar. Geri yükleme:
 docker compose exec yedek sh -c 'pg_restore --clean --if-exists --no-owner -h postgres -U flag -d flag /yedekler/<dosya>'
 ```
 
-Ayarların (flag türleri, listeler) ayrıca dosya olarak yedeği: arayüz → Kelime Listeleri → "Ayarları taşı" →
+Ayarların (flag türleri, listeler) ayrıca dosya olarak yedeği: arayüz → Sistem → "Ayarları taşı" →
 "Ayarları indir".
+
+Canlı ayarlar (eşikler, olumsuzluk filtresi, ses saklama) arayüzde Sistem sayfasından değişir ve `sistem_ayarlari`
+tablosunda tutulur; ortam değişkenindeki değeri ezer (K-036). Veritabanı yedeğiyle birlikte yedeklenir.
 
 ## 8. KVKK
 

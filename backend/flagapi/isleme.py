@@ -248,9 +248,18 @@ class Isleyici:
                 log.exception("temsilci sesleri yüklenemedi; roller kalıp ve modellerle bulunacak")
 
     # -------------------------------------------------------------- kuyruk geri çağrıları
+    def _canli_tazele(self) -> None:
+        """Arayüzden değiştirilen canlı ayarlar (flagapi/canli_ayar.py): eşikler, filtre, ses saklama."""
+        from .canli_ayar import tazele
+
+        tazele(self.a, self.oturum)
+        if getattr(self, "anlam", None) is not None:
+            self.anlam.esik = self.a.anlam_esik
+
     def isle(self, is_id: str) -> None:
         """Ses aşaması. self.sonraki tanımlıysa (kuyruk modu) iki aşamalıdır: ses → metin kaydedilir, flag aşaması
         ayrı iş olarak kuyruğa konur ("f:<iş>", hafif akış; flagla()). Tanımlı değilse tek seferde biter."""
+        self._canli_tazele()
         with self.oturum() as s:
             is_ = s.get(Is, is_id)
             if is_ is None:
@@ -394,6 +403,7 @@ class Isleyici:
     def flag_asamasi(self, ham: list[dict]) -> tuple[list[dict], list[dict]]:
         """Saklanmış metin (sıralar + kelime zamanları) → BILOU etiketleri ve flag'ler.
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
+        self._canli_tazele()
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
         filtrelenen: dict[int, list[str]] = {}

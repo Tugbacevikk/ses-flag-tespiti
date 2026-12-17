@@ -98,7 +98,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
       {cevap && (
         <>
           <div className="arama-ozet">
-            <strong>{cevap.toplam}</strong> flag · <strong>{cevap.cagri_sayisi}</strong> çağrıda
+            <span><strong>{cevap.toplam}</strong> flag · <strong>{cevap.cagri_sayisi}</strong> çağrıda</span>
             {FLAG_TURLERI.filter((t) => cevap.ozet[t]).map((t) => (
               <span key={t} className="rozet" style={{ ['--renk' as string]: bilgi(t).renk }}>
                 {bilgi(t).kisa} {cevap.ozet[t]}
@@ -107,7 +107,10 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
             {cevap.sonuclar.length > 0 && <button className="dugme metin" onClick={csvIndir}>CSV indir (bu sayfa)</button>}
           </div>
           {cevap.sonuclar.length === 0 ? (
-            <p className="soluk">Bu süzgece uyan flag yok.</p>
+            <div className="arama-bos">
+              <b>Bu süzgece uyan flag yok</b>
+              Süzgeçleri gevşetmeyi deneyin: tarih aralığını genişletin, tür ya da kaynak seçimini kaldırın.
+            </div>
           ) : (
             <table className="arama-tablo">
               <thead><tr><th>Tarih</th><th>Dosya</th><th>Tür</th><th>Konu</th><th>Kim</th><th>Saniye</th><th>Söz</th><th>Güven</th></tr></thead>

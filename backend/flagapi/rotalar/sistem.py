@@ -9,6 +9,7 @@ from sqlalchemy import func, select, text
 from ..db import Cagri, Flag, Gorev, IslemGecmisi, Is
 from ..gorevler import gorev_ozet
 from ..olcum import metin as metrik_metni
+from ..yetki import aktif_kullanici
 from . import Baglam
 
 
@@ -49,8 +50,52 @@ def kur(b: Baglam) -> APIRouter:
                                   "yontem": x.yontem, "yol": x.yol, "durum_kodu": x.durum_kodu, "ip": x.ip,
                                   "cagri_id": x.cagri_id} for x in satirlar]}
 
+    @r.get("/api/sistem-ayarlari")
+    def sistem_ayarlari():
+        """Canlı ayarlar (arayüzden değişir, yeniden başlatma gerekmez) + ortam değişkeniyle gelen salt okunur
+        ayarlar. Değiştirme yalnız yönetici."""
+        from ..canli_ayar import listele
+
+        anlam = b.anlam_acik()
+        salt = [
+            {"baslik": "Kişisel veri maskeleme", "deger": "Açık" if a.maskeleme else "Kapalı",
+             "aciklama": "TC kimlik, telefon, kart, IBAN gibi bilgiler metne yazılmadan maskelenir. Güvenlik için "
+                         "yalnız sunucu ayarından (MASKELEME) değişir.", "uyari": not a.maskeleme},
+            {"baslik": "Ses saklama süresi", "deger": f"{a.ses_saklama_gun} gün" if a.ses_saklama_gun else "Süresiz",
+             "aciklama": "“Ses dosyalarını sakla” açıksa sesler bu kadar gün sonra silinir (SES_SAKLAMA_GUN)."},
+            {"baslik": "Metin saklama süresi", "deger": f"{a.metin_saklama_gun} gün" if a.metin_saklama_gun else "Süresiz",
+             "aciklama": "Çağrı metni ve flag'ler bu kadar gün sonra silinir (METIN_SAKLAMA_GUN)."},
+            {"baslik": "Ses tanıma", "deger": a.stt + (f" · {Path(a.whisper_model).name}" if a.whisper_model else ""),
+             "aciklama": "Kullanılan ses tanıma motoru ve modeli (STT_MOTORU, WHISPER_MODEL)."},
+            {"baslik": "Flag modeli", "deger": "+".join(Path(x).name for x in a.flag_model_dir.split("+")),
+             "aciklama": "Dört temel türü bulan model (FLAG_MODEL_DIR)."},
+            {"baslik": "Anlamdan bul", "deger": "Açık" if anlam else "Kapalı",
+             "aciklama": "Özel türleri tanımdan bulan model (ANLAM_MODELI)."},
+            {"baslik": "Mono kayıtta konuşmacı", "deger": a.mono_rol,
+             "aciklama": "Tek kanallı kayıtta roller sesten ve metinden tahmin edilir (MONO_ROL)."},
+            {"baslik": "İş kuyruğu", "deger": "Redis (ayrı işçiler)" if a.redis_url else "Süreç içi",
+             "aciklama": "Analizlerin nasıl sıraya konduğu (REDIS_URL)."},
+            {"baslik": "Giriş", "deger": "Kullanıcı/anahtarla" if b.kullanicilar else "Kapalı (yalnız geliştirme)",
+             "aciklama": "API'ye kimlerin erişebildiği (KULLANICILAR).", "uyari": not b.kullanicilar},
+        ]
+        return {"canli": listele(a, Oturum), "salt_okunur": salt}
+
+    @r.put("/api/sistem-ayarlari")
+    def sistem_ayarlari_kaydet(degerler: dict):
+        """{anahtar: değer} (değer null → varsayılana dön). Hepsi doğrulanır; biri hatalıysa hiçbiri kaydedilmez."""
+        from ..canli_ayar import kaydet, listele
+
+        try:
+            degisen = kaydet(a, Oturum, degerler, aktif_kullanici.get())
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return {"degisen": degisen, "canli": listele(a, Oturum)}
+
     @r.get("/api/saglik")
     def saglik():
+        from ..canli_ayar import tazele
+
+        tazele(a, Oturum)
         with Oturum() as s:
             s.execute(text("SELECT 1"))
             son = None if b.isleyici is not None else s.scalars(

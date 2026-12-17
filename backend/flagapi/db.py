@@ -164,6 +164,16 @@ class Gorev(Taban):
     bitis: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
+class SistemAyari(Taban):
+    """Arayüzden değiştirilen canlı ayar (flagapi/canli_ayar.py): ortam değişkenindeki değeri ezer, yeniden başlatma
+    gerekmez. Satır yoksa ortam değişkeni/varsayılan geçerlidir."""
+    __tablename__ = "sistem_ayarlari"
+    anahtar: Mapped[str] = mapped_column(String(48), primary_key=True)
+    deger: Mapped[str] = mapped_column(String(200))  # JSON
+    degistiren: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    zaman: Mapped[datetime] = mapped_column(default=simdi)
+
+
 class IslemGecmisi(Taban):
     """Audit log: kim, ne zaman, hangi değiştirme isteğini yaptı (okuma istekleri yazılmaz); reddedilen girişler de."""
     __tablename__ = "islem_gecmisi"

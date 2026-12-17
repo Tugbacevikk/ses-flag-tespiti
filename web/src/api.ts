@@ -410,3 +410,33 @@ export const onizle = (tur: string, ifade: string) =>
 export const ifadeSayilari = (tur: string) =>
   istek<{ taranan_cagri: number; ifadeler: Record<string, { eslesme: number; cagri: number }> }>(
     `/api/listeler/sayilar?${new URLSearchParams({ tur })}`)
+
+// ---------------------------------------------------------------- sistem (Ayarlar sayfası)
+export interface CanliAyar {
+  anahtar: string
+  baslik: string
+  aciklama: string
+  tur: 'oran' | 'acik_kapali'
+  grup: string
+  en_az: number
+  en_cok: number
+  adim: number
+  ipucu: string
+  etki: string
+  deger: number | boolean
+  varsayilan: number | boolean
+  degisti: boolean
+  degistiren: string | null
+  zaman: string | null
+}
+export interface SaltOkunurAyar { baslik: string; deger: string; aciklama: string; uyari?: boolean }
+export interface SistemAyarlari { canli: CanliAyar[]; salt_okunur: SaltOkunurAyar[] }
+export const sistemAyarlari = () => istek<SistemAyarlari>('/api/sistem-ayarlari')
+/** Değer null → varsayılana (sunucu ayarına) dön. */
+export const sistemAyarlariKaydet = (degerler: Record<string, number | boolean | null>) =>
+  istek<{ degisen: string[]; canli: CanliAyar[] }>('/api/sistem-ayarlari', {
+    method: 'PUT', headers: JSON_BASLIK, body: JSON.stringify(degerler),
+  })
+export interface KontrolSonucu { durum: '✓' | '!' | '✗'; baslik: string; ayrinti: string; cozum: string }
+export const sistemKontrolu = () =>
+  istek<{ hata: number; uyari: number; sonuclar: KontrolSonucu[] }>('/api/kontrol', undefined, 60000)

@@ -95,13 +95,22 @@ Liste ve tanım değişiklikleri yeni analizlerde hemen geçerlidir. Eski çağr
 güncel listelerle yeniden etiketlenir. İnsan incelemesi olan çağrılara dokunulmaz; bunlar ayrıca listelenir ve
 istenirse tek tek yeniden flag'lenir.
 
-### Ayarları taşı
+## Sistem sayfası
 
-Özel türler, anlamdan bul ayarları ve bütün listeler tek dosyada:
+Üst menüdeki **Sistem** sekmesi:
 
-- **Ayarları indir:** yedek ya da başka sunucuya taşımak için.
-- **Ayarları yükle:** **birleştir** (var olanlar kalır, yeniler eklenir) ya da **değiştir** (önce hepsi silinir).
-  Hatalı dosyada hiçbir şey değişmez. Yükledikten sonra eski çağrılar için **Uygula**.
+- **Sistem durumu:** modeller, veritabanı, kuyruk, depo ve giriş ayarı denetlenir; sorun ya da uyarı varsa çözümüyle
+  birlikte yazar (yalnız yönetici görür). **Yeniden denetle** ile tekrarlanır.
+- **Canlı ayarlar:** düşük güven sınırı, olumsuz cümle filtresi, anlamdan bul eşiği, ses tanıma şüphe sınırı ve ses
+  saklama. Kaydırıcıyı ya da anahtarı değiştirin; altta çıkan çubuktan **Kaydet**. Yeniden başlatma gerekmez, birkaç
+  saniye içinde bütün işçilerde geçerli olur. Her kartta ölçüme dayalı bir not ve varsayılan değer yazar; değiştirilmiş
+  ayar **Varsayılana dön** ile geri alınır. Yalnız yönetici kaydedebilir.
+- **Sunucu ayarları:** maskeleme, saklama süreleri, modeller, kuyruk, giriş. Kurulumda ayarlanır, burada yalnız
+  gösterilir; dikkat isteyenler turuncu görünür.
+- **Ayarları taşı:** özel türler, anlamdan bul ayarları ve bütün listeler tek dosyada. **Ayarları indir** yedek ya
+  da başka sunucu için; **Dosyadan yükle** ile **birleştir** (var olanlar kalır) ya da **değiştir** (önce hepsi
+  silinir). Hatalı dosyada hiçbir şey değişmez. Yükledikten sonra eski çağrılar için Kelime Listeleri › **Uygula**.
+  Canlı ayarlar bu dosyaya dahil değildir.
 
 ## Sık sorulanlar
 

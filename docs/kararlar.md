@@ -358,3 +358,13 @@ verisi araçları (kufur_tamamla, gercek_etiketle) için kalır. Sözlüğün ka
 ile ölçülür (yalnız müşteri cümleleri; test verisinin KÜFÜR etiketleri kısmen aynı sözlükle tamamlandığı için kazanç
 biraz şişkin çıkar).
 
+## K-036 Canlı ayarlar arayüzden (17.12.2026)
+
+Eşikler ve filtreler önceden yalnız ortam değişkeniydi: değiştirmek için sunucuya girip yeniden başlatmak gerekiyordu.
+Artık güvenle canlı değişebilen beş ayar (DUSUK_GUVEN, STT_DUSUK_GUVEN, OLUMSUZLUK_FILTRESI, ANLAM_ESIK, SES_SAKLA)
+Sistem sayfasından değişir (`flagapi/canli_ayar.py`, tablo `sistem_ayarlari`, göç 0003). Öncelik: veritabanı > ortam
+değişkeni > varsayılan; "varsayılana dön" kaydı siler. İşçiler en çok 10 sn'de bir okur, yeniden başlatma gerekmez.
+Hepsi önce doğrulanır, biri hatalıysa hiçbiri kaydedilmez; değiştirme yalnız yönetici (audit log'a düşer). Model
+yolları, veritabanı, kuyruk, kimlik ve maskeleme (KVKK) canlı değişmez: arayüzde salt okunur gösterilir. Aynı sayfada
+sistem denetimi (`/api/kontrol`) ve ayar taşıma (Kelime Listeleri'nden taşındı) var.
+
