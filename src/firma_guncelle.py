@@ -66,7 +66,7 @@ def veri_ozeti(satirlar: list[dict]) -> dict:
 def yeterli_mi(egitim: dict, test: dict, en_az_cagri: int, en_az_flag: int) -> tuple[bool, str]:
     if egitim["cagri"] + test["cagri"] < en_az_cagri:
         return False, (f"incelenmiş çağrı {egitim['cagri'] + test['cagri']} < {en_az_cagri}: arayüzde daha çok çağrıyı "
-                       "baştan sona inceleyin (her flag'e ✓ / ✗ / Tür, kaçanlara 'Eksik flag ekle')")
+                       "baştan sona inceleyin (her flag'e ✓ / ✗ / Tür, kaçanlara 'Flag / listeye ekle')")
     if egitim["flag"] < en_az_flag:
         return False, f"eğitim payında flag {egitim['flag']} < {en_az_flag}: daha çok incelenmiş çağrı gerekli"
     if test["flag"] == 0:

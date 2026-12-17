@@ -76,6 +76,11 @@ API başka bir portta çalışıyorsa (ör. 8002) arayüz için `web/.env` dosya
 Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v7+flag-model-kendi-v4f`,
 `stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
 
+## Kılavuzlar
+
+- [Kullanıcı kılavuzu](docs/kullanici_kilavuzu.md): arayüz, inceleme, flag arama, kelime listeleri, anlamdan bul.
+- [Yönetici kılavuzu](docs/yonetici_kilavuzu.md): kurulum (internetli / internetsiz), kullanıcılar, güncelleme, yedek, ölçekleme, sorun giderme.
+
 ## Docker ile kurulum (sunucu)
 
 alıcı (klasör izler) / web (nginx) → API → Redis Streams kuyruğu → işçi × N → PostgreSQL. Modeller imaja girmez; `MODELLER_DIR` klasörü

@@ -7,7 +7,7 @@ internet gerekmez, çalışan sistem kendiliğinden değişmez.
 
 Ayda bir ya da birkaç yüz yeni çağrı incelendiğinde. Yeterlilik: en az 30 tam incelenmiş çağrı ve eğitim payında en az
 100 flag (`--en-az-cagri`, `--en-az-flag`). "Tam incelenmiş" demek, modelin koyduğu her flag'e ✓ / ✗ / Tür kararı
-verilmiş ve kaçanların "Eksik flag ekle" ile işaretlenmiş olması demektir. Yarım incelenen çağrı alınmaz.
+verilmiş ve kaçanların "Flag / listeye ekle" ile işaretlenmiş olması demektir. Yarım incelenen çağrı alınmaz.
 
 ## Adımlar
 
