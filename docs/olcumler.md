@@ -477,3 +477,16 @@ Sözlük müşteri cümlelerinde neredeyse hiçbir şey katmıyor (Whisper'da +1
 Karar (K-035'e ek): yerleşik küfürler KÜFÜR kelime listesinde hazır gelmeye devam eder: maliyeti sıfır, temsilci
 küfrü (ölçülmedi, sözlüğün asıl gerekçesi) için güvenlik ağı ve firma arayüzden silebilir. Whisper'da KÜFÜR'ün
 asıl sorunu (0.78) sözlükle çözülmüyor: kaçırılan küfürler köklerle eşleşmeyecek kadar bozuk yazılıyor.
+
+Ek ölçüm (aynı gün, `--kufur-sozluk uc`, ŞİKAYET öbeği içindeki listedeki küfrü ayırma = "oy"):
+
+| Whisper test | KÜFÜR örneği | KÜFÜR F1 (sözlüksüz / sözlüklü / +oy) | Yanlış alarm | Kaçırılan |
+|---|---|---|---|---|
+| Hepsi (648) | 114 | 0.78 / 0.79 / 0.79 | 91 / 91 / 91 | 110 / 109 / 108 |
+| YouTube parçaları hariç (503, `--id-haric "^yodas_"`) | 35 | 0.79 / 0.81 / 0.81 | 75 / 75 / 75 | 72 / 71 / 71 |
+
+Whisper testindeki 114 KÜFÜR'ün 79'u YouTube (yodas) parçalarında; bunların çoğu anlamsız STT metnindeki sıradan
+kelimelere konmuş otomatik etiket ("destek", "ciddi", "anlamı", "kadın"). Bu yüzden Whisper testinin KÜFÜR sayısı
+`--id-haric "^yodas_"` ile raporlanır. Ayırma ("oy") 1 küfür kazandırıyor: sisteme eklenmedi (karmaşıklığa değmez).
+Gerçek kayıp ses tanımanın bozduğu küfürler ("terefsizlik", "becerikçisiniz"): v8 eğitimindeki STT biçimli veriyle
+izlenecek.
