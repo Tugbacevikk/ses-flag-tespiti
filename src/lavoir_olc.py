@@ -200,6 +200,11 @@ def main() -> None:
     ap.add_argument("--veri", nargs="+", help="GLiNER eşiği için doğrulama BILOU dosyaları (varsayılan: egitim_komutu)")
     ap.add_argument("--filtresiz", action="store_true", help="bizim modelde olumsuzluk filtresini kapat")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
+    ap.add_argument("--ornek-gold", help="yönlendirmesinde (gold) bu geçen diyalogların müşteri sözlerini ve bizim "
+                                         "türleri yaz (ör. iade: iade_masası, para_iadesi)")
+    ap.add_argument("--ornek-tur", help="bizim modelin bu türü koyduğu diyalogları yaz (ör. KUFUR: yanlış alarm "
+                                        "adayları)")
+    ap.add_argument("--ornek-adet", type=int, default=15)
     a = ap.parse_args()
 
     satirlar = yukle()
@@ -242,6 +247,17 @@ def main() -> None:
         for (i, _), g in zip(duz, gl.turler(gl.olasilik([" ".join(t) for _, t in duz]))):
             dlar[i]["gliner"] |= g
         modeller.append("gliner")
+    for baslik, secim in ((f"gold ∋ {a.ornek_gold!r}", lambda d: sade(a.ornek_gold) in sade(d["gold"]))
+                          if a.ornek_gold else (None, None),
+                          (f"bizim ∋ {a.ornek_tur}", lambda d: a.ornek_tur in d["bizim"]) if a.ornek_tur else (None, None)):
+        if not baslik:
+            continue
+        secilen = [d for d in dlar if secim(d)]
+        print(f"\n=== Örnekler: {baslik} ({len(secilen)} diyalog, ilk {a.ornek_adet}) ===")
+        for d in secilen[: a.ornek_adet]:
+            print(f"[{d['alan']} / {d['gold']}] bizim: {', '.join(sorted(d['bizim'])) or '—'}")
+            for soz in d["sozler"]:
+                print(f"   müşteri: {soz[:300]}")
     metin = rapor(dlar, modeller, f"Bağımsız metin testi: {AD}")
     metin += f"\nBizim: `{a.model}`" + ("" if a.filtresiz else " (olumsuzluk filtresi açık)")
     if a.gliner:
