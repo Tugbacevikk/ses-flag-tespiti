@@ -102,3 +102,14 @@ def test_karsilastir_sozluk_uygula():
     assert sozluk_uygula(["siz", "salaksınız"], ["O", "O"]) == ["O", "U-KUFUR"]
     assert sozluk_uygula(["bu", "salak"], ["B-SIKAYET", "L-SIKAYET"]) == ["B-SIKAYET", "L-SIKAYET"]
     assert sozluk_uygula(["orospu", "çocuğu"], ["O", "O"]) == ["B-KUFUR", "L-KUFUR"]
+
+
+def test_karsilastir_kufur_oyma():
+    from karsilastir import sozluk_uygula
+
+    et = ["B-SIKAYET", "I-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    k = ["bu", "salak", "sistem", "çöktü"]
+    assert sozluk_uygula(k, et) == et  # oymasız: model ŞİKAYET dediyse dokunmaz
+    assert sozluk_uygula(k, et, oy=True) == ["U-SIKAYET", "U-KUFUR", "B-SIKAYET", "L-SIKAYET"]
+    kuf = ["O", "U-KUFUR", "O", "O"]
+    assert sozluk_uygula(k, kuf, oy=True) == kuf
