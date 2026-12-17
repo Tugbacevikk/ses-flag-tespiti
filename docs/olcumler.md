@@ -539,3 +539,17 @@ hariç listesine "defolu ürün/çıktı/geldi/mal"; şablon v8 ve set 4'e "defo
 %8,4 · MediaSpeech (haber/medya) %15,4 · gerçek telefon konuşması ~%45. Model dili iyi biliyor; hata payı ses
 kanalından (8 kHz telefon, gürültü) ve kendiliğinden konuşmadan geliyor. STT iyileştirmesi bu yüzden telefon
 biçimli ve doğal konuşma verisine yönelmeli, okunmuş cümleye değil (ISSAI denemesinin kazanç vermemesiyle tutarlı).
+
+FLEURS telefon hattından geçirilerek (aynı gün, 100 ses, `--gercek-telefon kolay zor`, `ses_uret.telefon_boz`):
+
+| Koşul | WER |
+|---|---|
+| Temiz okunmuş ses | %7,9 |
+| + telefon hattı (G.711, 8 kHz) ve hafif gürültü (12–30 dB) | %16,9 |
+| + ağır gürültü (0–12 dB), arka konuşma, kırpılma, uğultu | %43,8 |
+| (karşılaştırma) gerçek telefon konuşması, 40 kesit | ~%45 |
+
+Aynı okunmuş cümleler yalnız kanal bozulmasıyla gerçek çağrı düzeyine (%44) iniyor: hatanın büyük kısmı akustik
+(hat + gürültü), kendiliğinden konuşmanın payı küçük görünüyor (gerçek çağrıların gürültü düzeyi bilinmediği için
+kesin değil). Hat tek başına hatayı ikiye katlıyor, asıl yük gürültü. Sonraki deneme: Whisper'dan önce gürültü
+azaltma (ör. DeepFilterNet) "tel-zor" koşulunda ölçülür; kazanç varsa gerçek çağrıda doğrulanır.
