@@ -531,3 +531,11 @@ Whisper hep Türkçe karakterle yazdığı için çalışan sistemi etkilemez, a
 karakter düzleştirme ileride denenebilir); (b) "defolu" (kusurlu ürün): hem model hem hazır küfür listesindeki "defol"
 kökü (4+ harf ekli eşleşir) yakalıyordu → göç 0005: liste "defol" yerine "defol git/defolun/defolsun/defolup",
 hariç listesine "defolu ürün/çıktı/geldi/mal"; şablon v8 ve set 4'e "defolu" cümleleri.
+
+## FLEURS Türkçe test (17.12.2026, whisper-tel2-ct2, beam 5, işlemci)
+
+`src/fleurs_hazirla.py` + `whisper_olc.py --gercek data/fleurs/tr_test --gercek-adet 300 --jiwer`: **WER %8,4**
+(jiwer ile aynı), 8,8 sn/ses (kısa kesit, 30 sn pencere). Bağımsız sınamalar yan yana: FLEURS (temiz, okunmuş)
+%8,4 · MediaSpeech (haber/medya) %15,4 · gerçek telefon konuşması ~%45. Model dili iyi biliyor; hata payı ses
+kanalından (8 kHz telefon, gürültü) ve kendiliğinden konuşmadan geliyor. STT iyileştirmesi bu yüzden telefon
+biçimli ve doğal konuşma verisine yönelmeli, okunmuş cümleye değil (ISSAI denemesinin kazanç vermemesiyle tutarlı).
