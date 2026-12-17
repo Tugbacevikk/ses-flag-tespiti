@@ -5,7 +5,7 @@
 
 Hangi çağrılar alınır: analizi bitmiş, en az bir inceleme kararı olan ve modelin HER flag'ine karar verilmiş
 (✓ / ✗ / Tür) çağrılar. Yarım incelenmiş çağrı alınmaz: incelenmemiş flag'in doğru mu yanlış mı olduğu bilinmez,
-eğitime gürültü katar (--yarim ile yine de alınır). Kaçırılan flag'lerin "Eksik flag ekle" ile işaretlendiği varsayılır.
+eğitime gürültü katar (--yarim ile yine de alınır). Kaçırılan flag'lerin "Flag / listeye ekle" ile işaretlendiği varsayılır.
 
 Etiketler veritabanındaki SON hâldir: arayüzdeki her düzeltme (flag sil / tür değiştir / ekle / satır böl /
 konuşmacı düzelt) saklı kelime etiketlerine işlenmiştir. Metin KVKK maskesinden geçmiştir ([NUMARA], [EPOSTA]).

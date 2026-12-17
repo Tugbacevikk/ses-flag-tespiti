@@ -1,4 +1,4 @@
-"""GERÇEK çağrılarda flag başarısı: arayüzde incelenmiş (✓ / ✗ / Tür / Eksik flag ekle) çağrılardan kesinlik ve
+"""GERÇEK çağrılarda flag başarısı: arayüzde incelenmiş (✓ / ✗ / Tür / Flag / listeye ekle) çağrılardan kesinlik ve
 yakalama hesaplar. Yapay test kümelerinin göremediği şeyi ölçer: sistem gerçek konuşmada ne kadar doğru?
 
     python src/gercek_olc.py                      # incelenmiş bütün çağrılar
@@ -95,7 +95,7 @@ def main() -> None:
             kacan = sum(v for (t, k), v in say.items() if k == "kacan")
             satirlar.append((c.dosya_adi, (c.model_surumu or "").split(":")[0], isabet, yanlis, kacan, incelenmedi))
     if not satirlar:
-        print("İncelenmiş çağrı yok: arayüzde flag'lere ✓/✗ ver ve kaçanları 'Eksik flag ekle' ile işaretle.")
+        print("İncelenmiş çağrı yok: arayüzde flag'lere ✓/✗ ver ve kaçanları 'Flag / listeye ekle' ile işaretle.")
         return
     print(f"{'çağrı':<28}{'model':<38}{'isabet':>7}{'yanlış':>7}{'kaçan':>7}{'incelenmedi':>12}")
     for ad, m, i, y, k, n in satirlar:
