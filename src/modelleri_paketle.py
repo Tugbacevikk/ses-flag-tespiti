@@ -27,7 +27,9 @@ BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "spe
                   "tokenizer.model",
                   "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json",
                   "egitim_komutu.json", "metrikler.json")
-MODELLER = {  # arka uçtaki topluluk: v7+v4f (K-034; v7 modeller-v4 Release'inde)
+MODELLER = {  # topluluk: v8b+v8c (K-038, modeller-v5); önceki v7+v4f geri dönüş için listede kalır
+    "flag-model-kendi-v8b": BERT_DOSYALARI,  # toplu_esikler.json (topluluk eşikleri) bunda: ilk model okunur
+    "flag-model-kendi-v8c": BERT_DOSYALARI,
     "flag-model-kendi-v7": BERT_DOSYALARI,
     "flag-model-kendi-v4f": BERT_DOSYALARI,
     "rol-modeli": BERT_DOSYALARI,

@@ -554,7 +554,7 @@ Aynı okunmuş cümleler yalnız kanal bozulmasıyla gerçek çağrı düzeyine 
 kesin değil). Hat tek başına hatayı ikiye katlıyor, asıl yük gürültü. Sonraki deneme: Whisper'dan önce gürültü
 azaltma (ör. DeepFilterNet) "tel-zor" koşulunda ölçülür; kazanç varsa gerçek çağrıda doğrulanır.
 
-## v8b / v8c (17.12.2026): benimsenmedi (henüz)
+## v8b / v8c (17.12.2026): ilk eşiklerle benimsenmedi (v7 eşikleriyle bkz. aşağı)
 
 Düzeltilmiş dönüştürücü (5 öbek), şablon v8 (kibar istek/durum şikâyeti payı ×2; "can sıkıntısı"/"defolu" henüz
 yok), iki tohum. Eşikler doğrulamada seçildi (v8b+v8c: ŞİK 1.5, İPT 0.0, KÜF 0.25, İAD 0.0). Olumsuzluk filtresiyle:
@@ -578,3 +578,25 @@ temiz %7,9 → %7,3; telefon+ağır gürültü %44,7 → %43,8. İki fark da öl
 koşuda %43,8 çıkmıştı; CPU ↔ GPU farkı). Basit gürültü azaltma kazanç vermiyor: Whisper durağan gürültüye zaten
 dayanıklı, "zor" koşulundaki asıl zarar arka konuşma, kırpılma ve çok düşük SNR'den geliyor. Sinir ağı tabanlı
 DeepFilterNet ayrı bir Python ortamında denenebilir (eğitim ortamının torch sürümünü değiştirmesin).
+
+### v8b+v8c, v7 eşikleriyle (ŞİK 1.0, İPT 1.25, KÜF -1.0, İAD 0.25): benimsendi (K-038)
+
+Olumsuzluk filtresiyle; cümle doğru / yanlış alarm / kaçırılan:
+
+| Set | v7+v4f | v8b+v8c (v7 eşikleri) |
+|---|---|---|
+| test2 (166) | %81 / 17 / 26 | **%83 / 12 / 23** |
+| Model test bölümü (752) | %82 / 108 / 84 | %82 / **103 / 81** |
+| Whisper (648) | %75 / 91 / 110 | %76 / 92 / 107 |
+| Whisper, yodas hariç (503) | %77 / 75 / 72 | **%79 / 71 / 69** |
+
+Tür bazında (esnek F1): test2 İPTAL 0.89 → 0.92, KÜFÜR 0.92 → 1.00; bölüm İADE 0.90 → 0.93; Whisper ŞİKAYET
+0.75 → 0.77, KÜFÜR 0.78 → 0.80. Gerileme yalnız Whisper İPTAL 0.84 → 0.81 ve İADE 0.89 → 0.83 (İADE 32 örnek:
+~2 cümle).
+
+Olumsuzluk setleri: bekleyen iade/iptal (set 3+4, 22) 1 → **17**; set 4 kibar istek/durum kontrolü (17) 9 → 10;
+set 2 İPTAL kontrol 5/6 = 5/6, koşullu İPTAL 6/6 → 4/6. Hâlâ kaçanlar: kibar/dolaylı istek ("artık hattı
+kapattırmak istiyorum", "paketimden çıkmak istiyorum", "beğenmedim geri yollayacağım"), "defolu parçayı
+değiştirdiler" → KÜFÜR (modelden; kelime listesindeki hariç ifadeleri bu kalıbı kapsamıyor).
+
+Sonuç: neden (1) eşikti; eğitim verisi değil. Her sette cümle düzeyi eşit ya da daha iyi, K-037 hedefi korunuyor.
