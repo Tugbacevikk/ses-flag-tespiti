@@ -78,6 +78,16 @@ def test_sesleri(adet: int, tohum: int) -> dict[str, list[tuple[np.ndarray, str]
     return {"temiz": temiz, "telefon": tel}
 
 
+def telefonla(sesler: list[tuple[np.ndarray, str]], zorluk: str, tohum: int) -> list[tuple[np.ndarray, str]]:
+    """Her sesi telefon hattından geçirir (hat her zaman: hat_orani=1); arka konuşma için bir sonraki ses."""
+    out = []
+    for k, (x, metin) in enumerate(sesler):
+        rr, g = random.Random(tohum * 7919 + k), np.random.default_rng(tohum * 7919 + k)
+        diger = sesler[(k + 1) % len(sesler)][0]
+        out.append((telefon_boz(x, zorluk, rr, g, diger=diger, hat_orani=1.0), metin))
+    return out
+
+
 def gercek_sesler(klasor: Path, adet: int = 0, tohum: int = 11) -> list[tuple[np.ndarray, str]]:
     """<ad>.txt + <ad>.wav/.flac çiftleri. adet > 0: sabit tohumla rastgele o kadar çift (hep aynı seçim)."""
     import soundfile as sf
@@ -142,12 +152,18 @@ def main() -> None:
     ap.add_argument("--isin", type=int, default=5, help="Whisper beam (5 doğru, 1–2 hızlı)")
     ap.add_argument("--ornek", type=int, default=2, help="her koşulda kaç örnek metin yazdırılsın")
     ap.add_argument("--tohum", type=int, default=11)
+    ap.add_argument("--gercek-telefon", nargs="+", choices=["kolay", "orta", "zor"], default=[],
+                    help="--gercek seslerini telefon hattından geçirip (ses_uret.telefon_boz: G.711 8 kHz + gürültü; "
+                         "zor: ayrıca arka konuşma, kırpılma, uğultu) ayrı koşul olarak da ölç. Hep aynı bozulma "
+                         "(sabit tohum). Temizle farkı: kanalın payı")
     ap.add_argument("--ipucu", help="alan kelimeleri ipucu (WHISPER_IPUCU ile aynı); her model bir de ipuçlu ölçülür")
     a = ap.parse_args()
 
     kosullar = test_sesleri(a.adet, a.tohum) if a.adet else {}
     if a.gercek:
         kosullar[a.gercek_ad] = gercek_sesler(Path(a.gercek), a.gercek_adet, a.tohum)
+        for zorluk in a.gercek_telefon:
+            kosullar[f"{a.gercek_ad}+tel-{zorluk}"] = telefonla(kosullar[a.gercek_ad], zorluk, a.tohum)
     sonuc: dict[str, dict[str, tuple[float, float]]] = {}
     izle = normal(a.ipucu.replace(",", " ")) if a.ipucu else None
     denemeler = [(ad, None) for ad in a.modeller] + ([(ad, a.ipucu) for ad in a.modeller if ad != "mihu"]
@@ -161,7 +177,7 @@ def main() -> None:
             for kosul, sesler in kosullar.items():
                 print(f"  {kosul} ({len(sesler)} ses)", flush=True)
                 ciftler: list[tuple[str, str]] | None = [] if a.jiwer else None
-                s[kosul] = olc(yaz, sesler, a.ornek if kosul != a.gercek_ad else 0, izle, ciftler)
+                s[kosul] = olc(yaz, sesler, 0 if a.gercek and kosul.startswith(a.gercek_ad) else a.ornek, izle, ciftler)
                 ek = f" · uydurma ipucu kelimesi {s[kosul][2]}" if izle else ""
                 print(f"    → WER %{s[kosul][0]:.1f} · {s[kosul][1]:.1f} sn/ses{ek}", flush=True)
                 if ciftler:
