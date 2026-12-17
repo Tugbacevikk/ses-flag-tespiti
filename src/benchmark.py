@@ -327,7 +327,7 @@ def main() -> None:
         rapor += metin_bolumu(bizim, gl, test_satirlari([y]), Path(y).name)
     # olumsuzluk setleri: yapay cümleler, beklenen tür kümesi grubundan
     sat = []
-    for ad, set_ in SETLER.items():
+    for set_ in SETLER.values():
         for (grup, tur), cumleler in set_.items():
             if grup not in BEKLENEN:
                 continue
