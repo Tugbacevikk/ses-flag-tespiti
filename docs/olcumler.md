@@ -462,3 +462,18 @@ Sonuç: dört temel türde model her sette ve her türde önde; GLiNER yalnız �
 temel türlere eklenmez (K-031 doğrulandı). Açık iki nokta: (1) olumsuzluk setlerinde bizim 20 kaçırılan (olumsuz
 biçimli gerçek flag'ler, ör. "bir daha almam"); (2) parçalanınca İPTAL'in %11–15'i kayboluyor ("aboneliğimi" |
 "iptal edin" ayrı parçalara düşünce).
+
+## Küfür sözlüğünün katkısı (17.12.2026, v7+v4f + olumsuzluk filtresi)
+
+`karsilastir.py --kufur-sozluk ikisi`, yalnız müşteri cümleleri:
+
+| Set | KÜFÜR örneği | KÜFÜR F1 sözlüksüz → sözlüklü | Yanlış alarm | Kaçırılan |
+|---|---|---|---|---|
+| test2 | 12 | 0.92 → 0.92 | 17 → 17 | 26 → 26 |
+| Model test bölümü (512) | 36 | 0.93 → 0.93 | 84 → 84 | 44 → 44 |
+| Whisper test (648) | 114 | 0.78 → 0.79 | 91 → 91 | 110 → 109 |
+
+Sözlük müşteri cümlelerinde neredeyse hiçbir şey katmıyor (Whisper'da +1 küfür), ama yanlış alarm da eklemiyor.
+Karar (K-035'e ek): yerleşik küfürler KÜFÜR kelime listesinde hazır gelmeye devam eder: maliyeti sıfır, temsilci
+küfrü (ölçülmedi, sözlüğün asıl gerekçesi) için güvenlik ağı ve firma arayüzden silebilir. Whisper'da KÜFÜR'ün
+asıl sorunu (0.78) sözlükle çözülmüyor: kaçırılan küfürler köklerle eşleşmeyecek kadar bozuk yazılıyor.
