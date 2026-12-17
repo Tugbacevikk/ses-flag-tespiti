@@ -502,8 +502,9 @@ def test_eski_sesler_de_temizlenir(istemci):
         assert c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["ses_var"] is False
 
 
-def test_kufur_sozlugu_modelin_kacirdigini_ekler(istemci, tmp_path):
-    """Model KÜFÜR demese de listedeki küfür eklenir: müşteride ve TEMSİLCİDE; ek liste dosyası da okunur."""
+def test_kufur_listesi_modelin_kacirdigini_ekler(istemci, tmp_path):
+    """Model KÜFÜR demese de yerleşik küfür listesi (göç 0002) eklenir: müşteride ve TEMSİLCİDE; eski ek dosya
+    listeye aktarılır; firma arayüzden silebilir."""
     class KufurStt(SahteStt):
         def yaz(self, ornekler):
             sn = round(len(ornekler) / SR)
@@ -520,23 +521,29 @@ def test_kufur_sozlugu_modelin_kacirdigini_ekler(istemci, tmp_path):
         assert bekle(c, r["is_id"])["durum"] == "bitti"
         flagler = c.get(f"/api/calls/{r['cagri_id']}/flags").json()
         kufur = {(f["metin"], f["konusmaci"], f["model_surumu"]) for f in flagler if f["tur"] == "KUFUR"}
-        assert kufur == {("salak", "MUSTERI", "sozluk"), ("zibidi", "TEMSILCI", "sozluk")}
+        # K-035: sözlük KÜFÜR kelime listesinde (göç 0002 + eski dosya aktarımı) → kaynak "liste"
+        assert kufur == {("salak", "MUSTERI", "liste"), ("zibidi", "TEMSILCI", "liste")}
+        liste = {x["ifade"]: x["ekleyen"] for x in c.get("/api/listeler", params={"tur": "KUFUR"}).json()}
+        assert liste["salak"] == "sistem" and liste["zibidi"] == "sistem (kufur_listesi)" and len(liste) >= 50
+        # firma silerse o kelime artık aranmaz (sözlük ayrı katmanken silinemiyordu)
+        sil = next(x["id"] for x in c.get("/api/listeler", params={"tur": "KUFUR"}).json() if x["ifade"] == "salak")
+        assert c.delete(f"/api/listeler/{sil}").status_code in (200, 204)
+        c.post(f"/api/calls/{r['cagri_id']}/flagle")
+        assert not [f for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json() if f["metin"] == "salak"]
         ara = c.get("/api/ara", params={"tur": "KUFUR", "konusmaci": "TEMSILCI"}).json()
         assert ara["toplam"] == 1 and ara["sonuclar"][0]["metin"] == "zibidi"
 
 
-def test_sozluk_modelin_etiketini_degistirmez():
-    from kufur_sozluk import Sozluk
+def test_kufur_listesi_modelin_etiketini_degistirmez():
+    """Göç 0002'nin eklediği yerleşik küfürler kelime listesi kuralıyla eşleşir; modelin etiketi değişmez."""
+    from flagapi.listeler import Katman, ifade_normal
 
-    from flagapi.isleme import sozluk_ekle
-
-    sz = Sozluk({"salak", "belani versin"})
-    et, k = sozluk_ekle(["siz", "salak", "mısınız"], ["O", "O", "O"], sz)
-    assert et == ["O", "U-KUFUR", "O"] and k == {1}
-    et, k = sozluk_ekle(["bu", "salak", "sistem"], ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"], sz)  # model bir şey demiş
-    assert et == ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"] and k == set()
-    et, _ = sozluk_ekle(["allah", "belanı", "versin"], ["O", "O", "O"], sz)
-    assert et == ["O", "B-KUFUR", "L-KUFUR"]
+    k = Katman(ara={"KUFUR": [tuple(ifade_normal(x).split()) for x in ("salak", "belanı versin", "orospu çocu")]})
+    assert k.uygula(["siz", "salaksınız"], ["O", "O"])[0] == ["O", "U-KUFUR"]
+    assert k.uygula(["bu", "salak", "sistem"], ["B-SIKAYET", "I-SIKAYET", "L-SIKAYET"])[0] == [
+        "B-SIKAYET", "I-SIKAYET", "L-SIKAYET"]
+    assert k.uygula(["allah", "belanı", "versin"], ["O", "O", "O"])[0] == ["O", "B-KUFUR", "L-KUFUR"]
+    assert k.uygula(["orospu", "çocuğu"], ["O", "O"])[0] == ["B-KUFUR", "L-KUFUR"]
 
 
 def test_metrikler(istemci):

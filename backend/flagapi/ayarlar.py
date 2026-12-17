@@ -102,9 +102,8 @@ class Ayarlar:
     dusuk_guven: float = field(default_factory=lambda: float(os.getenv("DUSUK_GUVEN", "0.7")))
     stt_dusuk_guven: float = field(default_factory=lambda: float(os.getenv("STT_DUSUK_GUVEN", "0.5")))
     maskeleme: bool = field(default_factory=lambda: os.getenv("MASKELEME", "1") not in ("0", "hayir", "false"))
-    # Küfür sözlüğü (güvenlik ağı): modelin kaçırdığı açık küfürleri ekler (müşteri + temsilci). KUFUR_LISTESI: ek
-    # kelime dosyası (her satıra bir kelime/ifade). Sözlükten gelen flag'in model_surumu "sozluk" olur.
-    kufur_sozluk: bool = field(default_factory=lambda: os.getenv("KUFUR_SOZLUK", "1") not in ("0", "hayir", "false"))
+    # Küfür sözlüğü artık ayrı katman değil, KÜFÜR türünün kelime listesi (K-035, göç 0002 yerleşik kökleri ekler;
+    # KUFUR_SOZLUK=0 ile kurulmuşsa eklemez). KUFUR_LISTESI dosyası varsa içindekiler açılışta listeye aktarılır.
     # olumsuzluk filtresi (src/olumsuzluk.py): "iptal etmek istemiyorum", "şikayetim yok" gibi cümlelerden model flag'ini
     # kaldırır. Varsayılan açık (K-034, 16.12 ölçümü); OLUMSUZLUK_FILTRESI=0 ile kapanır.
     olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "1") in ("1", "evet", "true"))

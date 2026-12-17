@@ -63,6 +63,18 @@ def hatalari_yaz(satirlar: list[dict], tahminler: list[list[str]], adet: int) ->
                   f"   {'doğru cevapta' if 'ALARM' in baslik else 'model'}: {diger_s}")
 
 
+def sozluk_uygula(kelimeler: list[str], etiketler: list[str]) -> list[str]:
+    """Çalışan sistemdeki küfür sözlüğü (backend isleme.sozluk_ekle ile aynı): yalnız etiketsiz yere KÜFÜR ekler."""
+    from kufur_sozluk import kufur_bul
+
+    et = list(etiketler)
+    for bas, bit in kufur_bul(kelimeler):
+        if any(et[i] != "O" for i in range(bas, bit + 1)):
+            continue
+        et[bas:bit + 1] = ["U-KUFUR"] if bas == bit else ["B-KUFUR"] + ["I-KUFUR"] * (bit - bas - 1) + ["L-KUFUR"]
+    return et
+
+
 def main() -> None:
     from tahmin import model_ac
 
@@ -74,6 +86,10 @@ def main() -> None:
     ap.add_argument("--olumsuzluk-filtresi", nargs="?", const="hepsi", choices=["hepsi", "ikisi"],
                     help="model çıktısına olumsuzluk filtresi (src/olumsuzluk.py) uygula; 'ikisi': her model filtresiz ve "
                          "filtreli iki sütun olarak")
+    ap.add_argument("--kufur-sozluk", nargs="?", const="hepsi", choices=["hepsi", "ikisi"],
+                    help="çalışan sistemdeki küfür sözlüğünü (src/kufur_sozluk.py; modelin etiketsiz bıraktığı yerde "
+                         "KÜFÜR ekler) uygula; 'ikisi': sözlüksüz ve sözlüklü iki sütun. Not: test verisinin KÜFÜR "
+                         "etiketleri kısmen aynı sözlükle tamamlandı (kufur_tamamla), sözlüğün kazancı biraz şişkin çıkar")
     ap.add_argument("--baglam-veri", nargs="*",
                     help="bağlamlı modeller için önceki sıraların aranacağı dosyalar (varsayılan: --veri). Gürültülü "
                          "test dosyasında temsilci sıraları yok: asıl diyalog dosyalarını ver.")
@@ -103,11 +119,9 @@ def main() -> None:
 
     from olumsuzluk import filtrele
 
-    sutunlar = [(m, False) for m in a.modeller]
-    if a.olumsuzluk_filtresi == "hepsi":
-        sutunlar = [(m, True) for m in a.modeller]
-    elif a.olumsuzluk_filtresi == "ikisi":
-        sutunlar = [(m, f) for m in a.modeller for f in (False, True)]
+    filtre_ler = {None: (False,), "hepsi": (True,), "ikisi": (False, True)}[a.olumsuzluk_filtresi]
+    sozluk_ler = {None: (False,), "hepsi": (True,), "ikisi": (False, True)}[a.kufur_sozluk]
+    sutunlar = [(m, f, z) for m in a.modeller for f in filtre_ler for z in sozluk_ler]
     sonuc = {}
     tahminler = {}
     for m in a.modeller:
@@ -121,15 +135,17 @@ def main() -> None:
         tahminler[m] = (tahmin, ms)
         if a.hatalar and m == a.modeller[0]:
             hatalari_yaz(satirlar, tahmin, a.hatalar)
-    for m, filtreli in sutunlar:
+    for m, filtreli, sozluklu in sutunlar:
         tahmin, ms = tahminler[m]
         if filtreli:
             tahmin = [filtrele(s["tokenler"], et)[0] for s, et in zip(satirlar, tahmin)]
-        sonuc[(m, filtreli)] = {**skorla(satirlar, tahmin), "ms": ms}
+        if sozluklu:
+            tahmin = [sozluk_uygula(s["tokenler"], et) for s, et in zip(satirlar, tahmin)]
+        sonuc[(m, filtreli, sozluklu)] = {**skorla(satirlar, tahmin), "ms": ms}
 
     adlar = ["+".join(Path(x).name for x in m.split("+")) + ("*" if (Path(m.split("+")[0]) / (
         "toplu_esikler.json" if "+" in m else "esikler.json")).exists() and not a.esiksiz else "")
-        + (" +olumsuz" if f else "") for m, f in sutunlar]
+        + (" +olumsuz" if f else "") + (" +sözlük" if z else "") for m, f, z in sutunlar]
     gen = max(len(x) for x in adlar) + 3
     print(f"\n{len(satirlar)} test cümlesi (müşteri, STT biçimi, {a.onnx or 'pytorch'}); örnek sayısı: "
           + ", ".join(f"{t} {sonuc[sutunlar[0]]['gercek'][t]}" for t in TURLER))

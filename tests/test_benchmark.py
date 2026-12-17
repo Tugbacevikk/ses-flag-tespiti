@@ -94,3 +94,11 @@ def test_dayanikli_yeniden_dener(monkeypatch):
     monkeypatch.setattr(bm.time, "sleep", lambda s: None)
     c = httpx.Client(transport=httpx.MockTransport(isleyici), base_url="http://x")
     assert bm.dayanikli(c, "GET", "/api/jobs/1").json() == {"durum": "bitti"} and sayac["n"] == 3
+
+
+def test_karsilastir_sozluk_uygula():
+    from karsilastir import sozluk_uygula
+
+    assert sozluk_uygula(["siz", "salaksınız"], ["O", "O"]) == ["O", "U-KUFUR"]
+    assert sozluk_uygula(["bu", "salak"], ["B-SIKAYET", "L-SIKAYET"]) == ["B-SIKAYET", "L-SIKAYET"]
+    assert sozluk_uygula(["orospu", "çocuğu"], ["O", "O"]) == ["B-KUFUR", "L-KUFUR"]

@@ -71,8 +71,6 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
             f["model_surumu"] = "anlam"  # tanımdan, anlamdan bulundu (flagapi/anlam.py, K-031)
         elif any(k.get("kaynak") == "liste" for k in araliktaki):
             f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler.py)
-        elif any(k.get("kaynak") == "sozluk" for k in araliktaki):
-            f["model_surumu"] = "sozluk"  # model değil küfür listesi buldu
         f["alt_kategori"] = alt_kategori(sp["tur"], [k["metin"] for k in araliktaki], [k["metin"] for k in kelimeler],
                                          [k["metin"] for k in (onceki or [])])
         g = [k.get("guven") for k in araliktaki]
@@ -89,21 +87,39 @@ def _kelime(k, kayma: float) -> dict:
     return d
 
 
-def sozluk_ekle(kelimeler: list[str], etiketler: list[str], sozluk) -> tuple[list[str], set[int]]:
-    """Modelin hiç etiketlemediği (hepsi O) yerde sözlükteki küfür geçerse KÜFÜR etiketi (BILOU) ekler.
-    Modelin verdiği hiçbir etiket değişmez. Döner: (yeni etiketler, sözlükten gelen kelime sıraları)."""
-    et, kaynak = list(etiketler), set()
-    for bas, bit in sozluk.bul(kelimeler):
-        if any(et[i] != "O" for i in range(bas, bit + 1)):
-            continue
-        if bas == bit:
-            et[bas] = "U-KUFUR"
-        else:
-            et[bas], et[bit] = "B-KUFUR", "L-KUFUR"
-            for i in range(bas + 1, bit):
-                et[i] = "I-KUFUR"
-        kaynak.update(range(bas, bit + 1))
-    return et, kaynak
+def kufur_dosyasini_aktar(oturum_fabrikasi, yol: str) -> int:
+    """Eski KUFUR_LISTESI dosyasındaki kelimeleri KÜFÜR türünün "aranacaklar" listesine ekler (K-035: sözlük artık
+    kelime listesi). Listede olan tekrar eklenmez; arayüzden silinen kelime dosyada durdukça her açılışta geri gelir,
+    bu yüzden aktarımdan sonra dosyanın silinmesi önerilir (log uyarır). Döner: eklenen sayısı."""
+    from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    from .db import ListeIfadesi
+    from .listeler import ifade_normal
+
+    yazilislar = []
+    for satir in Path(yol).read_text(encoding="utf-8").splitlines():
+        y = " ".join(satir.split("#", 1)[0].split())
+        if y:
+            yazilislar.append(y)
+    eklenen = 0
+    with oturum_fabrikasi() as s:
+        var = set(s.scalars(select(ListeIfadesi.ifade).where(ListeIfadesi.tur == "KUFUR", ListeIfadesi.tip == "ara")))
+        for y in yazilislar:
+            n = ifade_normal(y)
+            if n and n not in var:
+                s.add(ListeIfadesi(tur="KUFUR", tip="ara", ifade=n, yazilis=y, ekleyen="sistem (kufur_listesi)"))
+                var.add(n)
+                eklenen += 1
+        try:
+            s.commit()
+        except IntegrityError:  # başka bir süreç aynı anda ekledi
+            s.rollback()
+            eklenen = 0
+    if yazilislar:
+        log.warning("%s: %d kelime KÜFÜR kelime listesine aktarıldı (%d yeni). Dosya artık gerekmiyor; listeyi "
+                    "arayüzden yönetin ve dosyayı silin.", yol, len(yazilislar), eklenen)
+    return eklenen
 
 
 def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | None = None,
@@ -185,13 +201,8 @@ class Isleyici:
     def __init__(self, ayarlar: Ayarlar, oturum_fabrikasi, stt: Stt, flag: FlagMotoru, ayirici=None):
         self.a, self.oturum, self.stt, self.flag = ayarlar, oturum_fabrikasi, stt, flag
         self.ayirici = ayirici
-        self.sozluk = None
-        if ayarlar.kufur_sozluk:
-            from kufur_sozluk import KOKLER, Sozluk, liste_oku  # src/kufur_sozluk.py
-
-            ek = liste_oku(ayarlar.kufur_listesi) if ayarlar.kufur_listesi else set()
-            self.sozluk = Sozluk(KOKLER | ek)
-            log.info("küfür sözlüğü açık: %d yerleşik + %d ek kelime", len(KOKLER), len(ek))
+        if ayarlar.kufur_listesi:
+            kufur_dosyasini_aktar(oturum_fabrikasi, ayarlar.kufur_listesi)
         self.rol_modeli = None
         self.metin_modeli = None
         if Path(ayarlar.konusmaci_metin_dir, "config.json").exists():
@@ -406,10 +417,6 @@ class Isleyici:
                     k["guven"] = g
                 if no in filtrelenen and filtrelenen[no][j] != e:
                     k["olumsuz_filtre"] = filtrelenen[no][j]  # filtrenin kaldırdığı model etiketi (hata analizi)
-            if self.sozluk is not None:
-                et, kaynak = sozluk_ekle([k["metin"] for k in kel], et, self.sozluk)
-                for i in kaynak:
-                    kel[i]["kaynak"] = "sozluk"
             if not katman.bos:  # arayüzdeki kelime listeleri (yeniden eğitim gerekmez)
                 # bu konuşmacıda görünmeyecek model etiketi (ör. temsilci satırında İPTAL) listeyi engellemesin:
                 # liste onları yokmuş gibi görür; liste bir şey eklemediyse gizli etiket hata analizi için geri konur

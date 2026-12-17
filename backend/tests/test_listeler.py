@@ -156,7 +156,7 @@ def test_toplu_ekleme(istemci):
         c.post("/api/listeler", json={"tur": "RAKIP", "ifade": "x firması"})
         d = c.post("/api/listeler/toplu", json={"tur": "RAKIP", "metin": "X Firması\ny firması, z firması;y firması\n\na\n"}).json()
         assert d == {"eklenen": 2, "zaten_var": 2, "gecersiz": ["a"], "gecersiz_sayi": 1}
-        assert sorted(x["ifade"] for x in c.get("/api/listeler").json()) == ["x firması", "y firması", "z firması"]
+        assert sorted(x["ifade"] for x in c.get("/api/listeler", params={"tur": "RAKIP"}).json()) == ["x firması", "y firması", "z firması"]
 
 
 def test_ara_kaynak_suzgeci(istemci):
@@ -209,7 +209,8 @@ def test_ayarlari_disa_ice_aktar(istemci):
         c.post("/api/listeler", json={"tur": "SIKAYET", "ifade": "berbat"})
         yeni = {**veri, "turler": [{**veri["turler"][0], "ad": "Rakip"}], "listeler": {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"]}}}
         y = c.post("/api/ayarlar/ice-aktar", params={"mod": "degistir"}, json=yeni).json()
-        assert y["silinen_ifade"] == 3 and y["ifade_eklenen"] == 1
+        # yerleşik küfür listesi (göç 0002) de dışa aktarılanlardadır; "değiştir" yeni dosyada olmadığı için onu da siler
+        assert y["silinen_ifade"] == 3 + len(veri["listeler"]["KUFUR"]["ara"]) and y["ifade_eklenen"] == 1
         son = c.get("/api/ayarlar/disa-aktar").json()
         assert son["listeler"] == {"RAKIP_FIRMA": {"ara": ["rakibe geçiyorum"], "haric": []}}
         assert son["turler"][0]["ad"] == "Rakip"

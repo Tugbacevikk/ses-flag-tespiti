@@ -208,7 +208,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
 | `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.7` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
 | `TEMSILCI_SESLERI` / `TEMSILCI_SES_ESIK` | boş / `0.5` | Mono kayıtta temsilci sesini TANIMA: klasörde temsilci başına ses örneği (`ayse.wav` ya da `ayse/*.wav`, 15–60 sn). Sesi benzeyen küme temsilci, diğeri müşteri; temsilcinin adı çağrıya yazılır. Docker'da `./temsilci_sesleri` klasörü. Ses örneği biyometrik veridir: rıza + şirket onayı, repoya girmez |
-| `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Küfür listesi güvenlik ağı: modelin kaçırdığı açık küfürü (müşteri + temsilci) KÜFÜR olarak ekler; ek kelimeler dosyaya satır satır |
+| `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Yerleşik küfür kökleri ilk kurulumda (göç 0002) KÜFÜR türünün kelime listesine eklenir; arayüzden yönetilir (K-035). `KUFUR_SOZLUK=0` ile kurulursa eklenmez. Eski ek dosya varsa açılışta listeye aktarılır, sonra silinebilir |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
 | `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |
 

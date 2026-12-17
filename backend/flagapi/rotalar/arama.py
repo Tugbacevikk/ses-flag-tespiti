@@ -65,7 +65,9 @@ def kur(b: Baglam) -> APIRouter:
             kosul.append(Flag.guven <= en_cok_guven)
         if alt_kategori:
             kosul.append(Flag.alt_kategori.in_([x.lower() for x in alt_kategori if x]))
-        if kaynak in ("liste", "sozluk", "anlam"):
+        if kaynak in ("liste", "sozluk"):  # küfür sözlüğü artık kelime listesinde (K-035); eski kayıtlar da "liste"
+            kosul.append(Flag.model_surumu.in_(["liste", "sozluk"]))
+        elif kaynak == "anlam":
             kosul.append(Flag.model_surumu == kaynak)
         elif kaynak == "model":
             kosul.append(Flag.model_surumu.not_in(["liste", "sozluk", "anlam"]))
@@ -93,7 +95,7 @@ def kur(b: Baglam) -> APIRouter:
                     "sonuclar": [{"flag_id": f.id, "cagri_id": c.id, "dosya": c.dosya_adi,
                                   "tarih": c.olusturma.isoformat(), "tur": f.tur, "metin": f.metin,
                                   "konusmaci": f.konusmaci, "bas": f.bas, "bit": f.bit, "sira_no": f.sira_no,
-                                  "guven": f.guven, "kaynak": f.model_surumu if f.model_surumu in ("sozluk", "liste", "anlam") else "model",
+                                  "guven": f.guven, "kaynak": {"sozluk": "liste"}.get(f.model_surumu, f.model_surumu) if f.model_surumu in ("sozluk", "liste", "anlam") else "model",
                                   "alt_kategori": f.alt_kategori, "cumle": cumle.get((f.cagri_id, f.sira_no)),
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 

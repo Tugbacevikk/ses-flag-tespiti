@@ -14,8 +14,7 @@ Her flag'in yanında **neyin bulduğu** yazar:
 | Etiket | Anlamı |
 |---|---|
 | model | Flag modeli (dört temel tür) |
-| sözlük | Küfür sözlüğü |
-| liste | Firmanın kelime listesi |
+| liste | Kelime listesi (firmanın eklediği ya da kurulumla gelen hazır küfür listesi) |
 | anlam | Anlamdan bul (türün tanımına göre) |
 | elle | Bir kullanıcının eklediği |
 
@@ -53,7 +52,7 @@ kullanılmaz. Gerekli sayı: en az 30 çağrı.
 
 Bütün çağrılarda flag arar.
 
-- **Süzgeçler:** tür, tarih, "Sözde geçen" kelime, dosya adı, neyin bulduğu (model / liste / sözlük / anlam),
+- **Süzgeçler:** tür, tarih, "Sözde geçen" kelime, dosya adı, neyin bulduğu (model / liste / anlam),
   konu ve konuşmacı.
 - **İncelenecekler:** güveni düşük flag'ler. Önce bunlara bakın; yanlışların çoğu buradadır.
 - Her sonuçta flag'in geçtiği **cümlenin tamamı** görünür; tıklayınca çağrı açılır.

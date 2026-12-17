@@ -343,3 +343,18 @@ Filtrenin kaldırdığı model etiketi kelimede `olumsuz_filtre` alanında kalı
 Dağıtım: v7 `modeller-v4` Release'inde (`python src/modelleri_paketle.py --yalniz flag-model-kendi-v7 --etiket
 modeller-v4`); v7 klasöründeki toplu_esikler.json v6'nın eşiklerini taşır (seçilen eşikler toplu_esikler_secilen.json).
 İncelenecekler sınırı: güven ölçümüne göre `DUSUK_GUVEN` 0,5 → 0,7 (olcumler.md).
+
+## K-035 Küfür sözlüğü kelime listesine taşındı (17.12.2026)
+
+Küfür sözlüğü (K-026) ayrı bir katmandı ama yaptığı iş kelime listesinin "aranacaklar" işiyle aynıydı: modelin
+etiketsiz bıraktığı yerde listedeki kelime geçerse KÜFÜR ekle. İki ayrı mekanizma vardı ve sözlük kodun içindeydi:
+firma göremiyor, silemiyor, çoğaltamıyordu. Artık yerleşik kökler göç 0002 ile KÜFÜR türünün kelime listesine
+`ekleyen="sistem"` olarak eklenir; eşleşme kuralı neredeyse aynıdır (4+ harfli kelime ekli hâliyle de eşleşir; sözlükte
+5+ idi), "orospu çocuğu" ayrı ifade olarak eklendi. Davranış değişmez (müşteri + temsilci, modelin etiketi değişmez,
+hariç listesi kaldırır). Flag kaynağı "liste" olur; eski "sozluk" kayıtları aramada "Kelime listesi" altında görünür.
+`KUFUR_SOZLUK=0` ile kurulmuş sistemde göç kelime eklemez. `kufur_listesi.txt` varsa açılışta listeye aktarılır.
+Katman sayısı 5 → 4: model → olumsuzluk filtresi → kelime listeleri → anlamdan bul. `src/kufur_sozluk.py` eğitim
+verisi araçları (kufur_tamamla, gercek_etiketle) için kalır. Sözlüğün katkısı `karsilastir.py --kufur-sozluk ikisi`
+ile ölçülür (yalnız müşteri cümleleri; test verisinin KÜFÜR etiketleri kısmen aynı sözlükle tamamlandığı için kazanç
+biraz şişkin çıkar).
+

@@ -82,7 +82,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
           <label>Kaynak
             <select value={kaynak} onChange={(e) => setKaynak(e.target.value as typeof kaynak)} title="Flag'i ne buldu">
               <option value="">hepsi</option><option value="model">Model</option>
-              <option value="liste">Kelime listesi</option><option value="anlam">Anlamdan (tanım)</option><option value="sozluk">Küfür sözlüğü</option>
+              <option value="liste">Kelime listesi</option><option value="anlam">Anlamdan (tanım)</option>
             </select>
           </label>
           <label>Başlangıç<input type="date" value={basTarih} onChange={(e) => setBasTarih(e.target.value)} /></label>
