@@ -1,6 +1,11 @@
 """Yük testi: aynı anda çok sayıda çağrı yükleyip sistemin saatte kaç çağrı işlediğini ölçer.
 
     python src/yuk_testi.py data/ses --adet 40 --esz 8 --api http://localhost:8001
+    python src/yuk_testi.py data/ses --adet 20 --esz 1        # tek tek: aşama süreleri (işlemci ölçümü)
+
+Sonda aşama süreleri yazılır (ses okuma, STT, konuşmacı ayırma, flag modeli, anlamdan bul, toplam; ortanca, p95 ve
+ses dakikası başına) ve RTF. İşlemci ölçümü için backend ekran kartı kapalı başlatılır (CUDA_VISIBLE_DEVICES=-1,
+WHISPER_CIHAZ=cpu) ve --esz 1 kullanılır (çağrılar birbirini beklemesin, süre yalnız işi göstersin).
 
 Klasördeki ses dosyaları sırayla kullanılır; her yüklemeye çok küçük bir gürültü eklenir ki backend aynı dosyayı
 "daha önce işlendi" diye atlamasın. Ölçülenler: toplam süre, saatte çağrı, saatte işlenen ses saati,
@@ -36,6 +41,39 @@ def _degistir(yol: Path, n: int) -> bytes:
     tampon = io.BytesIO()
     sf.write(tampon, veri, sr, format="WAV")
     return tampon.getvalue()
+
+
+ASAMALAR = [("okuma_sn", "ses okuma"), ("stt_sn", "ses tanıma (STT, konuşmacı ayırma dahil)"),
+            ("konusmaci_ayirma_sn", "  └ konuşmacı ayırma (mono)"), ("flag_model_sn", "flag modeli"),
+            ("anlam_sn", "anlamdan bul"), ("flag_sn", "flag aşaması toplam (model + filtre + liste + anlam)"),
+            ("toplam_sn", "çağrı toplam")]
+
+
+def asama_ozeti(basarili: list[dict]) -> None:
+    """İşçinin kaydettiği aşama süreleri (sn/çağrı) ve RTF; mono ve stereo ayrı (işlemcide STT kanal başına çalışır)."""
+    def yuzde(x, q):
+        x = sorted(x)
+        return x[min(len(x) - 1, int(q * len(x)))]
+
+    for ad, grup in (("hepsi", basarili), ("stereo", [s for s in basarili if s["sureler"].get("stereo")]),
+                     ("mono", [s for s in basarili if s["sureler"].get("stereo") is False])):
+        if not grup or (ad != "hepsi" and len(grup) == len(basarili)):
+            continue
+        ses = [s["ses_sn"] for s in grup]
+        print(f"\naşama süreleri ({ad}, {len(grup)} çağrı, ortalama ses {statistics.mean(ses):.0f} sn):")
+        print(f"  {'aşama':52s} {'ortanca':>8s} {'p95':>8s}  {'ses dakikası başına':>20s}")
+        for anahtar, baslik in ASAMALAR:
+            ciftler = [(s["sureler"][anahtar], s["ses_sn"]) for s in grup
+                       if isinstance(s["sureler"].get(anahtar), (int, float))]
+            if not ciftler:
+                continue
+            x = [v for v, _ in ciftler]
+            dk = statistics.mean(v / (sn / 60) for v, sn in ciftler if sn)
+            print(f"  {baslik:52s} {statistics.median(x):7.2f}s {yuzde(x, 0.95):7.2f}s  {dk:18.2f}s")
+        rtf = [s["sureler"]["rtf"] for s in grup if s["sureler"].get("rtf")]
+        if rtf:
+            print(f"  RTF (işlem süresi / ses süresi): ortanca {statistics.median(rtf):.3f} · p95 {yuzde(rtf, 0.95):.3f}"
+                  f" → bir işçi saatte ~{1 / statistics.median(rtf):.1f} saat ses işler")
 
 
 def main() -> None:
@@ -122,6 +160,7 @@ def main() -> None:
         if stt:
             print(f"işçi tarafı    : STT ortalama {statistics.mean(stt):.2f} sn/çağrı · RTF ortalama "
                   f"{statistics.mean(rtf):.3f} (1'den küçük = gerçek zamandan hızlı)")
+        asama_ozeti(basarili)
     for s in hatali[:5]:
         print("  hata:", s.get("hata"))
     if a.arayuz:

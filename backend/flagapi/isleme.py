@@ -335,12 +335,14 @@ class Isleyici:
             if cagri.durum == "bitti":
                 return
             ham = [{"konusmaci": x.konusmaci, "kanal": x.kanal, "kelimeler": x.kelimeler} for x in cagri.siralar]
+        self._yerel.flag_ayrinti = {}
         siralar, flagler = self.flag_asamasi(ham) if ham else ([], [])
         flag_sn = round(time.perf_counter() - t0, 3)
         with self.oturum() as s:
             is_, cagri = s.get(Is, is_id), s.get(Cagri, s.get(Is, is_id).cagri_id)
             sureler = dict(is_.sureler or {})
             sureler["flag_sn"] = flag_sn
+            sureler.update(self._yerel.flag_ayrinti)
             sureler["toplam_sn"] = round(sureler.get("toplam_sn", 0) + flag_sn, 3)
             if cagri.sure:
                 sureler["rtf"] = round(sureler["toplam_sn"] / cagri.sure, 4)
@@ -405,7 +407,9 @@ class Isleyici:
         Sesten bağımsızdır: yeni flag modeli gelince eski çağrılar sesi yeniden çevirmeden işlenir."""
         self._canli_tazele()
         cumleler = [[k["metin"] for k in h["kelimeler"]] for h in ham]
+        t_model = time.perf_counter()
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
+        t_model = time.perf_counter() - t_model
         filtrelenen: dict[int, list[str]] = {}
         if self.a.olumsuzluk_filtresi:  # "iptal etmek istemiyorum": modelin flag'i kalkar (src/olumsuzluk.py)
             from olumsuzluk import filtrele
@@ -415,7 +419,11 @@ class Isleyici:
                 if kalkan:
                     filtrelenen[n], etiketler[n] = list(et), yeni
         katman = self.liste_katmani()
+        t_anlam = time.perf_counter()
         anlam = self.anlam_sonuclari(ham, katman)
+        # aşama ayrıntısı (işlemci ölçümü için): flag modeli ve anlamdan bul; kalan flag süresi liste + birleştirme
+        self._yerel.flag_ayrinti = {"flag_model_sn": round(t_model, 3),
+                                    "anlam_sn": round(time.perf_counter() - t_anlam, 3)}
         siralar, flagler = [], []
         for no, (h, et, gv) in enumerate(zip(ham, etiketler, guvenler)):
             turler = aranan_turler(h["konusmaci"], h["kanal"], katman.kimde)
@@ -589,9 +597,11 @@ class Isleyici:
         """Tek seferde: ses aşaması + flag aşaması."""
         ham, sure, kanal_sayisi, sureler = self.ses_asamasi(yol)
         t2 = time.perf_counter()
+        self._yerel.flag_ayrinti = {}
         siralar, flagler = self.flag_asamasi(ham)
         flag_sn = round(time.perf_counter() - t2, 3)
         sureler["flag_sn"] = flag_sn
+        sureler.update(self._yerel.flag_ayrinti)
         sureler["toplam_sn"] = round(sureler["toplam_sn"] + flag_sn, 3)
         sureler["rtf"] = round(sureler["toplam_sn"] / sure, 4) if sure else None
         return siralar, flagler, sure, kanal_sayisi, sureler

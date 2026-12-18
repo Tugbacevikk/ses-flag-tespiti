@@ -25,6 +25,7 @@ def test_iki_asama_ve_sureler(istemci):
         assert d["durum"] == "bitti"
         s = d["sureler"]
         assert s["stt_sn"] >= 0 and "flag_sn" in s and s["toplam_sn"] >= s["stt_sn"]
+        assert "flag_model_sn" in s and "anlam_sn" in s
         assert c.get(f"/api/calls/{r['cagri_id']}").json()["stt_motoru"] == "sahte"
         assert {f["tur"] for f in c.get(f"/api/calls/{r['cagri_id']}/flags").json()} == {"IPTAL", "SIKAYET"}
 
