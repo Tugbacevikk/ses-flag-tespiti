@@ -676,3 +676,28 @@ v8c 0.802). Olumsuzluk filtresiyle; cümle doğru / yanlış alarm / kaçırıla
 
 Hedeflenen kalıpları öğrendi (kibar istek, koşullu iptal/iade, defolu) ama K-037'nin asıl kazancını (bekleyen
 iade/iptal 17 → 9) ve test2'yi kaybetti. Çalışan model v8b+v8c kalır.
+
+### Dörtlü topluluk v8b+v8c+v8d+v8e (18.12.2026, v7 eşikleri): benimsendi (K-040)
+
+Dört modelin olasılık ortalaması; eğitim yok. Olumsuzluk filtresiyle; cümle doğru / yanlış alarm / kaçırılan:
+
+| Set | v8b+v8c | v8b+v8c+v8d+v8e |
+|---|---|---|
+| test2 (166) | %83 / 12 / 23 | **%85 / 9 / 21** |
+| Model test bölümü (752) | %82 / 103 / 81 | **%83 / 96** / 83 |
+| Whisper (648) | %76 / 92 / 107 | **%78 / 81 / 106** |
+| Whisper, yodas hariç (503) | %79 / 71 / 69 | **%80 / 66** / 69 |
+| İşlemci süresi (ms/cümle) | ~15 | ~30 |
+
+| Olumsuzluk | v8b+v8c | v8d+v8e | dörtlü |
+|---|---|---|---|
+| Bekleyen iade/iptal (22) | 17 | 9 | 14 |
+| Kibar istek, set 4 İPTAL kontrol (6) | 3 | 6 | 6 |
+| Koşullu İPTAL + İADE, set 2 (12) | 8 | 12 | 11 |
+| Koşullu ŞİKAYET (set 1 + set 4, 11) | 10 | 7 | 10 |
+| Set 1 İADE kontrol (10) | 9 | 9 | 7 |
+| Set 2 olumsuz İPTAL, bulmamalı (10) | 9 | 9 | 8 |
+
+Dörtlü topluluk dört gerçekçi sette de en iyisi (yanlış alarm her sette düştü) ve iki ikili topluluğun güçlü
+yanlarını büyük ölçüde birleştiriyor; bekleyen iade/iptalde 3 cümle geri kalıyor. Bedeli işlemci süresinin iki
+katına çıkması (Whisper'ın yanında küçük).

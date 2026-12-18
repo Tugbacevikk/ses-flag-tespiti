@@ -405,3 +405,12 @@ flag modelinin sözlüğündeki olağan bir kelimeyle (4+ harf; "iptal" → "apt
 eşleşmez; hariç ifadeler yine geçerli. Önce tam eşleşme denenir. Varsayılan kapalı. Ölçüm (`karsilastir.py --kufur-liste ikisi`, 4 set): esnek eşleşme hiç kelime eklemedi
 (kazanç da yanlış alarm da 0); test setlerinde kaçan küfürler tek harf bozulması değil. Kapalı kalır, gerçek çağrıda
 ihtiyaç görülürse açılır.
+
+## K-040 Çalışan flag modeli: dörtlü topluluk v8b+v8c+v8d+v8e (18.12.2026)
+
+v8d+v8e (şablon v9) tek başına bekleyen iade/iptali ve test2'yi kaybetti; v8b+v8c ile dörtlü ortalama ise dört
+gerçekçi sette de en iyisi: test2 %83 → %85 (yanlış alarm 12 → 9), model test bölümü %82 → %83 (103 → 96), Whisper
+%76 → %78 (92 → 81). Olumsuzluk: kibar istek 3 → 6/6, koşullu iptal/iade 8 → 11/12; bekleyen iade/iptal 17 → 14/22
+(geri kalan tek nokta). Eşikler K-038 ile aynı, `flag-model-kendi-v8b/toplu_esikler.json` içinde dörtlü anahtar.
+İşlemci süresi ~15 → ~30 ms/cümle. Geri dönüş: `FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c`.
+Model seçimi test2/doğrulama/olumsuzluk setleriyle yapıldı; test3'e dokunulmadı.
