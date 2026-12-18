@@ -71,7 +71,7 @@ bölmesini yapar.) Sonuçta tür başına F1, cümle düzeyi doğru oranı, yanl
     # 1) düzeltilmiş satırları dışa aktar (%15'i önce/sonra ölçümü için ayrılır)
     python src/whisper_firma_veri.py --cikti data/firma_stt
     # 2) ince ayar (ekran kartı gerekir; birkaç saat)
-    python -u src/whisper_egit.py --model modeller/whisper-tel3 --yerel data/firma_stt --adim 800 \
+    python -u src/whisper_egit.py --model modeller/whisper-tel2 --yerel data/firma_stt --adim 800 \
         --cikti modeller/whisper-firma --ct2
     # 3) önce / sonra: ayrılmış çağrılarda kelime hata oranı
     python src/whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 \
@@ -83,9 +83,9 @@ düzeltilmiş satırla tekrar denenir.
 
 Başlangıç modeli: ince ayar Whisper'ın eğitilebilir (transformers) biçimini ister; çalışma paketindeki
 `whisper-tel2-ct2` yalnız çalıştırma biçimidir.
-- Eğitilebilir başlangıç modeli kurulumla birlikte verilen **`modeller/whisper-tel3`** klasörüdür
-  (`model.safetensors`). whisper-tel3 = whisper-tel2 + 60 saat okunmuş konuşma; gerçek konuşmada tel2 ile aynı
-  düzeyde (fark ±1 puan, K-032), eğitilebilir hâli elde olan tek sürüm. Komut: `--model modeller/whisper-tel3`.
+- Eğitilebilir başlangıç modeli **`modeller/whisper-tel2`** klasörüdür (`model.safetensors`, 1,6 GB): çalışan
+  `whisper-tel2-ct2`'nin eğitilebilir hâli. `modeller-v5` sürümünde ayrıca verilir:
+  `python src/modelleri_indir.py --yalniz whisper-tel2`.
 - Yoksa temel Whisper'dan başlanır ve telefon sesine alışma kazancı aynı eğitimde herkese açık gerçek konuşmayla
   (YODAS, CC BY 3.0; whisper-tel2 de böyle eğitildi) yeniden kazanılır:
 

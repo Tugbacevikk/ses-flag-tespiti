@@ -37,7 +37,7 @@ DAMITMA (hız): kodlayıcının yarısını at, öğretmen whisper-tel'den öğr
 FİRMA İÇİ (K-041): firmanın arayüzde kelimelerini düzelttiği çağrılarla, FİRMANIN SUNUCUSUNDA ince ayar. Ses ve metin
 firmadan çıkmaz; ortak modele ya da repoya girmez:
     python src/whisper_firma_veri.py --cikti data/firma_stt          # düzeltilmiş kesitleri dışa aktar
-    python -u src/whisper_egit.py --model modeller/whisper-tel3 --yerel data/firma_stt --adim 800 \
+    python -u src/whisper_egit.py --model modeller/whisper-tel2 --yerel data/firma_stt --adim 800 \
         --cikti modeller/whisper-firma --ct2
     python src/whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 \
         --gercek data/firma_stt_olcum                                  # ayrılmış çağrılarla önce/sonra

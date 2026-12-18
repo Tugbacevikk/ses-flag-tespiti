@@ -37,6 +37,11 @@ MODELLER = {  # topluluk: v8b+v8c+v8d+v8e (K-040, modeller-v5); önceki v7+v4f g
     "rol-modeli": BERT_DOSYALARI,
     "konusmaci-metin": BERT_DOSYALARI,
     "whisper-tel-ct2": None,  # None: klasördeki her dosya (CTranslate2: model.bin, config, tokenizer, preprocessor)
+    # K-041: firma içi Whisper ince ayarının başlangıcı (transformers, eğitilebilir; çalışmada kullanılmaz,
+    # modelleri_indir.py --yalniz whisper-tel2 ile iner)
+    "whisper-tel2": ("config.json", "generation_config.json", "model.safetensors", "processor_config.json",
+                     "preprocessor_config.json", "tokenizer_config.json", "tokenizer.json", "special_tokens_map.json",
+                     "added_tokens.json", "vocab.json", "merges.txt", "normalizer.json"),
 }
 # --dil-modeli ile: sıfırdan eğittiğimiz Türkçe dil modeli (PyTorch ağırlığı gerekir: üstüne yeni model eğitmek için)
 DIL_MODELI = ("kendi-dil-modeli-v2-alan", ("config.json", "tokenizer.json", "tokenizer_config.json",
