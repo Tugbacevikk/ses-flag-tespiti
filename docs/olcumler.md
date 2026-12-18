@@ -651,3 +651,28 @@ DeepFilterNet her koşulda hatayı artırdı; temiz seste bile 3 kat. Gürültü
 Whisper bu izlere gürültünün kendisinden daha duyarlı (gürültüye karşı zaten eğitilmiş bir model). Önceki noisereduce
 ölçümüyle birlikte sonuç: ses tanımadan önce gürültü azaltma eklenmez. Ses tanımayı iyileştirmenin yolu bu değil;
 gerekirse telefon kalitesinde gürültülü ses üzerinde Whisper'ın kendisini eğitmek (whisper-tel2 bu yoldan geldi).
+
+## v8d / v8e (18.12.2026, şablon v9, v7 eşikleri): benimsenmedi
+
+Şablon v9 (ayrılma/ettirgen istek, nesneli geri gönderme, edilgen bekleyen, koşullu iptal, defolu), iki tohum; veri ve
+ayarlar v8b ile aynı. İkisi de 5. epokta erken durdu (en iyi doğrulama 2. epok); test F1 0.808 / 0.795 (v8b 0.803,
+v8c 0.802). Olumsuzluk filtresiyle; cümle doğru / yanlış alarm / kaçırılan:
+
+| Set | v8b+v8c | v8d+v8e |
+|---|---|---|
+| test2 (166) | **%83 / 12 / 23** | %80 / 15 / 27 |
+| Model test bölümü (752) | %82 / 103 / 81 | **%84 / 102 / 81** |
+| Whisper (648) | %76 / 92 / 107 | %78 / 89 / 108 |
+| Whisper, yodas hariç (503) | %79 / 71 / 69 | %80 / 80 / 67 |
+
+| Olumsuzluk | v8b+v8c | v8d+v8e |
+|---|---|---|
+| Bekleyen iade/iptal (set 3+4, 22) | **17** | 9 |
+| Kibar istek, set 4 İPTAL kontrol (6) | 3 | **6** |
+| Koşullu İPTAL / İADE, set 2 (6+6) | 4 + 4 | **6 + 6** |
+| "defolu"/"canımı sıktı" KÜFÜR değil (10) | 9 | **10** |
+| Durum şikâyeti, set 4 ŞİKAYET kontrol (5) | **3** | 1 |
+| Koşullu ŞİKAYET (set 1 + set 4) | **10/11** | 7/11 |
+
+Hedeflenen kalıpları öğrendi (kibar istek, koşullu iptal/iade, defolu) ama K-037'nin asıl kazancını (bekleyen
+iade/iptal 17 → 9) ve test2'yi kaybetti. Çalışan model v8b+v8c kalır.
