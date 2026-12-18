@@ -636,3 +636,18 @@ Esnek eşleşme hiçbir sette tek kelime eklemedi: ne kazanç ne yanlış alarm.
 bozulmuş liste kelimeleri değil (çok bozuk, listede olmayan kelime ya da başka bir flag öbeğinin içinde). Tam liste
 v8b+v8c'de de küçük katkı veriyor (bölüm −3, Whisper −1 kaçırılan, yanlış alarm yok). Karar: esnek eşleşme kodda
 kalır, varsayılan kapalı (K-039); gerçek çağrılarda ses tanıma küfrü tek harfle bozuyorsa Sistem sayfasından açılır.
+
+## DeepFilterNet ile ses tanıma (18.12.2026, Kaggle T4, FLEURS 100 ses, whisper-tel2-ct2)
+
+`notebooks/kaggle_deepfilternet_olc.ipynb` (`whisper_olc.py --gurultu-azalt dfn`, DeepFilterNet3, 16 → 48 → 16 kHz).
+
+| Koşul | DeepFilterNet'siz | DeepFilterNet'li |
+|---|---|---|
+| Temiz | %7,9 | %26,8 |
+| Telefon, kolay | %16,4 | %30,7 |
+| Telefon, zor | %44,1 | %55,0 |
+
+DeepFilterNet her koşulda hatayı artırdı; temiz seste bile 3 kat. Gürültüyü bastırırken konuşmada da iz bırakıyor ve
+Whisper bu izlere gürültünün kendisinden daha duyarlı (gürültüye karşı zaten eğitilmiş bir model). Önceki noisereduce
+ölçümüyle birlikte sonuç: ses tanımadan önce gürültü azaltma eklenmez. Ses tanımayı iyileştirmenin yolu bu değil;
+gerekirse telefon kalitesinde gürültülü ses üzerinde Whisper'ın kendisini eğitmek (whisper-tel2 bu yoldan geldi).
