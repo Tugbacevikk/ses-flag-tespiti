@@ -105,7 +105,11 @@ def main() -> None:
             return {"hata": f"yükleme {r.status_code}: {r.text[:120]}"}
         is_id, cagri = r.json()["is_id"], r.json()["cagri_id"]
         while True:
-            d = c.get(f"/api/jobs/{is_id}").json()
+            try:
+                d = c.get(f"/api/jobs/{is_id}").json()
+            except httpx.TransportError:  # sunucu yük altındayken boşta bağlantıyı kapatmış olabilir: yeniden dene
+                time.sleep(1)
+                continue
             if d["durum"] in ("bitti", "hata"):
                 break
             time.sleep(0.5)

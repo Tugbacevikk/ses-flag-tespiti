@@ -63,7 +63,7 @@ DIARIZASYON_KISI=2
 ```powershell
 # 1. pencere: API (8000'i kullanma)
 cd backend
-..\.venv\Scripts\python.exe -m uvicorn flagapi.api:app --port 8001
+..\.venv\Scripts\python.exe -m uvicorn flagapi.api:app --port 8001 --timeout-keep-alive 120
 
 # 2. pencere: arayüz → http://localhost:5173
 cd web
