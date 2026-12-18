@@ -305,3 +305,16 @@ def test_onizle_ve_oneri_ve_tur_esigi(istemci, sahte_gliner):
 def test_onizle_kapaliyken_409(istemci):
     with istemci() as c:
         assert c.post("/api/anlam/onizle", json={"tanim": "başka firmaya geçme"}).status_code == 409
+
+
+def test_anlam_isinma_yalniz_tanim_varsa(istemci, sahte_gliner):
+    """Açılışta anlam modeli arka planda yüklenir; ama yalnız tanımlı özel tür varsa (yoksa bellek harcanmaz)."""
+    with istemci(stt=AnlamStt(), anlam="sahte/model") as c:
+        isleyici = c.app.state.isleyici
+        isleyici.anlam._model = None  # açılıştaki ısınmayı sıfırla (o sırada tanım yoktu: yüklememeliydi)
+        assert isleyici.anlam_isit() is None  # tanım yok
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "Müşteri başka bir firmaya geçmekten söz ediyor"})
+        t = isleyici.anlam_isit()
+        assert t is not None
+        t.join(5)
+        assert isleyici.anlam._model is not None

@@ -91,6 +91,8 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                 for (gid,) in s.execute(select(Gorev.id).where(Gorev.durum.in_(("sirada", "calisiyor")))):
                     kuyruk.ekle("g:" + gid)
         dur = zamanlayici_baslat(a, Oturum) if (a.ses_saklama_gun or a.metin_saklama_gun) else None
+        if isleyici is not None:
+            isleyici.anlam_isit()
         yield
         if dur:
             dur.set()

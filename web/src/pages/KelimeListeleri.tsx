@@ -354,9 +354,14 @@ function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, onKaydet,
         placeholder="ör. Müşteri başka bir firmaya ya da operatöre geçeceğini söylüyor"
         onChange={(e) => setMetin(e.target.value)} />
 
-      <label htmlFor="anlam-ipucu" className="alan-baslik">2 · İpucu kelimeleri
+      <label htmlFor="anlam-ipucu" className="alan-baslik">2 · İpucu kelimeleri <span className="soluk kucuk">(isteğe bağlı)</span>
         <span className="soluk kucuk"> virgül = “ya da”, + = “ve”; 3+ harf ekli hâlini de bulur (“geç” → “geçeceğim”)</span>
       </label>
+      <p className="soluk kucuk ipucu-ne-zaman">
+        Hep belli kelimelerle söylenen türlerde (rakip firma: “başka” + “geç”) ipucu yanlış alarmı azaltır. Çok farklı
+        söylenen türlerde (memnuniyet, teşekkür) <b>boş bırakın</b>: ipucu, kelimesi geçmeyen doğru cümleleri de eler
+        (ölçümde bulunan memnuniyet cümleleri 32/40'tan 17/40'a düştü).
+      </p>
       <div className="anlam-satir">
         <input id="anlam-ipucu" maxLength={500} value={ipuclari} disabled={mesgul}
           placeholder="ör. başka, rakip + geç, git, taşı"

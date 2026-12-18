@@ -701,3 +701,48 @@ Dört modelin olasılık ortalaması; eğitim yok. Olumsuzluk filtresiyle; cüml
 Dörtlü topluluk dört gerçekçi sette de en iyisi (yanlış alarm her sette düştü) ve iki ikili topluluğun güçlü
 yanlarını büyük ölçüde birleştiriyor; bekleyen iade/iptalde 3 cümle geri kalıyor. Bedeli işlemci süresinin iki
 katına çıkması (Whisper'ın yanında küçük).
+
+## Anlamdan bul: yeni tür TESEKKUR (18.12.2026, `src/anlam_olc.py`, işlemci i5-11400H)
+
+Tanım: “Müşteri aldığı hizmetten, çözümden ya da temsilciden memnun kaldığını söylüyor veya içtenlikle teşekkür
+ediyor”. Kelime listesi 5 ifade. 109 yapay cümle: 40 içten teşekkür (bulmalı), 12 kalıp kapanış ("tamam teşekkürler
+iyi günler", tercih), 15 alaycı, 12 olumsuz memnuniyet, 30 şikâyet/nötr (bulmamalı).
+
+| Yöntem | İçten (40) | Kalıp (12) | Alaycı (15) | Olumsuz (12) | Şikâyet+nötr (30) | F1 |
+|---|---|---|---|---|---|---|
+| Yalnız kelime listesi | 5 | 0 | 2 | 0 | 0 | 0.21 |
+| Anlam ≥ 0.8, ipucusuz | 37 | 0 | 6 | 1 | 0 | **0.88** |
+| Anlam ≥ 0.9, ipucusuz | 32 | 0 | 3 | 0 | 0 | 0.85 |
+| Anlam ≥ 0.9 + otomatik ipucu | 17 | 0 | 1 | 0 | 0 | 0.59 |
+| Liste + anlam ≥ 0.9, ipucusuz | 32 | 0 | 5 | 0 | 0 | 0.83 |
+| Liste + anlam ≥ 0.9 + ipucu (öneriyle kurulan) | 17 | 0 | 3 | 0 | 0 | 0.57 |
+
+- Kelime listesi çok farklı söylenen bir türde yetmiyor (40'ta 5); anlamdan bul aynı cümlelerin 32–37'sini buluyor,
+  kalıp kapanışı (12'de 0) ve şikâyetleri (30'da 0) ayırıyor. Zayıf nokta alaycı teşekkür (15'te 3–6).
+- **İpucu bu türde zararlı**: "İpucu öner"in önerdiği kelimeler (memnun, teşekk, sağ, tebrik, harik) "kurulum ekibi
+  çok kibardı", "sorunu ilk aramada hallettiniz" gibi doğru cümleleri eliyor (32 → 17). İpucu dar türlerde (rakip
+  firma) yararlı, geniş türlerde boş bırakılmalı; Kelime listeleri ekranına bu not eklendi.
+- "Hiçbiri" seçeneğinin tanımından "teşekkür" çıkarılınca puanlar yükseliyor (içten 0.92 → 0.96 ama kalıp 0.44 →
+  0.67, alaycı 0.54 → 0.62); en iyi F1 0.88 → 0.88, yalnız eşik kayıyor (0.8 yerine 0.95). Kazanç yok: değiştirilmedi
+  (rakip firma eşiği bu tanımla seçildi).
+- Hız (işlemci): GLiNER toplu 8'de 103 ms/cümle, tek tek 156 ms; yükleme 14 sn. Dörtlü flag modeli toplu 32'de
+  9,7 ms/cümle, tek tek 50 ms.
+
+## İşlemcide uçtan uca süre (18.12.2026, i5-11400H 6 çekirdek, ekran kartı kapalı, dörtlü model, anlam açık)
+
+`src/yuk_testi.py`, sentetik çağrılar (ortalama 62 sn), whisper-tel2-ct2.
+
+| | Stereo, tek tek (15) | Mono, tek tek (15) | Stereo, 4 aynı anda (16) |
+|---|---|---|---|
+| Çağrı başına toplam (ortanca / p95) | 34,3 / 73,6 sn | 33,5 / 77,3 sn | 55,6 / 68,8 sn |
+| Ses tanıma | 33,8 sn | 32,1 sn (konuşmacı ayırma 7,4) | 55,2 sn |
+| Flag modeli | 0,40 sn | 0,29 sn | 0,36 sn |
+| Anlamdan bul (ortanca / p95) | 0 / 15,1 sn | 0 / 9,9 sn | 0 / 0,9 sn |
+| RTF (ortanca) | 0,45 | 0,54 | 0,96 |
+| Saatte çağrı / saatte ses | 113 / 1,9 saat | 102 / 1,8 saat | 127 / 2,1 saat |
+
+- Sürenin %98'i ses tanıma; flag modeli ve anlam ses dakikası başına 1 sn'nin altında. Darboğaz yalnız Whisper.
+- 4 çağrı aynı anda verimi az artırıyor (113 → 127 çağrı/saat): Whisper zaten bütün çekirdekleri kullanıyor. İşlemcide
+  kapasite çekirdek sayısıyla ölçeklenir (6 çekirdekte ~2 saat ses/saat); ekran kartında RTF ~0,06 (11.12 ölçümü).
+- Anlamdan bul p95 9–15 sn: ilk çağrıda GLiNER'in yüklenmesi (14 sn). Düzeltme: tanımlı özel tür varsa açılışta arka
+  planda önceden yüklenir (`Isleyici.anlam_isit`).

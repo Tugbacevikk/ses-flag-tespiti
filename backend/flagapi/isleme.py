@@ -377,6 +377,26 @@ class Isleyici:
             log.exception("kelime listeleri okunamadı; yalnız model ve sözlük")
             return Katman()
 
+    def anlam_isit(self) -> threading.Thread | None:
+        """Anlam modelini (GLiNER) arka planda önceden yükler: tanımlı özel tür varsa ilk çağrı ~15 sn beklemesin
+        (işlemci ölçümü 18.12: ilk çağrıda anlamdan bul p95 15 sn, sonrakilerde ~0). Tanım yoksa yüklemez (bellek)."""
+        if not self.anlam.acik:
+            return None
+        try:
+            from sqlalchemy import select
+
+            from .db import FlagTuruKaydi
+
+            with self.oturum() as s:
+                if s.scalars(select(FlagTuruKaydi.kod).where(FlagTuruKaydi.tanim.is_not(None)).limit(1)).first() is None:
+                    return None
+        except Exception:  # noqa: BLE001 — ısınma hiçbir zaman açılışı bozmasın
+            log.exception("anlam modeli ısınma denetimi yapılamadı")
+            return None
+        t = threading.Thread(target=self.anlam._yukle, name="anlam-isinma", daemon=True)
+        t.start()
+        return t
+
     def anlam_sonuclari(self, ham: list[dict], katman) -> list[dict[str, float]]:
         """Her sıra için anlamdan bulunan özel türler (tür → olasılık). Yalnız tanımı olan ve o konuşmacıda aranan
         türler; kapalıysa ya da hata olursa boş (analiz model + listeyle biter)."""
