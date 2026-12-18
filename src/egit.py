@@ -155,6 +155,9 @@ def main() -> None:
     ap.add_argument("--stt-bicimi", choices=["ikisi", "stt", "orijinal"], default="ikisi",
                     help="ikisi: eğitimde hem orijinal hem STT biçimi (küçük harf, noktalamasız); doğrulama/test "
                          "STT biçiminde (sistem mihu çıktısı görür). stt: hep STT biçimi. orijinal: dönüştürme yok")
+    ap.add_argument("--stt-bozma", type=float, default=0.0,
+                    help="eğitim kümesine satırların bu oranı kadar ses tanıma hatası taklidi kopyası ekle (öneri 0.3; "
+                         "src/stt_bozma.py). Doğrulama/test değişmez")
     ap.add_argument("--tohum", type=int, default=42)
     ap.add_argument("--baglam", type=int, default=0,
                     help="bağlamlı model: önceki konuşma sırasının son N kelimesi de okunur (öneri 15; 0 = kapalı)")
@@ -202,6 +205,12 @@ def main() -> None:
             baglam_ekle(ek, args.baglam, kaynak=satirlar + ek)  # şablon gibi kendi diyaloğu olan ek veri de
         print(f"+ {yol}: {len(ek)} sıra yalnız eğitime eklendi")
         kumeler["egitim"] += [s for s in ek if s["tokenler"]]
+    if args.stt_bozma > 0:
+        from stt_bozma import bozuk_kopyalar
+
+        bozuk = bozuk_kopyalar(kumeler["egitim"], args.stt_bozma, args.tohum)
+        print(f"+ ses tanıma hatası taklidi: {len(bozuk)} bozuk kopya yalnız eğitime eklendi")
+        kumeler["egitim"] += bozuk
     for k, v in kumeler.items():
         print(f"{k:10s} {len(v):6d} sıra  ({'STT biçimi' if args.stt_bicimi != 'orijinal' and k != 'egitim' else args.stt_bicimi})")
     if not kumeler["egitim"] or not kumeler["dogrulama"]:

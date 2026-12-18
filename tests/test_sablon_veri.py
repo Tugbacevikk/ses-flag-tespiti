@@ -35,7 +35,7 @@ def test_v7_v6_kismini_degistirmez_ve_olumsuzlari_ekler():
 def test_olumsuzluk_test_cumleleri_sablonda_birebir_yok():
     from olumsuzluk_olc import SETLER
 
-    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=9)[1::2]}
+    uretilen = {" ".join(m["tokenler"]) for m in uret(4000, 5, surum=10)[1::2]}
     testler = {c for d in SETLER.values() for v in d.values() for c in v}
     assert not (uretilen & testler)
     # set 2 ve 4 hiçbir şablon cümlesinin içinde de geçmez (set 3'ün iki kısa kontrol cümlesi v4 şablonlarında
@@ -71,3 +71,14 @@ def test_v9_v8_kismini_degistirmez_ve_yeni_kaliplar():
     # ettirgen / ayrılma istekleri İPTAL, edilgen bekleyen iade İADE
     assert any("kapattırmak" in c and any(e.endswith("-IPTAL") for e in e_) for c, e_ in metin)
     assert any("iade edilmedi" in c and any(e.endswith("-IADE") for e in e_) for c, e_ in metin)
+
+
+def test_v10_v9_kismini_degistirmez():
+    v9, v10 = uret(500, 2, surum=9), uret(500, 2, surum=10)
+    assert [m["etiketler"] for m in v10[: len(v9)]] == [m["etiketler"] for m in v9]
+    yeni = [(" ".join(m["tokenler"]), m["etiketler"]) for m in v10[len(v9) + 1::2]]
+    assert all(len(c.split()) == len(e) for c, e in yeni)
+    assert any("başvurum" in c and any(x.endswith("-IADE") for x in e) and any(x.endswith("-SIKAYET") for x in e)
+               for c, e in yeni)
+    assert any("şikayetçi olurum" in c and e[-1].endswith("-SIKAYET") for c, e in yeni) or \
+        any("şikayet" in c for c, _ in yeni)

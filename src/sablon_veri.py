@@ -267,11 +267,32 @@ DEFOLU_SIKAYET = ["kulaklığın biri defolu", "aldığım montun fermuarı defo
 HIZMET_DURUM = ["kurulum ekibi işi yarım bıraktı", "teknisyen kablo bağlantısını yapmadan çıktı",
                 "abonelik ücreti yanlış hesaplanmış", "bedel faturaya hatalı işlenmiş", "taksitler yanlış bölünmüş",
                 "servis kaydım yanlış açılmış", "randevuma kimse gelmedi", "adres bilgim yanlış girilmiş"]
+# v10 (18.12, dörtlü topluluk ölçümü: bekleyen iade 14/22, koşullu şikâyet ve kısa durum şikâyeti kaçıyor)
+BEKLEYEN_NP2 = [("IADE", "geri ödeme isteğim"), ("IADE", "değişim başvurum"), ("IADE", "para iadesi talebim"),
+                ("IADE", "ücret iadesi başvurum"), ("IADE", "iade başvurum"), ("IADE", "değişim kaydım"),
+                ("IPTAL", "kapatma başvurum"), ("IPTAL", "fesih isteğim"), ("IPTAL", "iptal başvurum"),
+                ("IPTAL", "üyelik kapatma isteğim")]
+BEKLEYEN_SITEM2 = ["haftalardır bekletiliyor", "kimse ilgilenmiyor", "hala sonuç yok", "bir türlü işleme alınmadı",
+                   "aylardır cevapsız", "üç haftadır yanıt bekliyor", "hala dönüş olmadı", "kimse bakmadı",
+                   "neden hala işlenmedi", "bir aydır askıda kaldı"]
+KOSUL_SIZ = ["beni yine oyalarsanız", "bir daha telefonu yüzüme kapatırsanız", "faturamı düzeltmezseniz",
+             "randevuya yine gelmezseniz", "bu ay da gecikirseniz", "bana yine yanlış bilgi verirseniz",
+             "sorunu bu hafta çözmezseniz", "bir daha haber vermeden ücret keserseniz", "geri dönüş yapmazsanız",
+             "beni bir daha beklemede bırakırsanız"]
+TEHDIT_SIKAYET3 = ["şikayetçi olurum", "sizi yetkililere bildiririm", "hakkınızda şikayette bulunacağım",
+                   "müdürünüze şikayet ederim", "tüketici hakem heyetine giderim", "şikayet sitelerine yazarım",
+                   "resmi şikayet açarım", "yöneticinize şikayet edeceğim"]
+DURUM_SIKAYET2 = ["kolim eksik teslim edilmiş", "taksitim yanlış hesaplanmış", "aidatım iki kez kesilmiş",
+                  "kurulum ücreti fazla yansıtılmış", "ödeme planım habersiz değiştirilmiş",
+                  "bonus puanlarım silinmiş", "adresim hatalı kaydedilmiş", "faturam başkasının adına çıkmış",
+                  "hız paketim düşürülmüş", "iade tutarım eksik yatırılmış", "teslimat notum dikkate alınmamış",
+                  "servis formu yanlış doldurulmuş", "arıza kaydım kapatılmış ama sorun duruyor",
+                  "tarifem sormadan yükseltilmiş", "ürünün kutusu ezik gelmiş", "kampanya indirimi eksik uygulanmış"]
 SIKAYET_TEHDIT2 = SIKAYET_TEHDIT + ["bakanlığa yazarım", "btk'ya şikayet ederim", "sosyal medyada paylaşırım",
                                     "tüketici derneğine giderim", "üst yönetime şikayet edeceğim"]
 
 
-def uret(adet: int, tohum: int, surum: int = 9, v7_pay: float = 1.0) -> list[dict]:
+def uret(adet: int, tohum: int, surum: int = 10, v7_pay: float = 1.0) -> list[dict]:
     r = random.Random(tohum)
     out, n = [], 0
 
@@ -475,6 +496,21 @@ def uret(adet: int, tohum: int, surum: int = 9, v7_pay: float = 1.0) -> list[dic
         diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(HIZMET_DURUM),
                 r.choice(["", "bakar mısınız", "ne olacak şimdi"]), "SIKAYET")
 
+    def bekleyen_ayrik2():  # v10: başka talep adları ve sitemleri (talep IADE/IPTAL + sitem ŞİKAYET, K-037)
+        tur, np = r.choice(BEKLEYEN_NP2)
+        iki_obek(r.choice(GENEL_BAGLAM + ACILIS_BAGLAM), r.choice(["", "bakın", "ya", "merhaba", "valla"]),
+                 np, tur, r.choice(BEKLEYEN_SITEM + BEKLEYEN_SITEM2), "SIKAYET", r.choice(SONEK))
+
+    def kosullu_sikayet2():  # v10: ikinci kişili koşul + şikâyet tehdidi → ŞİKAYET (koşul dahil)
+        diyalog(r.choice(GENEL_BAGLAM + ["Ekibimiz en kısa sürede dönecek.", "Kaydınızı oluşturdum."]),
+                r.choice(["", "bakın", "tamam ama", "ama"]),
+                f"{r.choice(KOSUL_SIZ + OZNE_KOSUL)} {r.choice(TEHDIT_SIKAYET3 + SIKAYET_TEHDIT2)}",
+                r.choice(SONEK), "SIKAYET")
+
+    def durum_sikayet2():  # v10: kısa, edilgen durum şikâyeti
+        diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(DURUM_SIKAYET2),
+                r.choice(["", "bakar mısınız", "ne olacak şimdi", "bilginiz olsun"]), "SIKAYET")
+
     # (üretici, pay): olumsuz örneklerin payı korunur ki model her kısa cevabı / soruyu flag sanmasın
     paylar = [(memnun_olumsuz, 0.12), (olumlu, 0.09), (argo, 0.07), (sikayet_ettim, 0.04), (sorun_acilis, 0.09),
               (cozulmedi, 0.05), (kosullu, 0.07), (kapat, 0.03), (iade, 0.06), (hizmet_kotu, 0.03), (bilgi, 0.05),
@@ -489,6 +525,11 @@ def uret(adet: int, tohum: int, surum: int = 9, v7_pay: float = 1.0) -> list[dic
     if surum >= 9:  # v8'den SONRA: aynı tohumla v6–v8 kısmı birebir aynı; toplam adet × 1,74 diyalog
         paylar += [(ayrilma_istek, 0.06), (geri_gonderme, 0.04), (edilgen_bekleyen, 0.04), (kosullu_iptal2, 0.03),
                    (defolu, 0.02), (hizmet_durum, 0.02)]
+    if surum >= 10:  # v9'dan SONRA: aynı tohumla v6–v9 kısmı birebir aynı; toplam adet × 1,94 diyalog
+        # 18.12 dörtlü ölçüm: bekleyen iade 14/22, koşullu şikâyet ve kısa durum şikâyeti kaçıyor → v8'in bekleyen
+        # payları da (v9 kalıpları arasında seyrelmesin diye) yeniden eklenir
+        paylar += [(bekleyen_ayrik2, 0.05), (bekleyen_ayrik, 0.03), (bekleyen_fiil, 0.02), (kosullu_sikayet2, 0.05),
+                   (durum_sikayet2, 0.05)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()
@@ -503,9 +544,10 @@ def main() -> None:
     ap.add_argument("--cikti", default="data/bilou/sablon.jsonl")
     ap.add_argument("--adet", type=int, default=2000, help="diyalog (her biri temsilci + müşteri sırası)")
     ap.add_argument("--tohum", type=int, default=5)
-    ap.add_argument("--surum", type=int, default=9, choices=[6, 7, 8, 9],
+    ap.add_argument("--surum", type=int, default=10, choices=[6, 7, 8, 9, 10],
                     help="6: v6 kalıpları; 7: + olumsuzluk/koşul; 8: + bekleyen iade/iptal, kibar istek (K-037); "
-                         "9: + ayrılma/ettirgen istek, nesneli geri gönderme, edilgen bekleyen, koşullu iptal, defolu")
+                         "9: + ayrılma/ettirgen istek, nesneli geri gönderme, edilgen bekleyen, koşullu iptal, defolu; "
+                         "10: + bekleyen talep çeşitleri, ikinci kişili koşullu şikâyet, kısa durum şikâyeti")
     ap.add_argument("--v7-pay", type=float, default=1.0,
                     help="v7 kalıplarının payı çarpanı (1 = adet × 0,28 ek diyalog; 0,4 = adet × 0,11)")
     a = ap.parse_args()
