@@ -12,7 +12,7 @@ type Sayfa = 'analiz' | 'ara' | 'listeler' | 'veri' | 'sistem'
 
 export default function App() {
   const [sayfa, setSayfa] = useState<Sayfa>('analiz')
-  const [acilacak, setAcilacak] = useState<{ id: string; dosya: string; n: number } | null>(null)
+  const [acilacak, setAcilacak] = useState<{ id: string; dosya: string; n: number; bas?: number } | null>(null)
   const [saglik, setSaglik] = useState<Saglik | null | undefined>(undefined)
   const [, setTurSurumu] = useState(0) // özel türler yüklenince/değişince sayfalar yeniden çizilsin
   const turleriYukle = () => {
@@ -27,8 +27,8 @@ export default function App() {
   }, [])
   const baglanti = saglik === undefined ? 'kontrol' : saglik ? 'canli' : 'yok'
   const baglantiMetni = saglik === undefined ? 'Kontrol ediliyor' : saglik
-    ? `API bağlı${saglik.model_surumu === 'yok' ? ' · flag modeli yok' : ''}`
-    : 'Backend yok'
+    ? `Sunucu bağlı${saglik.model_surumu === 'yok' ? ' · flag modeli yok' : ''}`
+    : 'Sunucuya ulaşılamıyor'
 
   return (
     <div className="uygulama">
@@ -63,7 +63,7 @@ export default function App() {
         {/* İki sayfa da bağlı kalır; sekme değişince yüklenen veri kaybolmaz */}
         <div hidden={sayfa !== 'analiz'}><Analiz acilacak={acilacak} /></div>
         <div hidden={sayfa !== 'ara'}>
-          <FlagArama cagriAc={(id, dosya) => { setAcilacak((x) => ({ id, dosya, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />
+          <FlagArama cagriAc={(id, dosya, bas) => { setAcilacak((x) => ({ id, dosya, bas, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />
         </div>
         <div hidden={sayfa !== 'listeler'}>{sayfa === 'listeler' && <KelimeListeleri onDegisti={turleriYukle} anlamAcik={!!saglik?.anlam}
           cagriAc={(id, dosya) => { setAcilacak((x) => ({ id, dosya, n: (x?.n ?? 0) + 1 })); setSayfa('analiz') }} />}</div>

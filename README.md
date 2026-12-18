@@ -129,7 +129,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 ## Kullanım
 
 - **Arayüz → Ses Analizi:** dosya yükle; transkript, renkli flag'ler, saniyeye tıklayınca ses. Her flag ✓ / ✗ / Tür ile
-  işaretlenir, kaçan flag "Flag / listeye ekle" ile eklenir (seçilen kelimeler aynı yerden bütün çağrılar için kelime listesine de eklenir), satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
+  işaretlenir, kaçan flag "Flag ekle" ile eklenir (seçilen kelimeler aynı yerden bütün çağrılar için kelime listesine de eklenir), satırın konuşmacısı değiştirilebilir. İncelemeler veritabanına
   yazılır; `python src/gercek_olc.py` gerçek çağrılarda kesinlik/yakalama hesaplar. Modelin emin olmadığı flag'ler
   etikette "?" ile, ses tanımanın emin olmadığı kelimeler noktalı altçizgiyle gösterilir (`DUSUK_GUVEN`, `STT_DUSUK_GUVEN`).
 - **İncelemeden eğitime:** `python src/inceleme_aktar.py` tamamen incelenmiş gerçek çağrıları eğitim (%80) ve gerçek
@@ -149,7 +149,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   da virgülle ayrılarak tek seferde eklenir; hazır örnekler [ornek_listeler/](ornek_listeler/). İfade yazarken
   **önizleme** kayıtlı çağrılarda kaç kez geçtiğini ve örnek cümleleri gösterir; her ifadenin yanında eşleşme sayısı,
   türün altında **listeden flag'lenen çağrılar** tablosu (tıklayınca çağrı açılır) vardır. Ses Analizi'nde seçilen
-  kelimeler de "Flag / listeye ekle" ile listeye eklenir. Listeden gelen flag "· liste" ile görünür. Eşleşme: büyük/küçük
+  kelimeler de "Flag ekle" ile listeye eklenir. Listeden gelen flag "· liste" ile görünür. Eşleşme: büyük/küçük
   harf ve Türkçe harf farkı yok, ≥4 harfli kelimeler ekli hâliyle de eşleşir; liste eş anlamlı bulmaz (K-029; bunun
   için aşağıdaki "Anlamdan bul").
   Yazma yalnız yönetici rolüyle. API: `GET/POST /api/flag-turleri`, `PATCH/DELETE /api/flag-turleri/{kod}`,

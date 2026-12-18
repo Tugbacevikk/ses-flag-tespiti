@@ -26,7 +26,11 @@ doğrudur. %70'in altındakiler "İncelenecekler"e düşer.
 1. **Çağrı kaydını buraya bırak** alanına dosyayı sürükleyin (wav, mp3, m4a, ogg, flac…). Stereo kayıtta kanallar
    ayrı konuşmacıdır; mono kayıtta konuşmacılar sesten ayrılır.
 2. Analiz bitince transkript, zaman çizelgesi ve flag listesi açılır. Flag'e tıklayınca kaydın o yerine gider.
-3. Soldaki **Kayıtlı çağrılar** listesinden eski çağrılar açılır; dosya adıyla aranır.
+   Üstteki tür kartlarına tıklayınca o tür gizlenir / gösterilir. Her flag kartında flag'i neyin bulduğu ve
+   güveni yazar; **kontrol edin** yazıyorsa model emin değildir, dinleyip karar verin.
+3. **Kayıtlı çağrılar** listesinde her çağrının hangi türlerden kaç flag içerdiği görünür; dosya adıyla aranır.
+   Açık bir çağrıdan listeye **← Çağrılar** ile dönülür. Ayrıntılı bilgi (ses tanıma ve model sürümü) çağrı
+   adının altındaki **Teknik bilgi**dedir; düzeltme yollarının özeti **Nasıl düzeltirim?** balonundadır.
 
 ### İnceleme (doğru sonuç ve modelin öğrenmesi için önemli)
 
@@ -35,7 +39,7 @@ doğrudur. %70'in altındakiler "İncelenecekler"e düşer.
 | Flag doğru | ✓ |
 | Flag yanlış | ✗ (flag kalkar) |
 | Türü yanlış | **Türü değiştir** menüsü |
-| Modelin kaçırdığı flag | **Flag / listeye ekle**: ilk ve son kelimeye tıklayın, türü seçin (isterseniz ifadeyi o türün listesine de ekler) |
+| Modelin kaçırdığı flag | **Flag ekle**: ilk ve son kelimeye tıklayın, türü seçin (isterseniz ifadeyi o türün listesine de ekler) |
 | Konuşmacı yanlış | satırın konuşmacısına tıklayıp düzeltin |
 | İki kişi tek satırda | **Satır böl**: yeni satırın ilk kelimesine tıklayın |
 | Bölünmüş satır | **Öncekiyle birleştir** |
@@ -55,7 +59,10 @@ Bütün çağrılarda flag arar.
 - **Süzgeçler:** tür, tarih, "Sözde geçen" kelime, dosya adı, neyin bulduğu (model / liste / anlam),
   konu ve konuşmacı.
 - **İncelenecekler:** güveni düşük flag'ler. Önce bunlara bakın; yanlışların çoğu buradadır.
-- Her sonuçta flag'in geçtiği **cümlenin tamamı** görünür; tıklayınca çağrı açılır.
+- Her sonuçta flag'in geçtiği **cümlenin tamamı** görünür; tıklayınca çağrı **o flag seçili** açılır.
+- Sonuç sayılarının yanındaki tür rozetine (ŞİK 15 gibi) tıklayınca yalnız o tür listelenir; tekrar tıklayınca hepsi.
+  **Süzgeçleri temizle** bütün seçimleri sıfırlar.
+- **Kaynak** sütunu flag'i neyin bulduğunu, turuncu **Güven** modelin emin olmadığını gösterir.
 - **CSV indir:** sonuçlar Excel'de açılır (dosya, saniye, tür, kaynak, güven, cümle).
 
 ## Kelime Listeleri

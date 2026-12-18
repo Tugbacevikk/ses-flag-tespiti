@@ -140,15 +140,16 @@ kbd {
 .sonuc-ust { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .dosya-adi { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; word-break: break-all; }
 
-.ozet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+.ozet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
 .ozet-kart {
-  display: flex; align-items: baseline; gap: 0.6rem; text-align: left;
-  padding: 0.9rem 1.1rem; border-radius: var(--yaricap);
+  display: flex; align-items: baseline; gap: 0.6rem; text-align: left; cursor: pointer;
+  padding: 0.6rem 0.9rem; border-radius: var(--yaricap);
   background: var(--yuzey); border: 1px solid var(--cizgi); box-shadow: var(--golge);
   border-left: 4px solid var(--renk); transition: opacity 0.15s;
 }
 .ozet-kart.kapali { opacity: 0.4; }
-.ozet-sayi { font-size: 1.8rem; font-weight: 700; color: var(--renk); font-variant-numeric: tabular-nums; line-height: 1; }
+.ozet-kart:hover { border-color: var(--renk); }
+.ozet-sayi { font-size: 1.5rem; font-weight: 700; color: var(--renk); font-variant-numeric: tabular-nums; line-height: 1; }
 .ozet-ad { font-weight: 550; }
 
 .oynatici {
@@ -331,7 +332,7 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
   .icerik { padding: 1rem; }
 }
 @media (max-width: 560px) {
-  .ozet { grid-template-columns: 1fr; }
+  .ozet { grid-template-columns: repeat(2, 1fr); }
   .sira, .veri-satir { grid-template-columns: 1fr; gap: 0.25rem; }
   .sira-bas { flex-direction: row; gap: 0.5rem; align-items: baseline; }
 }
@@ -376,7 +377,26 @@ mark.flag.secili { background: color-mix(in srgb, var(--renk) 34%, transparent);
   gap: 1rem; padding: 0.5rem 0.7rem; border-radius: 8px; cursor: pointer; }
 .kayitli li button:hover:not(:disabled), .kayitli li button:focus-visible { background: var(--yuzey-2); }
 .kayitli li button:disabled { opacity: 0.5; cursor: default; }
-.kayitli-ad { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kayitli-ad { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.kayitli li button { align-items: center; }
+.kayitli-turler { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
+.kayitli-turler .rozet { padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--renk) 12%, var(--yuzey)); font-size: 0.68rem; }
+.kayitli-zaman { flex: none; width: 11rem; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- çağrı ekranı üstü ---------- */
+.sonuc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.25rem 0; }
+.meta-yardim { display: inline-flex; align-items: center; gap: 0.35rem; }
+.meta-yardim .yardim-balon { left: 0; transform: none; max-width: 380px; }
+.teknik summary { cursor: pointer; color: var(--soluk); list-style: none; }
+.teknik summary::before { content: '▸ '; }
+.teknik[open] summary::before { content: '▾ '; }
+.teknik[open] { flex-basis: 100%; }
+.teknik span { display: block; font-family: var(--mono, monospace); font-size: 0.72rem; word-break: break-all; margin-top: 0.2rem; }
+.sonuc-eylemler { align-items: center; }
+.dugme-ayrac { width: 1px; align-self: stretch; background: var(--cizgi); margin: 0 0.15rem; }
+.dugme.sil-dugme:not(.tehlike):hover { border-color: var(--kufur); color: var(--kufur); }
+.flag-neden { display: block; margin-top: 0.15rem; font-size: 0.72rem; color: var(--soluk); }
+.flag-neden.kontrol { color: var(--sikayet); font-weight: 600; }
 
 .flag-kaldir {
   all: unset; display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; margin-left: 0.15em;
@@ -776,3 +796,11 @@ input[type=range] { accent-color: var(--metin); }
 .deneme-karar.model { color: var(--iptal); }
 .deneme-karar.bos { color: var(--soluk); }
 .deneme-anahtar { margin: .3rem 0 0; }
+
+/* ---------- flag arama ---------- */
+.arama-dugmeler { display: flex; align-items: center; gap: 0.5rem; }
+.rozet-dugme { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 0.72rem; font-weight: 700; }
+.rozet-dugme:hover { border-color: var(--renk); }
+.rozet-dugme.etkin { border-color: var(--renk); box-shadow: inset 0 0 0 1px var(--renk); }
+.arama-ipucu { margin-left: auto; }
+.arama-tablo tbody tr:focus-visible { outline: 2px solid var(--iptal); outline-offset: -2px; }

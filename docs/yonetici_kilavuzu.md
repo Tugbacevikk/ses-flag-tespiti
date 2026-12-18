@@ -144,7 +144,7 @@ kuyruk uzunluğu, hata ve süre panoları. Ham metrikler: `GET /api/metrics`.
 
 | Belirti | Olası neden | Ne yapmalı |
 |---|---|---|
-| Arayüz açılıyor ama "API bağlı değil" | API açılmadı | `docker compose logs api`; çoğunlukla eksik model ya da veritabanı şifresi |
+| Arayüz açılıyor ama "Sunucuya ulaşılamıyor" | API açılmadı | `docker compose logs api`; çoğunlukla eksik model ya da veritabanı şifresi |
 | "ses tanıma modeli bulunamadı" | modeller indirilmemiş / `MODELLER_DIR` yanlış | `python src/modelleri_indir.py`; `.env`'de `MODELLER_DIR` |
 | Çağrılar "sırada" kalıyor | ses işçisi çalışmıyor | `docker compose ps`; `docker compose up -d isci` |
 | Çağrılar "işleniyor"da kalıyor ama ses bitmiş | hafif işçi çalışmıyor | `docker compose up -d isci-hafif` |
