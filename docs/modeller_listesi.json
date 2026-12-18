@@ -17,7 +17,8 @@
         "bolum.json",
         "egitim_komutu.json",
         "metrikler.json"
-      ]
+      ],
+      "varsayilan": false
     },
     {
       "ad": "flag-model-kendi-v4f",
@@ -111,19 +112,19 @@
     {
       "ad": "flag-model-kendi-v8b",
       "dosya": "flag-model-kendi-v8b.zip",
-      "boyut": 61352171,
-      "sha256": "2f5abb6cc0d7340eae4054d6ac6b232d5cc63875b8eda947791cf629b6d8576d",
+      "boyut": 61352344,
+      "sha256": "3afaf1d337dc59fb3869459f6940804645c078936731d1fac003feb36afe451c",
       "icerik": [
-        "config.json",
-        "tokenizer.json",
-        "tokenizer_config.json",
-        "model-int8.onnx",
-        "esikler.json",
-        "toplu_esikler.json",
         "baglam.json",
         "bolum.json",
+        "config.json",
         "egitim_komutu.json",
-        "metrikler.json"
+        "esikler.json",
+        "metrikler.json",
+        "model-int8.onnx",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "toplu_esikler.json"
       ],
       "etiket": "modeller-v5"
     },
@@ -141,6 +142,41 @@
         "bolum.json",
         "egitim_komutu.json",
         "metrikler.json"
+      ],
+      "etiket": "modeller-v5"
+    },
+    {
+      "ad": "flag-model-kendi-v8d",
+      "dosya": "flag-model-kendi-v8d.zip",
+      "boyut": 61351957,
+      "sha256": "e8895d83acba18df9851b454f742a2bb7af7912df4959ce931629b493d1062d2",
+      "icerik": [
+        "baglam.json",
+        "bolum.json",
+        "config.json",
+        "egitim_komutu.json",
+        "metrikler.json",
+        "model-int8.onnx",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "toplu_esikler.json"
+      ],
+      "etiket": "modeller-v5"
+    },
+    {
+      "ad": "flag-model-kendi-v8e",
+      "dosya": "flag-model-kendi-v8e.zip",
+      "boyut": 61351691,
+      "sha256": "77cdf4b2a9535b491c7c164308f13b02077d794fefed5d9d1d025362cdaf5819",
+      "icerik": [
+        "baglam.json",
+        "bolum.json",
+        "config.json",
+        "egitim_komutu.json",
+        "metrikler.json",
+        "model-int8.onnx",
+        "tokenizer.json",
+        "tokenizer_config.json"
       ],
       "etiket": "modeller-v5"
     }
