@@ -27,6 +27,8 @@ export interface Sira {
   bas: number
   bit: number
   kelimeler: Kelime[]
+  // insan düzeltmesi: ses tanımanın yanlış yazdığı metin (firma içi Whisper eğitiminin verisi)
+  duzeltme?: { metin: string; stt: string; kelimeler_guncel: boolean; inceleyen?: string | null; zaman?: string }
 }
 
 /** POST /api/analiz cevabı */

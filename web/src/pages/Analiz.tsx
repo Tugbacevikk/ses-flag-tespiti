@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, topluEkle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
+import { ESIKLER, analizEt, cagriAc, cagriSil, cagrilariGetir, duzelt, metinDuzelt, ornekAnaliz, rolleriDegistir, satirDuzenle, topluEkle, yenidenFlagle, type CagriOzeti, type IsDurumu } from '../api'
 import { bilgi, flagleriCikar, indir, sureYaz, turAranir } from '../lib/flagler'
 import { etiketlerdenSpanlar } from '../lib/bilou'
 import { Yardim } from '../lib/bildirim'
@@ -265,6 +265,21 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
     setSeciliFlag(null)
     uygula({ islem, sira_no: siraNo(f.siraIndex), kelime_bas: f.kelimeBas, kelime_bit: f.kelimeBit, tur }, mesaj)
   }
+  const [duzenlenen, setDuzenlenen] = useState<{ i: number; metin: string } | null>(null) // metni düzeltilen sıra
+  async function metniKaydet(i: number, metin: string) {
+    if (!sonuc.cagriId) return
+    setCalisiyor(true)
+    try {
+      onGuncelle(await metinDuzelt(sonuc.cagriId, siraNo(i), metin))
+      setFlagMesaji(metin.trim() ? 'Metin düzeltildi. Bu düzeltmeler ses tanımanın firmaya göre eğitilmesinde kullanılır.' : 'Düzeltme geri alındı.')
+      setDuzenlenen(null)
+    } catch (e) {
+      setFlagMesaji(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCalisiyor(false)
+    }
+  }
+
   async function satirIslem(govde: Parameters<typeof satirDuzenle>[1], mesaj: string) {
     if (!sonuc.cagriId) return
     setCalisiyor(true)
@@ -558,13 +573,43 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                   <span className="konusmaci">{KONUSMACI[s.konusmaci] ?? s.konusmaci}</span>
                 )}
                 <button className="zaman zaman-dugme" onClick={() => saniyeyeGit(s.bas)}>{sureYaz(s.bas)}</button>
+                {duzenlenebilir && (
+                  <button className="mini metin-duzelt" disabled={calisiyor} aria-label="Metni düzelt"
+                    title="Ses tanıma yanlış yazmışsa metni düzelt (düzeltmeler ses tanımanın firmaya göre eğitilmesinde kullanılır)"
+                    onClick={() => setDuzenlenen({ i, metin: s.duzeltme?.metin ?? s.kelimeler.map((k) => k.metin).join(' ') })}>✎</button>
+                )}
                 {duzenlenebilir && i > 0 && (
                   <button className="mini birlestir" disabled={calisiyor} title="Bu satırı bir öncekiyle birleştir"
                     aria-label="Öncekiyle birleştir"
                     onClick={() => satirIslem({ islem: 'birlestir', sira_no: siraNo(i) }, 'Satır bir öncekiyle birleştirildi.')}>⤒</button>
                 )}
               </div>
+              {duzenlenen?.i === i ? (
+                <form className="metin-duzenle" onSubmit={(e) => { e.preventDefault(); void metniKaydet(i, duzenlenen.metin) }}>
+                  <textarea value={duzenlenen.metin} rows={2} autoFocus disabled={calisiyor} aria-label="Düzeltilmiş metin"
+                    onChange={(e) => setDuzenlenen({ i, metin: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setDuzenlenen(null)
+                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void metniKaydet(i, duzenlenen.metin) }
+                    }} />
+                  <div className="dugmeler">
+                    <button className="mini" type="submit" disabled={calisiyor}>Kaydet</button>
+                    <button className="mini" type="button" onClick={() => setDuzenlenen(null)}>Vazgeç</button>
+                    {s.duzeltme && (
+                      <button className="mini" type="button" disabled={calisiyor} onClick={() => void metniKaydet(i, '')}
+                        title={`Ses tanımanın yazdığına dön: “${s.duzeltme.stt}”`}>Düzeltmeyi geri al</button>
+                    )}
+                    <span className="soluk kucuk">Duyduğunuzu yazın; kelime sayısı aynı kalırsa flag'ler de yeni metne göre güncellenir.</span>
+                  </div>
+                </form>
+              ) : (
               <p className="sira-metin">
+                {s.duzeltme && !s.duzeltme.kelimeler_guncel && (
+                  <>
+                    <span className="duzeltilmis-metin"><span className="duz-etiket">Düzeltilmiş</span>{s.duzeltme.metin}</span>
+                    <span className="duz-etiket soluk" title="Flag'ler ses tanımanın yazdığı metne göre (kelime sayısı değişti)">Ses tanıma</span>
+                  </>
+                )}
                 {gruplar(s.kelimeler.map((k) => k.etiket)).map((g) => {
                   const kelimeler = s.kelimeler.slice(g.bas, g.bit + 1).map((k, n) => {
                     const j = g.bas + n
@@ -612,7 +657,13 @@ function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                     </span>
                   )
                 })}
+                {s.duzeltme && (
+                  <span className="duzeltildi-rozet" title={`Ses tanıma şöyle yazmıştı: “${s.duzeltme.stt}”${s.duzeltme.kelimeler_guncel ? '' : ' — kelime sayısı değiştiği için flag\'ler eski metne göre'}`}>
+                    düzeltildi
+                  </span>
+                )}
               </p>
+              )}
             </div>
           ))}
         </section>

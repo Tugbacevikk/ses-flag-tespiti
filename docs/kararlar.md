@@ -414,3 +414,22 @@ gerçekçi sette de en iyisi: test2 %83 → %85 (yanlış alarm 12 → 9), model
 (geri kalan tek nokta). Eşikler K-038 ile aynı, `flag-model-kendi-v8b/toplu_esikler.json` içinde dörtlü anahtar.
 İşlemci süresi ~15 → ~30 ms/cümle. Geri dönüş: `FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c`.
 Model seçimi test2/doğrulama/olumsuzluk setleriyle yapıldı; test3'e dokunulmadı.
+
+## K-041 Ses tanımayı firmaya uydurma: metin düzeltme + firma içi Whisper ince ayarı (18.12.2026)
+
+Gürültülü telefon sesinde kelime hatası ~%44; gürültü azaltma (noisereduce, DeepFilterNet) işe yaramadı, ses verisi
+toplanamıyor. Tek kalıcı yol firmanın kendi sesi: arayüzde konuşma sırasının metni ✎ ile düzeltilir
+(`POST /api/calls/{id}/metin`, göç 0007 `siralar.duzeltme`; metin maskelenir; kelime sayısı aynıysa kelimeler ve
+flag'ler de güncellenir). `src/whisper_firma_veri.py` düzeltilmiş sıraların sesini (konuşanın kanalı) ve metnini
+dışa aktarır (maskeli sıralar alınmaz; çağrıların %15'i önce/sonra ölçümüne ayrılır); `whisper_egit.py --yerel`
+bu kesitleri bozmadan (zaten telefon sesi) CV ile karıştırarak ince ayar yapar. Hepsi firmanın sunucusunda; ses ve
+metin dışarı çıkmaz, model ortak modele girmez. Karar kuralı: ayrılmış çağrılarda en az 2 puan WER düşüşü.
+Adımlar: [pilot_kilavuzu.md](pilot_kilavuzu.md).
+
+## K-042 Özel türlerde çelişen tür kuralı (18.12.2026)
+
+Anlamdan bul alaycı teşekkürü bazen gerçek sanıyor (15'te 3); bu cümlelerin çoğunda model ayrıca ŞİKAYET buluyor.
+Özel türe "çelişen türler" eklendi (göç 0006, arayüzde tür ayarı): aynı konuşma sırasında bunlardan birinin görünür
+flag'i varsa özel türün flag'i kalkar (hata analizi için kelimede `celiski` alanı kalır). Ölçüm `anlam_olc.py
+--flag-model` ile; aynı ölçümde dörtlü modelin 40 övgüden 5'ini ŞİKAYET saydığı görüldü (kural bu cümlelerde
+doğru teşekkürü de kaldırır) → şablon v10'a övgü örnekleri (O) eklendi.

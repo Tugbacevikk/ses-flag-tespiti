@@ -88,6 +88,13 @@ class DuzeltmeIstegi(BaseModel):
     inceleyen: str | None = Field(None, max_length=64)
 
 
+class MetinIstegi(BaseModel):
+    """Konuşma sırasının metnini düzelt (ses tanıma yanlış yazmış). Boş metin düzeltmeyi geri alır."""
+    sira_no: int = Field(ge=0)
+    metin: str = Field(max_length=2000)
+    inceleyen: str | None = Field(None, max_length=64)
+
+
 class SatirIstegi(BaseModel):
     """Satırı böl (kelime_bas: yeni satırın ilk kelimesi) ya da öncekiyle birleştir."""
     islem: Literal["bol", "birlestir"]

@@ -137,6 +137,9 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
 - **Firma içi öğrenme:** `python src/firma_guncelle.py --mevcut <FLAG_MODEL_DIR> --cikti <yeni klasör>` incelenmiş
   çağrılarla modeli firmanın sunucusunda günceller; eskisiyle karşılaştırır, yalnız KABUL çıkarsa geçiş değeri verir.
   Güven yüzdesinin ne kadar tuttuğu: `python src/guven_olc.py`. Ayrıntı: [docs/firma_ici_ogrenme.md](docs/firma_ici_ogrenme.md).
+- **Pilot (gerçek çağrılarla ölçme, firma içi flag ve ses tanıma eğitimi):** [docs/pilot_kilavuzu.md](docs/pilot_kilavuzu.md).
+  Ses tanımanın yanlış yazdığı satır arayüzde ✎ ile düzeltilir; düzeltmeler firmanın sunucusunda Whisper ince ayarının
+  verisidir (`src/whisper_firma_veri.py`, `whisper_egit.py --yerel`).
 - **Arayüz → Flag Arama:** bütün çağrılarda tür, sözde geçen metin, dosya adı, konuşmacı, konu, kaynak (model /
   kelime listesi / anlamdan / küfür sözlüğü) ve tarihle flag arar
   ("İncelenecekler" kutusu: modelin güveni düşük ve henüz kimsenin bakmadığı flag'ler, en az emin olunan önce);

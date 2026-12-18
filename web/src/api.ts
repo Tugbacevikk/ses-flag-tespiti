@@ -244,6 +244,14 @@ export async function satirDuzenle(cagriId: string, govde: { islem: 'bol' | 'bir
   return { ...sonuc, cagriId }
 }
 
+/** Konuşma sırasının metnini düzelt (boş metin geri alır). */
+export async function metinDuzelt(cagriId: string, siraNo: number, metin: string): Promise<AnalizSonucu> {
+  const sonuc = await istek<AnalizSonucu>(`/api/calls/${cagriId}/metin`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sira_no: siraNo, metin }),
+  })
+  return { ...sonuc, cagriId }
+}
+
 export interface AramaSonucu {
   flag_id: number
   cagri_id: string

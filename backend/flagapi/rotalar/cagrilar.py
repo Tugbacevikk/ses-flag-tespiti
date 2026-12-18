@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -15,8 +16,9 @@ from sqlalchemy import delete, func, select
 from ..db import Cagri, Flag, Inceleme, Is, Sira
 from ..isleme import DUZELTME_KARARI, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
 from ..listeler import katman_yukle
+from ..maske import maskele
 from ..saklama import cagri_sil, temizle
-from ..semalar import UZANTILAR, DuzeltmeIstegi, IncelemeIstegi, SatirIstegi
+from ..semalar import UZANTILAR, DuzeltmeIstegi, IncelemeIstegi, MetinIstegi, SatirIstegi
 from ..yetki import aktif_kullanici
 from . import Baglam, cagri_ozet
 
@@ -113,7 +115,8 @@ def kur(b: Baglam) -> APIRouter:
                     "ses_var": Path(c.yol).exists(),
                     "model_surumu": c.model_surumu,
                     "siralar": [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "bas": x.bas,
-                                 "bit": x.bit, "kelimeler": x.kelimeler} for x in c.siralar],
+                                 "bit": x.bit, "kelimeler": x.kelimeler,
+                                 **({"duzeltme": x.duzeltme} if x.duzeltme else {})} for x in c.siralar],
                     "duzeltmeler": [{"karar": i.karar, "sira_no": i.sira_no, "kelime_bas": i.kelime_bas,
                                      "kelime_bit": i.kelime_bit, "dogru_tur": i.dogru_tur}
                                     for i in s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)
@@ -204,6 +207,41 @@ def kur(b: Baglam) -> APIRouter:
                     s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
             s.add(Inceleme(cagri_id=c.id, karar="bolme" if istek.islem == "bol" else "birlesme",
                            sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen or aktif_kullanici.get()))
+            s.commit()
+        return transkript(cagri_id)
+
+    @r.post("/api/calls/{cagri_id}/metin")
+    def metin_duzelt(cagri_id: str, istek: MetinIstegi):
+        """Ses tanımanın yanlış yazdığı sırayı düzelt (K-041). Metin kaydedilmeden önce maskelenir (kişisel veri).
+        Kelime sayısı aynıysa kelimeler yerinde düzelir ve o sıranın flag'leri yeni metinle yeniden kurulur; değilse
+        düzeltme sıranın yanında saklanır (firma içi Whisper eğitiminin verisi). Boş metin ya da ses tanımanın
+        yazdığının aynısı düzeltmeyi geri alır."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            sira = next((x for x in c.siralar if x.no == istek.sira_no), None)
+            if sira is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            stt = (sira.duzeltme or {}).get("stt") or " ".join(k["metin"] for k in sira.kelimeler)
+            yeni_k = [{"metin": w} for w in istek.metin.split()]
+            maskele(yeni_k)
+            yeni = " ".join(k["metin"] for k in yeni_k)
+            kelimeler = [dict(k) for k in sira.kelimeler]
+            hedef = yeni.split() if yeni else stt.split()  # geri alınca ses tanımanın metni geri gelir
+            if len(hedef) == len(kelimeler):
+                for k, w in zip(kelimeler, hedef):
+                    k["metin"] = w
+                sira.kelimeler = kelimeler
+            geri = not yeni or yeni == stt
+            sira.duzeltme = None if geri else {"metin": yeni, "stt": stt, "zaman": datetime.now(UTC).isoformat(timespec="seconds"),
+                                               "inceleyen": istek.inceleyen or aktif_kullanici.get(),
+                                               "kelimeler_guncel": len(hedef) == len(kelimeler)}
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
+                s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
+            s.add(Inceleme(cagri_id=c.id, karar="metin_geri" if geri else "metin_duzelt", sira_no=sira.no,
+                           not_=None if geri else f"stt:{stt[:900]}", inceleyen=istek.inceleyen or aktif_kullanici.get()))
             s.commit()
         return transkript(cagri_id)
 

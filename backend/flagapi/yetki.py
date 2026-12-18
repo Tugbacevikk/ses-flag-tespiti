@@ -32,7 +32,7 @@ ROLLER = ("yonetici", "kalite", "rapor")
 KALITE_YAZMA = [
     ("POST", re.compile(r"^/api/calls$")),
     ("POST", re.compile(r"^/api/reviews$")),
-    ("POST", re.compile(r"^/api/calls/[^/]+/(duzelt|satir|rolleri-degistir|flagle)$")),
+    ("POST", re.compile(r"^/api/calls/[^/]+/(duzelt|satir|metin|rolleri-degistir|flagle)$")),
 ]
 
 aktif_kullanici: contextvars.ContextVar[str | None] = contextvars.ContextVar("aktif_kullanici", default=None)

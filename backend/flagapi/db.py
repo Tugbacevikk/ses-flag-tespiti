@@ -75,6 +75,9 @@ class Sira(Taban):
     bas: Mapped[float] = mapped_column(Float)
     bit: Mapped[float] = mapped_column(Float)
     kelimeler: Mapped[list] = mapped_column(JSON)  # [{metin, bas, bit, etiket}]
+    # insan düzeltmesi (K-041): {"metin": düzeltilmiş (maskeli), "stt": ses tanımanın yazdığı, "inceleyen", "zaman"}.
+    # Kelime sayısı aynıysa kelimeler de güncellenir (flag'ler yeni metinle); değilse yalnız burada durur.
+    duzeltme: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     cagri: Mapped[Cagri] = relationship(back_populates="siralar")
 
 

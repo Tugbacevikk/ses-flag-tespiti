@@ -33,6 +33,14 @@ DAMITMA (hız): kodlayıcının yarısını at, öğretmen whisper-tel'den öğr
 
 Çıktı: modeller/whisper-tel (transformers) ve --ct2 ile modeller/whisper-tel-ct2 (faster-whisper ile kullanılır).
 Ölçüm: python src/whisper_olc.py large-v3-turbo modeller/whisper-tel-ct2 mihu
+
+FİRMA İÇİ (K-041): firmanın arayüzde kelimelerini düzelttiği çağrılarla, FİRMANIN SUNUCUSUNDA ince ayar. Ses ve metin
+firmadan çıkmaz; ortak modele ya da repoya girmez:
+    python src/whisper_firma_veri.py --cikti data/firma_stt          # düzeltilmiş kesitleri dışa aktar
+    python -u src/whisper_egit.py --model <birleşik whisper-tel2> --yerel data/firma_stt --adim 800 \
+        --cikti modeller/whisper-firma --ct2
+    python src/whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 \
+        --gercek data/firma_stt_olcum                                  # ayrılmış çağrılarla önce/sonra
 """
 from __future__ import annotations
 
@@ -312,11 +320,28 @@ def issai_oku(saat: float, oran: float = 0.4, en_cok_sn: float = 29.0, en_az_sn:
     return out
 
 
+def yerel_oku(klasor: Path, tekrar: int = 1, en_cok_sn: float = 29.0) -> list[dict]:
+    """Firmanın düzelttiği konuşma kesitleri (src/whisper_firma_veri.py çıktısı: <ad>.wav + <ad>.txt). Gerçek telefon
+    sesi olduğu için yeniden bozulmaz. tekrar: az sayıda kesitin eğitimde ağırlığı (her kesit N kez)."""
+    import soundfile as sf
+
+    out = []
+    for txt in sorted(Path(klasor).glob("*.txt")):
+        wav = txt.with_suffix(".wav")
+        metin = txt.read_text(encoding="utf-8").strip()
+        if not wav.exists() or not metin:
+            continue
+        if sf.info(str(wav)).duration > en_cok_sn:
+            continue
+        out.append({"ses": wav.read_bytes(), "metin": metin, "bozma": False, "cagri": txt.stem.split("__")[0]})
+    return out * max(1, tekrar)
+
+
 def bozulmus_ses(ornekler: list[dict], i: int, r: random.Random, g: np.random.Generator,
                  temiz_orani: float, zorluk: str = "karisik") -> np.ndarray:
     """i. örneğin sesi; temiz_orani kadarı bozulmadan, kalanı telefon hattından geçmiş gibi."""
     x = ses_coz(ornekler[i]["ses"])
-    if r.random() < temiz_orani:
+    if ornekler[i].get("bozma") is False or r.random() < temiz_orani:  # firmanın gerçek telefon sesi zaten bozuk
         return x
     z = zorluk if zorluk in ZORLUKLAR else r.choices(ZORLUKLAR, weights=(0.2, 0.4, 0.4))[0]
 
@@ -487,6 +512,11 @@ def main() -> None:
     ap.add_argument("--issai-oran", type=float, default=0.4,
                     help="ISSAI kayıtlarının aday olan payı (sabit, kök adına göre); saat dolunca durur")
     ap.add_argument("--issai-incele", type=int, default=0, help="ISSAI arşivinin ilk N üyesinin adını yazdır ve çık")
+    ap.add_argument("--yerel", help="FİRMA İÇİ: düzeltilmiş çağrı kesitleri klasörü (src/whisper_firma_veri.py; "
+                                    "<ad>.wav + <ad>.txt). Bu veri firmadan çıkmaz; eğitim firmanın sunucusunda yapılır")
+    ap.add_argument("--yerel-tekrar", type=int, default=3, help="firma kesitlerinin eğitimde kaç kez tekrarlanacağı")
+    ap.add_argument("--yerel-dogrulama", type=float, default=0.1,
+                    help="firma kesitlerinin bu oranı eğitime girmez, doğrulamada kullanılır (çağrıya göre bölünür)")
     ap.add_argument("--tohum", type=int, default=7)
     ap.add_argument("--dislanan-yaz", action="store_true",
                     help="test videolarının kimliklerini degerlendirme/stt_gercek_videolar.txt'ye yaz ve çık")
@@ -521,6 +551,18 @@ def main() -> None:
         issai = issai_oku(a.issai_saat, a.issai_oran, tohum=a.tohum, dislanan_metinler=dislanan)
         print(f"ISSAI gerçek konuşma: {len(issai)} kesit (dev/test ve CV test cümleleri dışlandı)", flush=True)
         egitim += issai
+    if a.yerel:
+        # çağrıya göre bölünür (aynı çağrının kesitleri hem eğitimde hem doğrulamada olmasın): ad "<çağrı>__<sıra>"
+        kesitler = yerel_oku(Path(a.yerel), tekrar=1)
+        cagrilar = sorted({k["cagri"] for k in kesitler})
+        rnd = random.Random(a.tohum)
+        ayrilan = set(rnd.sample(cagrilar, max(1, int(len(cagrilar) * a.yerel_dogrulama)))) if len(cagrilar) > 1 else set()
+        yerel_eg = [k for k in kesitler if k["cagri"] not in ayrilan]
+        yerel_dg = [k for k in kesitler if k["cagri"] in ayrilan]
+        egitim += yerel_eg * max(1, a.yerel_tekrar)
+        dogrulama += yerel_dg
+        print(f"firma kesitleri: {len(yerel_eg)} eğitim (×{a.yerel_tekrar}) · {len(yerel_dg)} doğrulama "
+              f"({len(cagrilar)} çağrı)", flush=True)
     print(f"eğitim {len(egitim)} · doğrulama {len(dogrulama)} örnek", flush=True)
 
     model, islemci = model_hazirla(a.model, a.yontem, a.lora_r, cuda, katman=a.ogrenci_katman)

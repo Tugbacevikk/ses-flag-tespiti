@@ -813,3 +813,14 @@ input[type=range] { accent-color: var(--metin); }
   border: 1px solid var(--cizgi); font-size: 0.8rem; cursor: pointer; background: var(--yuzey); }
 .celisen-secenek input { accent-color: var(--renk); margin: 0; }
 .celisen-secenek.secili { border-color: var(--renk); background: color-mix(in srgb, var(--renk) 10%, var(--yuzey)); }
+/* ---------- metin düzeltme ---------- */
+.metin-duzenle { display: flex; flex-direction: column; gap: 0.35rem; }
+.metin-duzenle textarea { font: inherit; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid var(--iptal);
+  background: var(--yuzey); color: var(--metin); resize: vertical; }
+.metin-duzenle .dugmeler { align-items: center; }
+.duzeltildi-rozet { display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 999px; font-size: 0.68rem;
+  color: var(--iptal); border: 1px solid color-mix(in srgb, var(--iptal) 40%, transparent); vertical-align: middle; cursor: help; }
+.duzeltilmis-metin { display: block; margin-bottom: 0.25rem; }
+.duz-etiket { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; color: var(--iptal); margin-right: 0.45rem; }
+.duz-etiket.soluk { color: var(--soluk); }
+.mini.metin-duzelt { font-size: 0.8rem; }

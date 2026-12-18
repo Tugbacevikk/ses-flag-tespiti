@@ -43,6 +43,7 @@ doğrudur. %70'in altındakiler "İncelenecekler"e düşer.
 | Konuşmacı yanlış | satırın konuşmacısına tıklayıp düzeltin |
 | İki kişi tek satırda | **Satır böl**: yeni satırın ilk kelimesine tıklayın |
 | Bölünmüş satır | **Öncekiyle birleştir** |
+| Ses tanıma yanlış yazmış | Satırın solundaki **✎**: duyduğunuzu yazın, Kaydet. Kelime sayısı aynıysa flag'ler de yeni metne göre güncellenir. Düzeltmeler ses tanımanın firmaya göre eğitilmesinde kullanılır ([pilot_kilavuzu.md](pilot_kilavuzu.md)) |
 
 Bir çağrıyı **baştan sona** inceleyin: her flag'e karar verin, kaçanları ekleyin. Tam incelenmiş çağrılar firmanın
 kendi verisiyle modeli güncellemekte kullanılır ([firma_ici_ogrenme.md](firma_ici_ogrenme.md)); yarım incelenenler
