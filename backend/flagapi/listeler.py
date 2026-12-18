@@ -177,6 +177,24 @@ class Katman:
     # kufur_esnek) ve olağan kelimeler (flag modelinin sözlüğü; boşsa esnek eşleşme yapılmaz)
     esnek: set[str] = field(default_factory=set)
     normal: frozenset[str] = frozenset()
+    # özel tür → çelişen türler: aynı konuşma sırasında bunlardan biri varsa özel türün flag'i kalkar
+    celisen: dict[str, set[str]] = field(default_factory=dict)
+
+    def celiskiyi_kaldir(self, etiketler: list[str], gorunur=lambda e: True) -> tuple[list[str], list[int]]:
+        """Çelişen tür kuralı (bir konuşma sırası için): özel türün flag'i, aynı sırada çelişen türlerden birinin
+        (görünür) flag'i varsa kaldırılır. Döner: (yeni etiketler, kaldırılan kelime sıraları)."""
+        if not self.celisen:
+            return etiketler, []
+        var = {e.split("-", 1)[1] for e in etiketler if e != "O" and gorunur(e)}
+        kalkacak = {t for t, c in self.celisen.items() if t in var and c & var}
+        if not kalkacak:
+            return etiketler, []
+        yeni, kalkan = list(etiketler), []
+        for i, e in enumerate(etiketler):
+            if e != "O" and e.split("-", 1)[1] in kalkacak:
+                yeni[i] = "O"
+                kalkan.append(i)
+        return yeni, kalkan
 
     def ipucu_var(self, tur: str, kelimeler: list[str]) -> bool:
         """Anlam flag'i bu cümlede konabilir mi: türün ipucu yoksa her cümle, varsa yalnız her ipucu grubundan
@@ -409,6 +427,11 @@ def esnek_ayarla(k: Katman, ayarlar) -> Katman:
     return k
 
 
+def celisen_coz(metin: str | None) -> list[str]:
+    """"SIKAYET,KUFUR" → ["SIKAYET", "KUFUR"]."""
+    return [x for x in (metin or "").split(",") if x]
+
+
 def katman_yukle(oturum_fabrikasi) -> Katman:
     """Veritabanındaki etkin listeler (her analizde okunur: değişiklik hemen geçerli)."""
     k = Katman()
@@ -418,6 +441,7 @@ def katman_yukle(oturum_fabrikasi) -> Katman:
         k.tanim = {kod: t.tanim.strip() for kod, t in ozel.items() if t.aktif and (t.tanim or "").strip()}
         k.ipucu = {kod: ipucu_coz(ozel[kod].ipucu) for kod in k.tanim if ipucu_coz(ozel[kod].ipucu)}
         k.esik = {kod: ozel[kod].anlam_esik for kod in k.tanim if ozel[kod].anlam_esik is not None}
+        k.celisen = {kod: set(celisen_coz(t.celisen)) for kod, t in ozel.items() if t.aktif and celisen_coz(t.celisen)}
         gecerli = set(YERLESIK) | set(k.kimde)
         for x in s.scalars(select(ListeIfadesi)):
             if x.tur not in gecerli:
@@ -438,7 +462,7 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
         for t in s.scalars(select(FlagTuruKaydi).order_by(FlagTuruKaydi.olusturma)):
             out.append({"kod": t.kod, "ad": t.ad, "kisa": t.ad[:3].upper(), "kimde": t.kimde, "renk": t.renk,
                         "yerlesik": False, "aktif": t.aktif, "tanim": t.tanim, "ipucu": t.ipucu,
-                        "anlam_esik": t.anlam_esik,
+                        "anlam_esik": t.anlam_esik, "celisen": celisen_coz(t.celisen),
                         "ara": sayi.get((t.kod, "ara"), 0), "haric": sayi.get((t.kod, "haric"), 0)})
     return out
 
@@ -501,7 +525,7 @@ def ayarlari_disa_aktar(oturum_fabrikasi) -> dict:
 
     with oturum_fabrikasi() as s:
         turler = [{"kod": t.kod, "ad": t.ad, "renk": t.renk, "kimde": t.kimde, "aktif": t.aktif, "tanim": t.tanim,
-                   "ipucu": t.ipucu, "anlam_esik": t.anlam_esik}
+                   "ipucu": t.ipucu, "anlam_esik": t.anlam_esik, "celisen": celisen_coz(t.celisen)}
                   for t in s.scalars(select(FlagTuruKaydi).order_by(FlagTuruKaydi.kod))]
         listeler: dict[str, dict[str, list[str]]] = {}
         for x in s.scalars(select(ListeIfadesi).order_by(ListeIfadesi.tur, ListeIfadesi.tip, ListeIfadesi.id)):
@@ -551,7 +575,9 @@ def ayarlari_ice_aktar(oturum_fabrikasi, veri: dict, mod: str = "birlestir", ekl
         for t in turler:
             alanlar = {"ad": str(t["ad"]).strip()[:64], "renk": t.get("renk"), "kimde": t.get("kimde", "MUSTERI"),
                        "aktif": bool(t.get("aktif", True)), "tanim": t.get("tanim") or None,
-                       "ipucu": t.get("ipucu") or None, "anlam_esik": t.get("anlam_esik")}
+                       "ipucu": t.get("ipucu") or None, "anlam_esik": t.get("anlam_esik"),
+                       "celisen": ",".join(x for x in (t.get("celisen") or []) if isinstance(x, str)
+                                           and re.fullmatch(r"[A-Z][A-Z0-9_]{1,15}", x) and x != t["kod"]) or None}
             if t["kod"] in var_turler:
                 for k, v in alanlar.items():
                     setattr(var_turler[t["kod"]], k, v)

@@ -288,6 +288,14 @@ DURUM_SIKAYET2 = ["kolim eksik teslim edilmiş", "taksitim yanlış hesaplanmı�
                   "hız paketim düşürülmüş", "iade tutarım eksik yatırılmış", "teslimat notum dikkate alınmamış",
                   "servis formu yanlış doldurulmuş", "arıza kaydım kapatılmış ama sorun duruyor",
                   "tarifem sormadan yükseltilmiş", "ürünün kutusu ezik gelmiş", "kampanya indirimi eksik uygulanmış"]
+# övgü: hizmet/teknisyen/kargo kelimeleri geçen olumlu cümleler O (18.12: dörtlü model 40 övgünün 5'ini ŞİKAYET saydı)
+OVGU_OZNE = ["teknisyeniniz", "kurye arkadaş", "kurulum ekibiniz", "çağrı merkeziniz", "mağazadaki görevli",
+             "servis ekibi", "destek hattınız", "uygulamanız", "yeni modem", "fatura ekibiniz", "temsilci hanım",
+             "temsilci bey"]
+OVGU_YUKLEM = ["çok ilgiliydi", "gerçekten yardımcı oldu", "işini çok güzel yaptı", "gayet hızlıydı",
+               "çok kibar davrandı", "sorunu hemen çözdü", "her şeyi tek tek anlattı", "çok düzgün çalışıyor",
+               "eskisinden çok daha iyi", "beklediğimden iyi çıktı", "zamanında geldi", "çok sabırlıydı"]
+OVGU_SON = ["", "teşekkürler", "sağ olsun", "memnun kaldım", "elinize sağlık", "çok sevindim"]
 SIKAYET_TEHDIT2 = SIKAYET_TEHDIT + ["bakanlığa yazarım", "btk'ya şikayet ederim", "sosyal medyada paylaşırım",
                                     "tüketici derneğine giderim", "üst yönetime şikayet edeceğim"]
 
@@ -507,6 +515,10 @@ def uret(adet: int, tohum: int, surum: int = 10, v7_pay: float = 1.0) -> list[di
                 f"{r.choice(KOSUL_SIZ + OZNE_KOSUL)} {r.choice(TEHDIT_SIKAYET3 + SIKAYET_TEHDIT2)}",
                 r.choice(SONEK), "SIKAYET")
 
+    def ovgu():  # v10: hizmet/kişi övgüsü → O (şikâyet kelimeleri geçse de: "hizmet", "teknisyen", "kargo")
+        diyalog(r.choice(MEMNUN_SORU + GENEL_BAGLAM + COZUM_SORU), r.choice(["", "evet", "valla", "açıkçası"]),
+                f"{r.choice(OVGU_OZNE)} {r.choice(OVGU_YUKLEM)}", r.choice(OVGU_SON), None)
+
     def durum_sikayet2():  # v10: kısa, edilgen durum şikâyeti
         diyalog(r.choice(ACILIS_BAGLAM + GENEL_BAGLAM), r.choice(ACILIS_ONEK), r.choice(DURUM_SIKAYET2),
                 r.choice(["", "bakar mısınız", "ne olacak şimdi", "bilginiz olsun"]), "SIKAYET")
@@ -525,11 +537,11 @@ def uret(adet: int, tohum: int, surum: int = 10, v7_pay: float = 1.0) -> list[di
     if surum >= 9:  # v8'den SONRA: aynı tohumla v6–v8 kısmı birebir aynı; toplam adet × 1,74 diyalog
         paylar += [(ayrilma_istek, 0.06), (geri_gonderme, 0.04), (edilgen_bekleyen, 0.04), (kosullu_iptal2, 0.03),
                    (defolu, 0.02), (hizmet_durum, 0.02)]
-    if surum >= 10:  # v9'dan SONRA: aynı tohumla v6–v9 kısmı birebir aynı; toplam adet × 1,94 diyalog
+    if surum >= 10:  # v9'dan SONRA: aynı tohumla v6–v9 kısmı birebir aynı; toplam adet × 2,0 diyalog
         # 18.12 dörtlü ölçüm: bekleyen iade 14/22, koşullu şikâyet ve kısa durum şikâyeti kaçıyor → v8'in bekleyen
         # payları da (v9 kalıpları arasında seyrelmesin diye) yeniden eklenir
         paylar += [(bekleyen_ayrik2, 0.05), (bekleyen_ayrik, 0.03), (bekleyen_fiil, 0.02), (kosullu_sikayet2, 0.05),
-                   (durum_sikayet2, 0.05)]
+                   (durum_sikayet2, 0.05), (ovgu, 0.06)]
     for f, pay in paylar:
         for _ in range(round(adet * pay)):
             f()

@@ -25,6 +25,16 @@ def kur(b: Baglam) -> APIRouter:
     Oturum = b.Oturum
     _cagri, _turler, _flag_sayilari = b.cagri, b.turler, b.flag_sayilari
 
+    def _celisen_yaz(s, kodlar: list[str] | None, kendi: str) -> str | None:
+        """Çelişen türler: var olan türler olmalı, kendisi olamaz (422)."""
+        if not kodlar:
+            return None
+        var = _turler(s)
+        yanlis = [k for k in kodlar if k not in var or k == kendi]
+        if yanlis:
+            raise HTTPException(422, f"çelişen tür olarak kullanılamaz: {', '.join(yanlis)}")
+        return ",".join(dict.fromkeys(kodlar))
+
     # -------------------------------------------------------------- kelime listeleri ve özel flag türleri
     # Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler.py).
     # Okuma herkese açık; yazma yalnız yönetici (yetki.py: kalite rolü bu uçlara yazamaz).
@@ -41,7 +51,7 @@ def kur(b: Baglam) -> APIRouter:
                 kod, n = f"{tur_kodu(istek.ad)[:13]}_{n}", n + 1
             s.add(FlagTuruKaydi(kod=kod, ad=istek.ad.strip(), renk=istek.renk, kimde=istek.kimde,
                                 tanim=(istek.tanim or "").strip() or None, ipucu=ipucu_yaz(istek.ipucu),
-                                anlam_esik=istek.anlam_esik,
+                                anlam_esik=istek.anlam_esik, celisen=_celisen_yaz(s, istek.celisen, kod),
                                 olusturan=aktif_kullanici.get()))
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
@@ -64,6 +74,8 @@ def kur(b: Baglam) -> APIRouter:
                 t.ipucu = ipucu_yaz(istek.ipucu)
             if istek.anlam_esik is not None:
                 t.anlam_esik = istek.anlam_esik or None  # 0 → genel eşik
+            if istek.celisen is not None:
+                t.celisen = _celisen_yaz(s, istek.celisen, kod)
             s.commit()
         return next(t for t in tur_listesi(Oturum) if t["kod"] == kod)
 

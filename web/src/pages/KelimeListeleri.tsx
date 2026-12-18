@@ -4,6 +4,7 @@ import {
   type AnlamOnizleme, type AnlamOrnegi, type CumleDeneme, type IpucuKapsam, type AramaSonucu, type ListeIfadesi, type Onizleme, type TurBilgisi, type UygulamaDurumu,
 } from '../api'
 import { bilgi, OZEL_RENKLER, sureYaz } from '../lib/flagler'
+import { Yardim } from '../lib/bildirim'
 
 const KIMDE_AD: Record<TurBilgisi['kimde'], string> = {
   MUSTERI: 'Müşteri sözünde', TEMSILCI: 'Temsilci sözünde', HEPSI: 'Müşteri ve temsilcide',
@@ -155,6 +156,32 @@ export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false 
               </div>
             )}
           </div>
+
+          {!tur.yerlesik && (
+            <div className="celisen" role="group" aria-label="Çelişen türler">
+              <span className="alan-baslik">Aynı sözde şunlar varsa flag'leme
+                <Yardim>
+                  Örnek: <b>Teşekkür</b> için <b>Şikâyet</b> seçilirse “çok teşekkürler, üç gündür internetim yok” gibi
+                  alaycı cümleler Teşekkür sayılmaz. Ölçümde alaycı teşekkürlerin çoğunda model ayrıca Şikâyet buluyor.
+                </Yardim>
+              </span>
+              <div className="celisen-secenekler">
+                {turler.filter((t) => t.kod !== tur.kod).map((t) => {
+                  const secili = (tur.celisen ?? []).includes(t.kod)
+                  return (
+                    <label key={t.kod} className={`celisen-secenek${secili ? ' secili' : ''}`}
+                      style={{ '--renk': renkOf(t) } as React.CSSProperties}>
+                      <input type="checkbox" checked={secili} disabled={mesgul}
+                        onChange={() => yap(() => turGuncelle(tur.kod, {
+                          celisen: secili ? (tur.celisen ?? []).filter((k) => k !== t.kod) : [...(tur.celisen ?? []), t.kod],
+                        }), true)} />
+                      {t.ad}
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {!tur.yerlesik && (
             <AnlamTanimi key={tur.kod} kod={tur.kod} tanim={tur.tanim ?? ''} ipucu={tur.ipucu ?? ''}

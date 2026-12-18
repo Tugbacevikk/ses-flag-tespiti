@@ -130,6 +130,9 @@ class FlagTuruKaydi(Taban):
     ipucu: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # türe özel anlam eşiği (boşsa ANLAM_ESIK); önizlemede eşik dağılımına bakılarak seçilir
     anlam_esik: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # çelişen türler (virgülle kod): aynı konuşma sırasında bunlardan biri varsa bu türün flag'i konmaz
+    # (Teşekkür + Şikâyet = alaycı teşekkür; 18.12 ölçümü)
+    celisen: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class ListeIfadesi(Taban):

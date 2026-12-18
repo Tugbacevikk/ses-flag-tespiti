@@ -22,6 +22,7 @@ class TurIstegi(BaseModel):
     tanim: str | None = Field(None, max_length=300, description="anlamdan bul için Türkçe tanım (isteğe bağlı)")
     ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle (isteğe bağlı)")
     anlam_esik: float | None = Field(None, ge=0.3, le=0.99, description="türe özel anlam eşiği (boşsa genel)")
+    celisen: list[str] | None = Field(None, max_length=10, description="çelişen tür kodları (aynı sözde varsa flag yok)")
 
 
 class TurGuncelleme(BaseModel):
@@ -32,6 +33,7 @@ class TurGuncelleme(BaseModel):
     tanim: str | None = Field(None, max_length=300, description="boş metin tanımı kaldırır")
     ipucu: str | None = Field(None, max_length=500, description="ipucu kelimeleri, virgülle; boş metin kaldırır")
     anlam_esik: float | None = Field(None, ge=0, le=0.99, description="türe özel anlam eşiği; 0 genel eşiğe döndürür")
+    celisen: list[str] | None = Field(None, max_length=10, description="çelişen tür kodları; boş liste kaldırır")
 
 
 class AnlamOnizleIstegi(BaseModel):

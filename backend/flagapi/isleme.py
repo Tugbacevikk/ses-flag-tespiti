@@ -491,6 +491,11 @@ class Isleyici:
                     et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]
                 for i in range(ara[0], ara[1] + 1):
                     kel[i]["kaynak"], kel[i]["guven"] = "anlam", p
+            if katman.celisen:  # çelişen tür kuralı: ör. Teşekkür + Şikâyet aynı sözde → alaycı, Teşekkür kalkar
+                et, kalkan = katman.celiskiyi_kaldir(et, lambda e: _gorunur(e, turler))
+                for i in kalkan:
+                    kel[i]["celiski"] = kel[i].pop("kaynak", None) or "model"  # hata analizi: neyin kaldırıldığı
+                    kel[i].pop("guven", None)
             for k, e in zip(kel, et):
                 # anons sözleri flag sayılmaz. Modelin ham çıktısı hata analizi için "model_etiket"te kalır.
                 k["etiket"] = e if _gorunur(e, turler) else "O"

@@ -225,6 +225,20 @@ def main() -> None:
     yaz(satir(f"**liste + anlam ≥ {a.esik}{' + ipucu' if ipucu else ''} (çalışan sistem)**", sayim(birlikte)))
     birlikte2 = {g: [li or p >= a.esik for li, p in zip(liste[g], P[g])] for g in GRUPLAR}
     yaz(satir(f"liste + anlam ≥ {a.esik} (ipucusuz)", sayim(birlikte2)))
+    celiski = None
+    if a.flag_model:  # çelişen tür kuralı: aynı sözde modelin Şikâyet/Küfür flag'i varsa Teşekkür konmaz
+        from olumsuzluk import filtrele
+        from tahmin import model_ac
+
+        fm = model_ac(a.flag_model, onnx="model-int8.onnx")
+        etiketler = fm.etiketle([c.split() for c in cumleler])
+        etiketler = [filtrele(c.split(), e)[0] for c, e in zip(cumleler, etiketler)]  # çalışan sistemdeki filtre
+        celiski = gruplu([any(x.endswith(("-SIKAYET", "-KUFUR")) for x in e) for e in etiketler])
+        yaz(f"| *çelişen tür kuralı (aynı sözde model Şikâyet/Küfür buldu): " + ", ".join(
+            f"{BASLIK[g].split(' (')[0]} {sum(celiski[g])}/{len(GRUPLAR[g])}" for g in GRUPLAR) + "* |||||||||")
+        for esik in (0.8, 0.85, 0.9):
+            yaz(satir(f"**liste + anlam ≥ {esik} (ipucusuz) + çelişen tür**", sayim(
+                {g: [(li or p >= esik) and not c for li, p, c in zip(liste[g], P[g], celiski[g])] for g in GRUPLAR})))
 
     yaz("\n## 2. “Hiçbiri” seçeneğinin tanımı\n")
     yaz(f"Çalışan sistemde: “{eski_hicbiri}”. Teşekkür türü için “teşekkür” kelimesi bu seçenekte durunca model "

@@ -805,3 +805,11 @@ input[type=range] { accent-color: var(--metin); }
 .arama-ipucu { margin-left: auto; }
 .arama-tablo tbody tr:focus-visible { outline: 2px solid var(--iptal); outline-offset: -2px; }
 .ipucu-ne-zaman { margin: -0.15rem 0 0.4rem; line-height: 1.45; }
+/* ---------- çelişen türler ---------- */
+.celisen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0.2rem 0 0.9rem; }
+.celisen .alan-baslik { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; }
+.celisen-secenekler { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.celisen-secenek { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.55rem; border-radius: 999px;
+  border: 1px solid var(--cizgi); font-size: 0.8rem; cursor: pointer; background: var(--yuzey); }
+.celisen-secenek input { accent-color: var(--renk); margin: 0; }
+.celisen-secenek.secili { border-color: var(--renk); background: color-mix(in srgb, var(--renk) 10%, var(--yuzey)); }

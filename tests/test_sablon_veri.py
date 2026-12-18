@@ -82,3 +82,14 @@ def test_v10_v9_kismini_degistirmez():
                for c, e in yeni)
     assert any("şikayetçi olurum" in c and e[-1].endswith("-SIKAYET") for c, e in yeni) or \
         any("şikayet" in c for c, _ in yeni)
+
+
+def test_v10_anlam_olcum_cumleleri_sablonda_yok():
+    """anlam_olc.py'nin yapay ölçüm cümleleri (teşekkür/övgü) şablon cümlelerinin içinde geçmez."""
+    from anlam_olc import GRUPLAR
+
+    uretilen = [" ".join(m["tokenler"]) for m in uret(4000, 5, surum=10)[1::2]]
+    olcum = [c for g in ("olumlu", "kalip", "alayci", "olumsuz") for c in GRUPLAR[g] if len(c.split()) >= 3]
+    assert not [c for c in olcum for u in uretilen if c in u]
+    ovgu = [m for m in uret(500, 2, surum=10)[1::2] if m["tokenler"][:2] and "teknisyeniniz" in m["tokenler"]]
+    assert ovgu and all(set(m["etiketler"]) == {"O"} for m in ovgu)
