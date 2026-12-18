@@ -4,7 +4,7 @@ girmez (KVKK: çağrı sesi dışarı gönderilmez).
 
     python src/whisper_firma_veri.py --cikti data/firma_stt                  # backend/.env'deki veritabanı
     python src/whisper_firma_veri.py --cikti data/firma_stt --ayir 0.15      # çağrıların %15'i ölçüm için ayrılır
-    python -u src/whisper_egit.py --model <birleşik whisper-tel2> --yerel data/firma_stt --adim 800 \\
+    python -u src/whisper_egit.py --model modeller/whisper-tel3 --yerel data/firma_stt --adim 800 \\
         --cikti modeller/whisper-firma --ct2
     python src/whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 \\
         --gercek data/firma_stt_olcum --gercek-ad firma          # önce / sonra (ayrılan çağrılar)
