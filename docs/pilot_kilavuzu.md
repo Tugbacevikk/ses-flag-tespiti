@@ -82,9 +82,15 @@ Karar kuralı: yeni model ayrılmış çağrılarda kelime hata oranını **en a
 düzeltilmiş satırla tekrar denenir.
 
 Başlangıç modeli: ince ayar Whisper'ın eğitilebilir (transformers) biçimini ister; çalışma paketindeki
-`whisper-tel2-ct2` yalnız çalıştırma biçimidir. Eğitilebilir `whisper-tel2` klasörü kurulumla birlikte ayrıca
-verilir (eğitimin çıktısı, ~1,6 GB). Yoksa `--model openai/whisper-large-v3-turbo` ile başlanır; bu durumda
-telefon sesine önceki ince ayarın kazancı da firma verisinden yeniden öğrenilmeli (daha çok düzeltilmiş satır gerekir).
+`whisper-tel2-ct2` yalnız çalıştırma biçimidir.
+- Eğitilebilir `whisper-tel2` klasörü (`model.safetensors` ile) varsa yukarıdaki komut onunla çalışır.
+- Yoksa temel Whisper'dan başlanır ve telefon sesine alışma kazancı aynı eğitimde herkese açık gerçek konuşmayla
+  (YODAS, CC BY 3.0; whisper-tel2 de böyle eğitildi) yeniden kazanılır:
+
+      python -u src/whisper_egit.py --model openai/whisper-large-v3-turbo --yodas-paket 4 \
+          --yerel data/firma_stt --adim 2000 --cikti modeller/whisper-firma --ct2
+
+  Önce/sonra karşılaştırması yine çalışan `whisper-tel2-ct2` ile yapılır (aynı karar kuralı).
 
 İlk ölçüm (4. adım) ile iyileştirme sonrası ölçüm aynı tabloda raporlanır: pilotun ikinci çıktısı budur.
 
