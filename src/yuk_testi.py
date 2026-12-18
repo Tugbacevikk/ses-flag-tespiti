@@ -84,6 +84,9 @@ def main() -> None:
     ap.add_argument("--api", default="http://localhost:8001")
     ap.add_argument("--adet", type=int, default=40, help="toplam yüklenecek çağrı")
     ap.add_argument("--esz", type=int, default=8, help="aynı anda yükleyen istemci")
+    ap.add_argument("--tohum", type=int, default=0,
+                    help="eklenen gürültünün tohumu: aynı klasörü ikinci kez ölçerken farklı verin (yoksa backend "
+                         "aynı dosyayı 'daha önce işlendi' diye atlar)")
     ap.add_argument("--arayuz", action="store_true", help="yük sırasında arayüz uçlarının cevap süresini de ölç")
     a = ap.parse_args()
 
@@ -94,7 +97,8 @@ def main() -> None:
     c = httpx.Client(base_url=a.api, timeout=600, headers=basliklar)
     print("sistem:", c.get("/api/saglik").json())
     print(f"{a.adet} çağrı hazırlanıyor ({len(dosyalar)} farklı dosyadan)...")
-    yukler = [(f"yuk_{i:04d}_{dosyalar[i % len(dosyalar)].name}", _degistir(dosyalar[i % len(dosyalar)], i))
+    yukler = [(f"yuk_{a.tohum}_{i:04d}_{dosyalar[i % len(dosyalar)].name}",
+               _degistir(dosyalar[i % len(dosyalar)], a.tohum * 100_000 + i))
               for i in range(a.adet)]
 
     def bir_cagri(ad_veri):
