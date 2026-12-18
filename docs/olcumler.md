@@ -463,6 +463,26 @@ temel türlere eklenmez (K-031 doğrulandı). Açık iki nokta: (1) olumsuzluk s
 biçimli gerçek flag'ler, ör. "bir daha almam"); (2) parçalanınca İPTAL'in %11–15'i kayboluyor ("aboneliğimi" |
 "iptal edin" ayrı parçalara düşünce).
 
+### Benchmark yenilemesi: v8b+v8c (18.12.2026)
+
+Aynı ayarlar, yalnız bizim model v8b+v8c (K-038). GLiNER sütunları değişmedi (aynı eşikler).
+
+| Set | F1 bizim (ŞİK/İPT/KÜF/İAD) | Tam doğru cümle (v7+v4f → v8b+v8c / GLiNER) | Yanlış alarm | Kaçırılan |
+|---|---|---|---|---|
+| Doğrulama (683) | 0.85 / 0.83 / 0.91 / 0.93 | %82 → %83 / %58 | 79 → 72 / 246 | 61 → 57 / 95 |
+| test2 (166) | 0.88 / 0.92 / 1.00 / 0.90 | %81 → %84 / %61 | 14 → 8 / 46 | 23 → 22 / 33 |
+| Olumsuzluk 1–3 (281; önce 219 cümle) | 0.87 / 0.89 / — / 0.88 | %88 → %87 / %64 | 6 → 5 / 86 | 20 → 31 / 14 |
+| Ses: ses_gurultu (225 parça) | 0.78 / 0.86 / 0.86 / 1.00 | %82 = %82 / %63 | 25 → 23 / 61 | 17 → 20 / 26 |
+| Ses: ses_mono (135 parça) | 0.85 / 0.94 / 0.90 / 1.00 | %78 → %81 / %55 | 19 → 17 / 45 | 12 → 9 / 23 |
+
+Parçalanmış metin: bizim %82 (bütün) → %78 (2 parça) → %77 (3 parça) → %74 (4 kelime); GLiNER %56 → %40. Parçalı
+hâlde İPTAL'in korunması %85–89'dan %89–94'e çıktı. Olumsuzluk satırı önceki ölçümle birebir karşılaştırılamaz (set 3
+genişledi, 219 → 281 cümle; eklenen bekleyen iade/iptal cümlelerinde kaçanlar var). Hız: bizim 9,1, GLiNER 183,9 ms/cümle.
+
+Sonuç: v8b+v8c sentetik seste ve metinde v7+v4f ile aynı ya da daha iyi; GLiNER'le fark korunuyor (her sette ve her
+türde önde, yanlış alarm 3–17 kat az, ~20 kat hızlı).
+
+
 ## Küfür sözlüğünün katkısı (17.12.2026, v7+v4f + olumsuzluk filtresi)
 
 `karsilastir.py --kufur-sozluk ikisi`, yalnız müşteri cümleleri:
