@@ -58,6 +58,13 @@ ALANLAR: dict[str, Alan] = {
         "Ses tanıma şüphe sınırı", "Ses tanımanın bu değerin altında emin olduğu kelimelerin altı çizilir: "
         "dinleyip kontrol edilmesi gerekir.", "oran", "Ses tanıma",
         0.1, 0.9, 0.05, "Yükseltirseniz daha çok kelime şüpheli görünür.", "Arayüzde hemen geçerli."),
+    "temsilci_kanali_atla": Alan(
+        "Stereo kayıtta yalnız müşteriyi yazıya çevir", "Temsilci kanalı yazıya çevrilmez; işlemcide saatte işlenen "
+        "çağrı yaklaşık iki katına çıkar. Bedeli: temsilcinin küfrü ve temsilcide aranan özel türler bulunmaz, "
+        "transkriptte temsilci satırları görünmez.", "acik_kapali", "Kapasite",
+        ipucu="Ekran kartı yoksa ve çağrı sayısı yetişmiyorsa açın. Mono kayıtları etkilemez (orada konuşmacılar sesten "
+              "ayrılır).",
+        etki="Bundan sonra analiz edilen çağrılarda geçerli."),
     "ses_sakla": Alan(
         "Ses dosyalarını sakla", "Kapalıyken analiz bitince ses dosyası silinir; yalnız maskelenmiş metin ve flag'ler "
         "kalır. Açıkken arayüzde ses dinlenebilir.", "acik_kapali", "Veri saklama",

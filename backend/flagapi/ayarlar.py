@@ -114,6 +114,10 @@ class Ayarlar:
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,
     # yalnız sonuç (maskeli metin, flag'ler) veritabanında kalır. Arayüzde ses oynatmak için SES_SAKLA=evet.
+    # Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide kapasite ~2 kat; temsilcide küfür ve temsilcide
+    # aranan özel türler bulunmaz). Canlı ayar; varsayılan kapalı.
+    temsilci_kanali_atla: bool = field(
+        default_factory=lambda: os.getenv("TEMSILCI_KANALI_ATLA", "0").lower() in ("1", "evet", "true", "yes"))
     ses_sakla: bool = field(default_factory=lambda: os.getenv("SES_SAKLA", "hayir").lower() in ("1", "evet", "true", "yes"))
     # Saklama süreleri (gün; 0 = süresiz). SES_SAKLA=evet iken sesin kaç gün kalacağı; metin+flag daha uzun kalabilir.
     ses_saklama_gun: int = field(default_factory=lambda: int(os.getenv("SES_SAKLAMA_GUN", "30")))

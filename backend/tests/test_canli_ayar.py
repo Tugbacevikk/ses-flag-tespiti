@@ -45,3 +45,22 @@ def test_canli_ayar_yalniz_yonetici_degistirir(istemci):
         assert c.put("/api/sistem-ayarlari", json={"dusuk_guven": 0.8}, headers=okur).status_code == 403
         assert c.put("/api/sistem-ayarlari", json={"dusuk_guven": 0.8},
                      headers={"X-API-Key": "yonetici-anahtar"}).status_code == 200
+
+
+def test_temsilci_kanali_atla(istemci):
+    """Açıkken stereo kayıtta temsilci kanalı yazıya çevrilmez (kapasite); kapalıyken iki kanal da çevrilir."""
+    from test_api import bekle, ses_uret
+
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])  # kanal 0 müşteri, kanal 1 temsilci
+    with istemci() as c:
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        kisiler = {s["konusmaci"] for s in c.get(f"/api/calls/{r['cagri_id']}/transcript").json()["siralar"]}
+        assert kisiler == {"MUSTERI", "TEMSILCI"}
+        assert c.put("/api/sistem-ayarlari", json={"temsilci_kanali_atla": True}).status_code == 200
+        wav2 = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)], sure=12.5)  # farklı dosya (özet)
+        r2 = c.post("/api/calls", files={"dosya": ("b.wav", wav2)}).json()
+        is2 = bekle(c, r2["is_id"])
+        assert is2["durum"] == "bitti" and is2["sureler"]["atlanan_kanal"] == [1]
+        kisiler2 = {s["konusmaci"] for s in c.get(f"/api/calls/{r2['cagri_id']}/transcript").json()["siralar"]}
+        assert kisiler2 == {"MUSTERI"}

@@ -10,11 +10,10 @@ Arayüzün kullanımı: [kullanici_kilavuzu.md](kullanici_kilavuzu.md).
 | İşlemci | 4 çekirdek | 8+ çekirdek (ses → metin işlemciyi kullanır) |
 | Bellek | 8 GB | 16 GB (anlamdan bul açıksa +2 GB) |
 | Disk | 20 GB + kayıtlar | SSD; ses saklanacaksa günlük kayıt hacmi × saklama günü |
-| Ekran kartı | gerekmez | — |
+| Ekran kartı | gerekmez | NVIDIA (CUDA 12), 4 GB+: ses → metin ~8–10 kat hızlı |
 | Yazılım | Docker 24+ ve Docker Compose (Windows: Docker Desktop) | |
 
-Hız (işlemci, i5-11400H): 8 dakikalık bir çağrı ~1–2 dakikada biter; saatte işlenen çağrı işçi sayısıyla artar
-(bkz. 6. Ölçekleme).
+Hız ve kapasite için bkz. 6. Ölçekleme (ölçülmüş kapasite tablosu ve hesap).
 
 ## 2. Kurulum
 
@@ -109,6 +108,30 @@ docker compose up -d --scale isci=4 --scale isci-hafif=1
 
 Ses işçisi başına çekirdek: `WHISPER_IS_PARCACIGI` (örn. 16 çekirdek, 4 işçi → 4). Kuyruk durumu:
 `python -m flagapi.kontrol` ("Kuyruk" satırı) ya da Grafana. Yük ölçümü: `python src/yuk_testi.py <klasör> --arayuz`.
+
+### Kapasite (ölçülmüş, 18.12.2026)
+
+Sürenin ~%98'i ses → metin (Whisper); flag modeli ve anlamdan bul ses dakikası başına 1 sn'nin altında. Kapasite
+bu yüzden yalnız ses → metne ayrılan işlemci / ekran kartıyla belirlenir. RTF = işlem süresi / ses süresi.
+
+| Donanım (tek makine) | Kayıt | RTF | Saatte işlenen ses | Saatte çağrı (1 dk'lık) |
+|---|---|---|---|---|
+| İşlemci 6 çekirdek (i5-11400H), 1 işçi | stereo | 0,45 | ~1,9 saat | ~113 |
+| İşlemci 6 çekirdek, 1 işçi | mono (konuşmacı ayırmalı) | 0,54 | ~1,8 saat | ~102 |
+| İşlemci 6 çekirdek, 4 çağrı aynı anda | stereo | 0,96 / çağrı | ~2,1 saat | ~127 |
+| Ekran kartı (RTX 3050 Ti dizüstü) | stereo | 0,06–0,07 | ~14 saat | — |
+
+- Aynı makinede aynı anda daha çok çağrı işlemek işlemcide az kazandırır (Whisper bütün çekirdekleri kullanıyor);
+  kapasite **çekirdek sayısıyla** artar. Kabaca: işlemcide çekirdek başına saatte ~0,3 saat ses.
+- **Stereo kayıtta yalnız müşteri:** Sistem sayfasındaki "Stereo kayıtta yalnız müşteriyi yazıya çevir" ayarı
+  (`TEMSILCI_KANALI_ATLA`) temsilci kanalını atlar; ses → metin süresi yaklaşık yarıya iner. Bedeli: temsilcinin
+  küfrü ve temsilcide aranan özel türler bulunmaz.
+- Hesap: günlük ses saati = günlük çağrı × ortalama dakika / 60. Gereken makine = günlük ses saati ÷ (makinenin
+  saatte işlediği ses × günlük çalışma saati). Örnek: günde 2000 çağrı × 3 dk = 100 saat ses; 6 çekirdekli işlemci
+  (~2 saat/saat) 24 saat çalışırsa ~48 saat işler → **3 makine** (ya da 12+ çekirdekli 2 makine); tek ekran kartlı
+  makine ~14 saat/saat → **1 makine** (~7 saatte biter).
+- Kendi donanımınızda ölçmek için: `python src/yuk_testi.py <ses klasörü> --adet 20 --esz 1` (aşama süreleri ve
+  "bir işçi saatte ~N saat ses işler" satırı).
 
 ## 7. Yedek ve geri yükleme
 

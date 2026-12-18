@@ -591,6 +591,10 @@ class Isleyici:
                         for i in range(ses.shape[0])]
         else:
             kanallar = [(None, self.a.mono_rol, ses.mean(axis=0))]
+        atlanan = None
+        if stereo and getattr(self.a, "temsilci_kanali_atla", False) and any(k[1] != "TEMSILCI" for k in kanallar):
+            atlanan = [k[0] for k in kanallar if k[1] == "TEMSILCI"]
+            kanallar = [k for k in kanallar if k[1] != "TEMSILCI"]  # kapasite: yalnız müşteri yazıya çevrilir
         t1 = time.perf_counter()
 
         # her kanalda konuşma bölütleri → STT; bölüt = konuşma sırası
@@ -613,6 +617,8 @@ class Isleyici:
         sureler = {"okuma_sn": round(t1 - t0, 3), "stt_sn": round(t2 - t1, 3),
                    "konusmaci_ayirma_sn": self._yerel.ayirma_sn, "toplam_sn": round(t2 - t0, 3),
                    "stereo": stereo, "konusmaci_ayirma": ayrildi, "maskelenen_kelime": maskelenen}
+        if atlanan:
+            sureler["atlanan_kanal"] = atlanan
         if self._yerel.temsilci:
             sureler["temsilci_ses"] = self._yerel.temsilci
         return ham, sure, kanal_sayisi, sureler
