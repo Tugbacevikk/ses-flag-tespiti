@@ -179,6 +179,22 @@
         "tokenizer_config.json"
       ],
       "etiket": "modeller-v5"
+    },
+    {
+      "ad": "whisper-tel2",
+      "dosya": "whisper-tel2.zip",
+      "boyut": 1621764614,
+      "sha256": "2b897838bc64a34a879415e6a060357df026ab70f9d620dadce341f16d55fa78",
+      "icerik": [
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "processor_config.json",
+        "tokenizer_config.json",
+        "tokenizer.json"
+      ],
+      "etiket": "modeller-v5",
+      "varsayilan": false
     }
   ]
 }
