@@ -20,6 +20,7 @@ import sqlite3
 import struct
 import sys
 import tempfile
+from contextlib import closing
 from collections import Counter
 from pathlib import Path
 
@@ -228,19 +229,19 @@ def _sutunlar(b: sqlite3.Connection, tablo: str) -> list[tuple[str, bool]]:
 
 def kurtar(kaynak: Path, cikti: Path) -> dict:
     if cikti.exists():
-        raise SystemExit(f"{cikti} zaten var; üzerine yazılmaz")
-    with tempfile.TemporaryDirectory() as gecici:
+        raise SystemExit(f"{cikti} zaten var; üzerine yazılmaz (önceki yarım deneme ise silip yeniden çalıştırın)")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
         # kaynağın (WAL dahil) tek dosyalık kopyası: WAL'daki sayfalar da ana dosyaya geçsin, kaynak hiç yazılmasın
         tek = Path(gecici) / "tek.db"
         for ek in ("", "-wal", "-shm"):
             if Path(str(kaynak) + ek).exists():
                 shutil.copy2(str(kaynak) + ek, str(tek) + ek)
-        with sqlite3.connect(tek) as b:
+        with closing(sqlite3.connect(tek)) as b:
             b.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             b.execute("PRAGMA journal_mode=DELETE")
         shutil.copy2(tek, cikti)
         hucreler = list(sayfalardaki_satirlar(tek))
-        with sqlite3.connect(tek) as b:
+        with closing(sqlite3.connect(tek)) as b:
             idler = {r[0] for r in b.execute("SELECT id FROM cagrilar")}
             yapilar = {t: _sutunlar(b, t) for t in TABLOLAR}
         # cagri_id ikinci sütun; öncesi: INTEGER PRIMARY KEY (kayıtta 0 bayt) ya da 32 karakterlik metin kimlik
@@ -250,7 +251,7 @@ def kurtar(kaynak: Path, cikti: Path) -> dict:
     rapor: dict = {"okunan_hucre": len(hucreler), "kazilan": len(kazilan)}
     DOGAL = {"siralar": ("cagri_id", "no"), "flagler": ("cagri_id", "sira_no", "kelime_bas", "kelime_bit", "tur"),
              "incelemeler": ("cagri_id", "karar", "sira_no", "kelime_bas", "kelime_bit", "zaman"), "isler": ("id",)}
-    with sqlite3.connect(cikti) as cb:
+    with closing(sqlite3.connect(cikti)) as cb:
         cb.execute("PRAGMA foreign_keys=OFF")
         cagrilar = {r[0] for r in cb.execute("SELECT id FROM cagrilar")}
         for tablo in TABLOLAR:
