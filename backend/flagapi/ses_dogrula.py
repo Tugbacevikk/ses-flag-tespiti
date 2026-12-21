@@ -98,6 +98,8 @@ def dogrula(yol: str, uz: str, max_sn: float) -> SesBilgisi | None:
     except Exception:  # noqa: BLE001 — soundfile'ın açmadığı biçim (mp3, m4a, amr...)
         bilgi = _ffprobe(yol)
     if bilgi is None:
+        if shutil.which("ffmpeg") is None:  # soundfile açamadı, ffmpeg de yok: bu dosya hiçbir yoldan çözülemez
+            raise DosyaHatasi(415, f"bu {uz} dosyası çözülemiyor (bozuk ya da sunucuda ffmpeg kurulu değil)")
         return None
     if not EN_AZ_SR <= bilgi.sr <= EN_COK_SR:
         raise DosyaHatasi(422, f"örnekleme hızı desteklenmiyor: {bilgi.sr} Hz ({EN_AZ_SR}–{EN_COK_SR})")

@@ -54,7 +54,7 @@ def test_dogrula_sinirlar(tmp_path):
     # imzası doğru ama gövdesi bozuk WAV
     with pytest.raises(DosyaHatasi) as e:
         dogrula(yaz("e.wav", b"RIFF\x24\x00\x00\x00WAVE" + b"\xff" * 40), ".wav", 60)
-    assert e.value.durum == 422
+    assert e.value.durum in (415, 422)  # ffprobe varsa 422 (bozuk), ffmpeg hiç yoksa 415 (çözülemez)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg yok")
