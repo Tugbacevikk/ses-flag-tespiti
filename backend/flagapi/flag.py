@@ -1,4 +1,4 @@
-"""Flag motoru: kelime listeleri → BILOU etiketleri. src/tahmin.py'deki FlagModeli'ni sarar.
+"""Flag motoru: kelime listeleri → BILOU etiketleri. cekirdek/tahmin.py'deki FlagModeli'ni sarar.
 
 Model klasörü yoksa sistem yine çalışır, ama hiç flag üretmez ve model_surumu "yok" olarak kaydedilir
 (arayüzde bu açıkça görünür; sahte sonuç üretilmez).
@@ -7,14 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import sys
 from pathlib import Path
 from typing import Protocol
 
-from .ayarlar import KOK
-
 log = logging.getLogger(__name__)
-sys.path.insert(0, str(KOK / "src"))
 
 
 class FlagMotoru(Protocol):
@@ -42,7 +38,7 @@ class BosFlagMotoru:
 
 class ModelFlagMotoru:
     def __init__(self, klasor: str, onnx: str | None):
-        from tahmin import model_ac  # src/tahmin.py
+        from cekirdek.tahmin import model_ac
 
         parcalar = [Path(x) for x in klasor.split("+")]  # "a+b": iki modelin olasılık ortalaması (topluluk)
         if onnx and not all((k / onnx).exists() for k in parcalar):
@@ -59,7 +55,7 @@ class ModelFlagMotoru:
         """baglamlar: her sıradan ÖNCEKİ sıranın kelimeleri (bağlamlı model kullanır; diğerleri yok sayar)."""
         if not self.model.baglam_kelime:
             return pencereli_etiketle(lambda c, b: self.model.etiketle(c), cumleler)
-        from baglam import normal_kelimeler
+        from cekirdek.baglam import normal_kelimeler
 
         b = [normal_kelimeler(x, self.model.baglam_kelime) for x in (baglamlar or [[] for _ in cumleler])]
         # bağlam ~15 kelime yer kaplar: pencere daralır ki 128 alt-kelimeye sığsın
@@ -80,7 +76,7 @@ class ModelFlagMotoru:
         return out
 
     def etiketle_guvenli(self, cumleler, baglamlar=None):
-        from baglam import normal_kelimeler
+        from cekirdek.baglam import normal_kelimeler
 
         if self.model.baglam_kelime:
             b = [normal_kelimeler(x, self.model.baglam_kelime) for x in (baglamlar or [[] for _ in cumleler])]

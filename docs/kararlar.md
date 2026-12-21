@@ -478,3 +478,23 @@ Dış gözden geçirmedeki SaaS planından tek firmalı, kendi sunucusunda çal�
 - **CI güvenlik işi:** pip-audit (backend + eğitim), npm audit (yalnız üretim, yüksek ve üstü), gitleaks.
   21.12 yerel tarama: Python ve web bağımlılıklarında bilinen açık yok.
 - **Kaynak ölçümü:** `yuk_testi.py --kaynak` (RAM, işlemci, bellek artışı) ve `--uzunluk DK` (1/5/15/30 dk çağrı).
+
+## K-046 Kod yapısı: çalışan sistem araştırma betiklerinden ayrıldı (21.12.2026)
+
+Tarama bulguları ve yapılanlar:
+- **backend `src/`'ye bağımlıydı:** `flag.py` ve `isleme.py` `sys.path`'e `src/` ekleyip 8 modül alıyordu (bilou, tahmin,
+  toparla, baglam, stt_bicimi, olumsuzluk, rol_modeli, konusmaci_metin); Docker imajı bu yüzden 68 betiğin hepsini
+  taşıyordu. Bu 8 modül `backend/cekirdek/` paketine taşındı (göreli içe aktarmalar, `sys.path` hilesi yok). İmaj
+  artık yalnız `flagapi` + `cekirdek` içerir. `src/` aynı adlı ince yönlendiriciler tutar (`sys.modules` ile gerçek
+  modülü verir), 60+ betik ve testler değişmeden çalışır. `test_katmanlar.py`: flagapi/cekirdek `src/` modülü içe
+  aktarmaz, cekirdek flagapi'ye bağımlı değildir, backend yalnız kendi klasörüyle açılır.
+- **Rotalar:** 404 satırlık `cagrilar.py` ikiye bölündü: `cagrilar.py` (yükleme, liste, transkript, ses, silme, iş
+  durumu) ve `duzeltmeler.py` (konuşmacı/rol, satır, metin, flag düzeltme, inceleme, yeniden flag'leme). Transkript
+  oluşturma `Baglam.transkript`'e alındı (iki router da kullanır). Uç adresleri değişmedi.
+- **Modüller arası "özel" fonksiyonlar** (`_kelimeleri_onar`, `_bilou`, `_span_tur`, `_aranir`) başka modüllerden
+  çağrılıyordu; açık adlarla yeniden adlandırıldı (`kelimeleri_onar`, `bilou_etiketleri`, `span_turu`, `aranir`).
+- **Web:** 800 satırlık `Analiz.tsx` ve 740 satırlık `KelimeListeleri.tsx` bileşen dosyalarına bölündü
+  (`pages/analiz/`, `pages/kelime-listeleri/`). Davranış aynı; tip denetimi, testler ve derleme geçiyor, lint uyarı
+  sayısı değişmedi.
+- Değiştirilmeyen (bilinçli): `isleme.py` (640 satır) tek bir hattın aşamalarıdır, testleri sıkı; teslim öncesi
+  bölmek risk/fayda açısından ertelendi. `Sonuc` bileşeni (540 satır) ortak durum paylaştığı için bölünmedi.

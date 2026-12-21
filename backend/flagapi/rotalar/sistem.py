@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select, text
 
-from ..db import Cagri, Flag, Gorev, IslemGecmisi, Is
+from ..db import Cagri, Flag, Gorev, Is, IslemGecmisi
 from ..gorevler import gorev_ozet
 from ..olcum import metin as metrik_metni
 from ..yetki import aktif_kullanici

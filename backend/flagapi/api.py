@@ -44,13 +44,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from .ayarlar import Ayarlar
-from .db import Gorev, IslemGecmisi, Is, baglan
+from .db import Gorev, Is, IslemGecmisi, baglan
 from .flag import FlagMotoru, flag_motoru_kur
 from .gorevler import Gorevci
 from .isleme import Isleyici
 from .kuyruk import RedisKuyruk, ThreadKuyruk
 from .olcum import IstekSayaci
-from .rotalar import Baglam, arama, cagrilar, listeler, sistem, veri
+from .rotalar import Baglam, arama, cagrilar, duzeltmeler, listeler, sistem, veri
 from .saklama import zamanlayici_baslat
 from .stt import Stt, stt_kur
 from .yetki import IstekSiniri, aktif_kullanici, bul, izinli, kullanici_listesi
@@ -188,7 +188,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
     app.state.ayarlar, app.state.oturum, app.state.kuyruk, app.state.isleyici = a, Oturum, kuyruk, isleyici
 
     b = Baglam(a=a, Oturum=Oturum, kuyruk=kuyruk, isleyici=isleyici, sayac=sayac, kullanicilar=kullanicilar)
-    for modul in (cagrilar, arama, listeler, veri, sistem):
+    for modul in (cagrilar, duzeltmeler, arama, listeler, veri, sistem):
         app.include_router(modul.kur(b))
     return app
 

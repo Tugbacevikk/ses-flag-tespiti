@@ -167,7 +167,7 @@ def main() -> None:
     yaz(f"- Kelime listesi: {', '.join(LISTE)}")
     yaz(f"- İpucu: {ipucu or 'yok'} (listedeki {ipucu_kapsami(ipucu, LISTE) if ipucu else '-'}/{len(LISTE)} ifadeye uyuyor)")
     yaz(f"- GLiNER: {a.gliner} · işlemci, {torch.get_num_threads()} iş parçacığı · yöntem ayri")
-    yaz(f"- Yapay cümleler: " + ", ".join(f"{BASLIK[g]} {len(v)}" for g, v in GRUPLAR.items()) + "\n")
+    yaz("- Yapay cümleler: " + ", ".join(f"{BASLIK[g]} {len(v)}" for g, v in GRUPLAR.items()) + "\n")
 
     # 1) yalnız kelime listesi
     liste = {g: [liste_bulur(c) for c in GRUPLAR[g]] for g in GRUPLAR}
@@ -234,7 +234,7 @@ def main() -> None:
         etiketler = fm.etiketle([c.split() for c in cumleler])
         etiketler = [filtrele(c.split(), e)[0] for c, e in zip(cumleler, etiketler)]  # çalışan sistemdeki filtre
         celiski = gruplu([any(x.endswith(("-SIKAYET", "-KUFUR")) for x in e) for e in etiketler])
-        yaz(f"| *çelişen tür kuralı (aynı sözde model Şikâyet/Küfür buldu): " + ", ".join(
+        yaz("| *çelişen tür kuralı (aynı sözde model Şikâyet/Küfür buldu): " + ", ".join(
             f"{BASLIK[g].split(' (')[0]} {sum(celiski[g])}/{len(GRUPLAR[g])}" for g in GRUPLAR) + "* |||||||||")
         for esik in (0.8, 0.85, 0.9):
             yaz(satir(f"**liste + anlam ≥ {esik} (ipucusuz) + çelişen tür**", sayim(

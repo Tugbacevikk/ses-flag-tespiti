@@ -52,17 +52,17 @@ def oyarak_yerlestir(etiketler: list[str], bas: int, bit: int, tur: str) -> list
     (BILOU yeniden kurularak) sürer. Başka bir flag tamamen aralığın içinde kalacaksa (o tür bu cümlede kaybolurdu)
     None: o zaman flag yanına konur. Ör. İPTAL "başka firmaya geçeceğim iptal edin" + RAKIP "başka firmaya
     geçeceğim" → RAKIP "başka firmaya geçeceğim", İPTAL "iptal edin"."""
-    from .listeler import _bilou, _span_tur
+    from .listeler import bilou_etiketleri, span_turu
 
     def parcalar(et):
         out, i = [], 0
         while i < len(et):
-            t = _span_tur(et[i])
+            t = span_turu(et[i])
             if t is None:
                 i += 1
                 continue
             j = i
-            while j + 1 < len(et) and et[j][0] not in "LU" and _span_tur(et[j + 1]) == t:
+            while j + 1 < len(et) and et[j][0] not in "LU" and span_turu(et[j + 1]) == t:
                 j += 1
             out.append((i, j, t))
             i = j + 1
@@ -77,8 +77,8 @@ def oyarak_yerlestir(etiketler: list[str], bas: int, bit: int, tur: str) -> list
         if not kalan:
             return None
         for x, y in kalan:
-            yeni[x:y + 1] = _bilou(x, y, t)
-    yeni[bas:bit + 1] = _bilou(bas, bit, tur)
+            yeni[x:y + 1] = bilou_etiketleri(x, y, t)
+    yeni[bas:bit + 1] = bilou_etiketleri(bas, bit, tur)
     return yeni
 
 

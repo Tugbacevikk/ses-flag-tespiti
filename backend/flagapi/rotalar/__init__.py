@@ -1,6 +1,7 @@
 """API uçları, alanlara bölünmüş (her modül bir APIRouter kurar):
 
-    cagrilar.py  çağrı yükleme, transkript, düzeltme, inceleme, yeniden flag'leme, iş durumu
+    cagrilar.py     çağrı yükleme, liste, transkript, ses, silme, iş durumu
+    duzeltmeler.py  insan düzeltmeleri: konuşmacı/rol, satır böl/birleştir, metin, flag, inceleme, yeniden flag'leme
     arama.py     Flag Arama ve özet rapor
     listeler.py  özel flag türleri, kelime listeleri, listeleri uygulama, anlamdan bul önizleme
     veri.py      Veri İnceleme dosyaları
@@ -12,13 +13,14 @@ gorevler.py üzerinden kuyruğa gider ve işçide çalışır.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 from ..ayarlar import Ayarlar
-from ..db import Cagri, Flag, FlagTuruKaydi, Gorev
+from ..db import Cagri, Flag, FlagTuruKaydi, Gorev, Inceleme
 from ..gorevler import gorev_ac, gorev_bekle, gorev_ozet
 from ..listeler import YERLESIK
 from ..yetki import aktif_kullanici
@@ -65,6 +67,24 @@ class Baglam:
         if c is None:
             raise HTTPException(404, "çağrı bulunamadı")
         return c
+
+    def transkript(self, cagri_id: str) -> dict:
+        """Çağrının konuşma sıraları (düzeltilmiş metin dahil) ve yapılan düzeltmeler; analiz bitmediyse 409.
+        Transkript ucu ve düzeltme uçları (düzeltmeden sonraki hâli döndürmek için) kullanır."""
+        with self.Oturum() as s:
+            c = self.cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            return {"dosya": c.dosya_adi, "sure": c.sure or 0, "stt_motoru": c.stt_motoru,
+                    "ses_var": Path(c.yol).exists(),
+                    "model_surumu": c.model_surumu,
+                    "siralar": [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "bas": x.bas,
+                                 "bit": x.bit, "kelimeler": x.kelimeler,
+                                 **({"duzeltme": x.duzeltme} if x.duzeltme else {})} for x in c.siralar],
+                    "duzeltmeler": [{"karar": i.karar, "sira_no": i.sira_no, "kelime_bas": i.kelime_bas,
+                                     "kelime_bit": i.kelime_bit, "dogru_tur": i.dogru_tur}
+                                    for i in s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)
+                                                       .order_by(Inceleme.id))]}
 
     def flag_sayilari(self, s, cagri_ids: list[str]) -> dict[str, dict[str, int]]:
         sonuc: dict[str, dict[str, int]] = {i: {} for i in cagri_ids}

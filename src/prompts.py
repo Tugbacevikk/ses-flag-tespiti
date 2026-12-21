@@ -210,7 +210,6 @@ _ORNEKLER = [
 
 def _aralik(kelimeler: list[str], ifade: str) -> tuple[int, int]:
     """İfadenin cümledeki kelime aralığı (noktalama tokenleri atlanır)."""
-    import re as _re
 
     def a(k: str) -> str:
         return "".join(ch for ch in k.replace("I", "ı").replace("İ", "i").lower() if ch.isalnum())

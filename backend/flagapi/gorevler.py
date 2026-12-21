@@ -167,7 +167,7 @@ def anlam_onizle(Oturum, bulucu, p: dict) -> dict:
     """Kaydetmeden önce anlamdan bul denemesi: son çağrıların cümlelerinde (türün arandığı konuşmacıda, ipucuna
     uyanlarda) modeli çalıştırır; eşiği geçen cümleler, eşik altında kalan yakınlar ve eşik dağılımı.
     p: AnlamOnizleIstegi alanları (tur, tanim, ipucu, kimde, esik, en_cok_cagri, en_cok_cumle, ornek)."""
-    from .listeler import _aranir, ipucu_bul, ipucu_coz, katman_yukle, tur_kimde
+    from .listeler import aranir, ipucu_bul, ipucu_coz, katman_yukle, tur_kimde
 
     if not bulucu.acik:
         raise GorevHatasi("anlamdan bul kapalı: sunucuda ANLAM_MODELI ayarlı değil (README)")
@@ -185,7 +185,7 @@ def anlam_onizle(Oturum, bulucu, p: dict) -> dict:
         q = (select(Sira.cagri_id, Cagri.dosya_adi, Sira.konusmaci, Sira.kelimeler).join(Cagri, Cagri.id == Sira.cagri_id)
              .where(Sira.cagri_id.in_(select(son.c.id))).order_by(Cagri.olusturma.desc(), Sira.no))
         for cagri_id, dosya, konusmaci, kelimeler in s.execute(q):
-            if not kelimeler or not _aranir(kimde, konusmaci):
+            if not kelimeler or not aranir(kimde, konusmaci):
                 continue
             sayac["cumle"] += 1
             metin = [k["metin"] for k in kelimeler]

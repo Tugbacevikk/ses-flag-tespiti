@@ -1,0 +1,235 @@
+"""İnsan düzeltmeleri: konuşmacı/rol değiştirme, satır bölme/birleştirme, metin düzeltme (K-041), flag düzeltme,
+inceleme kararları ve yeniden flag'leme. Her düzeltme Inceleme olarak kaydedilir; yeniden flag'lemede tekrar uygulanır.
+Düzeltme uçları sonuçta çağrının güncel transkriptini döndürür (Baglam.transkript)."""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import delete, select
+
+from ..db import Flag, Inceleme, Sira
+from ..isleme import (
+    DUZELTME_KARARI,
+    aranan_turler,
+    duzeltme_uygula,
+    kelimeleri_onar,
+    sira_flaglari,
+)
+from ..listeler import katman_yukle
+from ..maske import maskele
+from ..semalar import DuzeltmeIstegi, IncelemeIstegi, MetinIstegi, SatirIstegi
+from ..yetki import aktif_kullanici
+from . import Baglam
+
+
+def kur(b: Baglam) -> APIRouter:
+    r = APIRouter()
+    Oturum = b.Oturum
+    _cagri, _turler, transkript = b.cagri, b.turler, b.transkript
+
+    @r.post("/api/calls/{cagri_id}/rolleri-degistir")
+    def rolleri_degistir(cagri_id: str, inceleyen: str | None = None):
+        """Bütün MÜŞTERİ satırlarını TEMSİLCİ, TEMSİLCİ satırlarını MÜŞTERİ yapar (konuşmacı ayırma rolleri ters
+        bulduysa: ör. giden aramada telefonu ilk açan müşteri). Her satır bir konuşmacı düzeltmesi olarak kaydedilir.
+        Tekrar çağrılırsa geri alır."""
+        karsi = {"MUSTERI": "TEMSILCI", "TEMSILCI": "MUSTERI"}
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            for sira in c.siralar:
+                if sira.konusmaci not in karsi:
+                    continue
+                d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler, "kanal": sira.kanal}
+                duzeltme_uygula(d, "konusmaci", rol=karsi[sira.konusmaci])
+                sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
+                s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+                for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
+                    s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
+                s.add(Inceleme(cagri_id=c.id, karar="konusmaci", dogru_tur=sira.konusmaci, sira_no=sira.no,
+                               not_="rolleri_degistir", inceleyen=inceleyen or aktif_kullanici.get()))
+            s.commit()
+        return transkript(cagri_id)
+
+    @r.post("/api/calls/{cagri_id}/satir")
+    def satir(cagri_id: str, istek: SatirIstegi):
+        """Satır düzeni: "bol" — sıra no'yu kelime_bas'tan ikiye böler (iki kişinin karıştığı satır; ikinci parça
+        aynı konuşmacıyla başlar, sonra açılır listeden değiştirilir); "birlestir" — sırayı bir öncekine ekler
+        (konuşmacı öncekinin). Sonraki sıraların numaraları, flag'leri ve incelemeleri kaydırılır."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            siralar = list(c.siralar)
+            k = next((i for i, x in enumerate(siralar) if x.no == istek.sira_no), None)
+            if k is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            sira = siralar[k]
+            incelemeler = list(s.scalars(select(Inceleme).where(Inceleme.cagri_id == c.id)))
+            if istek.islem == "bol":
+                j = istek.kelime_bas
+                if j is None or not 1 <= j < len(sira.kelimeler):
+                    raise HTTPException(422, f"bölme yeri 1..{len(sira.kelimeler) - 1} arasında olmalı")
+                for x in siralar[k + 1:]:
+                    x.no += 1
+                for i in incelemeler:
+                    if i.sira_no is not None and i.sira_no > sira.no:
+                        i.sira_no += 1
+                    elif i.sira_no == sira.no and i.kelime_bas is not None and i.kelime_bas >= j:
+                        i.sira_no = sira.no + 1
+                        i.kelime_bas -= j
+                        i.kelime_bit = None if i.kelime_bit is None else i.kelime_bit - j
+                kel = sira.kelimeler
+                yeni = Sira(cagri_id=c.id, no=sira.no + 1, konusmaci=sira.konusmaci, kanal=sira.kanal,
+                            bas=kel[j]["bas"], bit=sira.bit, kelimeler=kelimeleri_onar(kel[j:]))
+                sira.kelimeler, sira.bit = kelimeleri_onar(kel[:j]), kel[j - 1]["bit"]
+                c.siralar.append(yeni)
+                degisen = [sira, yeni]
+            else:
+                if k == 0:
+                    raise HTTPException(422, "ilk satır bir öncekiyle birleştirilemez")
+                once = siralar[k - 1]
+                n = len(once.kelimeler)
+                for i in incelemeler:
+                    if i.sira_no == sira.no:
+                        i.sira_no = once.no
+                        i.kelime_bas = None if i.kelime_bas is None else i.kelime_bas + n
+                        i.kelime_bit = None if i.kelime_bit is None else i.kelime_bit + n
+                    elif i.sira_no is not None and i.sira_no > sira.no:
+                        i.sira_no -= 1
+                once.kelimeler = kelimeleri_onar(once.kelimeler + sira.kelimeler)
+                once.bit = max(once.bit, sira.bit)
+                c.siralar.remove(sira)
+                s.delete(sira)
+                for x in siralar[k + 1:]:
+                    x.no -= 1
+                degisen = [once]
+            s.flush()
+            # flag'ler sıra numarasına bağlı: hepsini yeni düzene göre yeniden kur
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id))
+            for x in c.siralar:
+                for f in sira_flaglari(x.no, x.konusmaci, x.kelimeler, x.kanal):
+                    s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
+            s.add(Inceleme(cagri_id=c.id, karar="bolme" if istek.islem == "bol" else "birlesme",
+                           sira_no=degisen[0].no, kelime_bas=istek.kelime_bas, inceleyen=istek.inceleyen or aktif_kullanici.get()))
+            s.commit()
+        return transkript(cagri_id)
+
+    @r.post("/api/calls/{cagri_id}/metin")
+    def metin_duzelt(cagri_id: str, istek: MetinIstegi):
+        """Ses tanımanın yanlış yazdığı sırayı düzelt (K-041). Metin kaydedilmeden önce maskelenir (kişisel veri).
+        Kelime sayısı aynıysa kelimeler yerinde düzelir ve o sıranın flag'leri yeni metinle yeniden kurulur; değilse
+        düzeltme sıranın yanında saklanır (firma içi Whisper eğitiminin verisi). Boş metin ya da ses tanımanın
+        yazdığının aynısı düzeltmeyi geri alır."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            sira = next((x for x in c.siralar if x.no == istek.sira_no), None)
+            if sira is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            stt = (sira.duzeltme or {}).get("stt") or " ".join(k["metin"] for k in sira.kelimeler)
+            yeni_k = [{"metin": w} for w in istek.metin.split()]
+            maskele(yeni_k)
+            yeni = " ".join(k["metin"] for k in yeni_k)
+            kelimeler = [dict(k) for k in sira.kelimeler]
+            hedef = yeni.split() if yeni else stt.split()  # geri alınca ses tanımanın metni geri gelir
+            if len(hedef) == len(kelimeler):
+                for k, w in zip(kelimeler, hedef):
+                    k["metin"] = w
+                sira.kelimeler = kelimeler
+            geri = not yeni or yeni == stt
+            sira.duzeltme = None if geri else {"metin": yeni, "stt": stt, "zaman": datetime.now(UTC).isoformat(timespec="seconds"),
+                                               "inceleyen": istek.inceleyen or aktif_kullanici.get(),
+                                               "kelimeler_guncel": len(hedef) == len(kelimeler)}
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
+                s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
+            s.add(Inceleme(cagri_id=c.id, karar="metin_geri" if geri else "metin_duzelt", sira_no=sira.no,
+                           not_=None if geri else f"stt:{stt[:900]}", inceleyen=istek.inceleyen or aktif_kullanici.get()))
+            s.commit()
+        return transkript(cagri_id)
+
+    @r.post("/api/calls/{cagri_id}/duzelt")
+    def duzelt(cagri_id: str, istek: DuzeltmeIstegi):
+        """İnsan düzeltmesi: flag sil / türünü değiştir / eksik flag ekle / doğru diye onayla / konuşmacıyı değiştir.
+        Transkript ve flag'ler hemen güncellenir; düzeltme incelemeler tablosuna da yazılır (ölçüm ve eğitim verisi
+        için) ve "Yeniden flag'le" sonrası tekrar uygulanır. Güncel transkripti döner."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+            sira = next((x for x in c.siralar if x.no == istek.sira_no), None)
+            if sira is None:
+                raise HTTPException(404, "konuşma sırası bulunamadı")
+            d = {"konusmaci": sira.konusmaci, "kelimeler": sira.kelimeler, "kanal": sira.kanal}
+            # modelin o aralıktaki asıl türü (rapordaki kesinlik hesabı için; flag kaydı yeniden kurulunca kaybolur)
+            model_tur = next((f["tur"] for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal)
+                              if istek.kelime_bas is not None and istek.kelime_bit is not None
+                              and f["kelime_bas"] <= istek.kelime_bit and f["kelime_bit"] >= istek.kelime_bas), None)
+            if istek.tur is not None and istek.tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.tur}")
+            ozel = katman_yukle(Oturum).kimde
+            izinli = aranan_turler(d["konusmaci"], d["kanal"], ozel)
+            if istek.islem in ("flag_ekle", "flag_tur") and izinli is not None and istek.tur not in izinli:
+                raise HTTPException(422, "anons sözüne flag eklenmez; önce konuşmacıyı düzelt" if not izinli else
+                                    "bu tür temsilci sözünde aranmıyor; söz müşteriye aitse önce konuşmacıyı Müşteri yap")
+            try:
+                duzeltme_uygula(d, istek.islem, istek.kelime_bas, istek.kelime_bit, istek.tur, istek.konusmaci, ozel)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+            sira.konusmaci, sira.kelimeler = d["konusmaci"], d["kelimeler"]
+            s.execute(delete(Flag).where(Flag.cagri_id == c.id, Flag.sira_no == sira.no))
+            for f in sira_flaglari(sira.no, sira.konusmaci, sira.kelimeler, sira.kanal):
+                s.add(Flag(cagri_id=c.id, **{"model_surumu": c.model_surumu or "elle", **f}))
+            s.add(Inceleme(cagri_id=c.id, karar=DUZELTME_KARARI[istek.islem],
+                           dogru_tur=istek.konusmaci if istek.islem == "konusmaci" else istek.tur,
+                           sira_no=sira.no, kelime_bas=istek.kelime_bas, kelime_bit=istek.kelime_bit,
+                           not_=f"model_tur:{model_tur}" if model_tur and istek.islem != "flag_ekle" else None,
+                           inceleyen=istek.inceleyen or aktif_kullanici.get()))
+            s.commit()
+        return transkript(cagri_id)
+
+    @r.post("/api/calls/{cagri_id}/flagle")
+    def yeniden_flagle(cagri_id: str):
+        """Saklı metni şimdiki flag modeli + listelerle yeniden etiketler (görev: işçide çalışır). Çoğu zaman
+        saniyeler içinde biter ve sonuç döner; uzarsa 202 + görev kimliği."""
+        with Oturum() as s:
+            c = _cagri(s, cagri_id)
+            if c.durum != "bitti":
+                raise HTTPException(409, f"analiz bitmedi (durum: {c.durum})")
+        return b.gorev_sonucu(b.gorev("yeniden_flagle", {"cagri_id": cagri_id}), 20)
+
+    @r.post("/api/flagle")
+    def hepsini_flagle(hepsi: bool = Query(False, description="true: sürümü aynı olanlar da")):
+        """Eski model sürümüyle işlenmiş bitmiş çağrıları yeniden etiketler (görev). 20 sn içinde biterse sonuç,
+        yoksa 202 + görev kimliği (GET /api/gorevler/{id})."""
+        return b.gorev_sonucu(b.gorev("hepsini_flagle", {"hepsi": hepsi}), 20)
+
+    @r.post("/api/reviews", status_code=201)
+    def inceleme(istek: IncelemeIstegi):
+        with Oturum() as s:
+            _cagri(s, istek.cagri_id)
+            if istek.flag_id is not None:
+                f = s.get(Flag, istek.flag_id)
+                if f is None or f.cagri_id != istek.cagri_id:
+                    raise HTTPException(422, "flag bu çağrıya ait değil")
+            elif istek.karar != "eksik":
+                raise HTTPException(422, "flag_id yalnızca karar='eksik' iken boş olabilir")
+            if istek.dogru_tur is not None and istek.dogru_tur not in _turler(s):
+                raise HTTPException(422, f"bilinmeyen flag türü: {istek.dogru_tur}")
+            if istek.karar in ("eksik", "tur_degisti") and istek.dogru_tur is None:
+                raise HTTPException(422, "bu karar için dogru_tur gerekli")
+            if istek.karar == "eksik" and None in (istek.sira_no, istek.kelime_bas, istek.kelime_bit):
+                raise HTTPException(422, "eksik flag için sira_no, kelime_bas, kelime_bit gerekli")
+            if istek.flag_id is not None and istek.sira_no is None:  # yeniden flag'lemede tekrar uygulanabilsin
+                istek.sira_no, istek.kelime_bas, istek.kelime_bit = f.sira_no, f.kelime_bas, f.kelime_bit
+            kayit = Inceleme(cagri_id=istek.cagri_id, flag_id=istek.flag_id, karar=istek.karar,
+                             dogru_tur=istek.dogru_tur, sira_no=istek.sira_no, kelime_bas=istek.kelime_bas,
+                             kelime_bit=istek.kelime_bit, not_=istek.not_, inceleyen=istek.inceleyen or aktif_kullanici.get())
+            s.add(kayit)
+            s.commit()
+            return {"id": kayit.id}
+
+    return r

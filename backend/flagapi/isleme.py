@@ -2,25 +2,23 @@
 from __future__ import annotations
 
 import logging
-import sys
 import threading
 import time
-from pathlib import Path
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import delete
 
-from .ayarlar import KOK, Ayarlar
-from .db import Cagri, Flag, Inceleme, Is, Sira
+from cekirdek.bilou import bilou_to_spans
+
 from .anlam import bilou_araligi, oyarak_yerlestir
+from .ayarlar import Ayarlar
+from .db import Cagri, Flag, Inceleme, Is, Sira
 from .flag import FlagMotoru, guvenli_etiketle
-from .listeler import _bilou
+from .listeler import bilou_etiketleri
 from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
-
-sys.path.insert(0, str(KOK / "src"))
-from bilou import bilou_to_spans  # noqa: E402  (src/bilou.py)
 
 log = logging.getLogger(__name__)
 
@@ -182,7 +180,7 @@ def bilou_onar(etiketler: list[str]) -> list[str]:
     return out
 
 
-def _kelimeleri_onar(kelimeler: list[dict]) -> list[dict]:
+def kelimeleri_onar(kelimeler: list[dict]) -> list[dict]:
     yeni = bilou_onar([k.get("etiket", "O") for k in kelimeler])
     return [{**k, "etiket": e} for k, e in zip(kelimeler, yeni)]
 
@@ -207,7 +205,7 @@ class Isleyici:
         self.metin_modeli = None
         if Path(ayarlar.konusmaci_metin_dir, "config.json").exists():
             try:
-                from konusmaci_metin import KonusmaciMetinModeli  # src/konusmaci_metin.py
+                from cekirdek.konusmaci_metin import KonusmaciMetinModeli
 
                 self.metin_modeli = KonusmaciMetinModeli(ayarlar.konusmaci_metin_dir)
                 log.info("metinden konuşmacı modeli açık: %s", ayarlar.konusmaci_metin_dir)
@@ -215,7 +213,7 @@ class Isleyici:
                 log.exception("metinden konuşmacı modeli yüklenemedi; yalnız ses + rol kuralları")
         if Path(ayarlar.rol_model_dir, "config.json").exists():
             try:
-                from rol_modeli import RolModeli  # src/rol_modeli.py
+                from cekirdek.rol_modeli import RolModeli
 
                 self.rol_modeli = RolModeli(ayarlar.rol_model_dir)
                 log.info("rol modeli açık: %s", ayarlar.rol_model_dir)
@@ -401,13 +399,13 @@ class Isleyici:
     def anlam_sonuclari(self, ham: list[dict], katman) -> list[dict[str, float]]:
         """Her sıra için anlamdan bulunan özel türler (tür → olasılık). Yalnız tanımı olan ve o konuşmacıda aranan
         türler; kapalıysa ya da hata olursa boş (analiz model + listeyle biter)."""
-        from .listeler import _aranir
+        from .listeler import aranir
 
         bos: list[dict[str, float]] = [{} for _ in ham]
         if not katman.tanim or not self.anlam.acik:
             return bos
         def uygun(t: str, h: dict) -> bool:  # tür bu konuşmacıda aranır ve (varsa) ipucu kelimesi cümlede geçer
-            return (_aranir(katman.kimde.get(t, "MUSTERI"), h["konusmaci"])
+            return (aranir(katman.kimde.get(t, "MUSTERI"), h["konusmaci"])
                     and katman.ipucu_var(t, [k["metin"] for k in h["kelimeler"]]))
 
         adaylar = [i for i, h in enumerate(ham) if h["kelimeler"] and any(uygun(t, h) for t in katman.tanim)]
@@ -432,8 +430,8 @@ class Isleyici:
         etiketler, guvenler = guvenli_etiketle(self.flag, cumleler, [[]] + cumleler[:-1])  # bağlam: bir önceki sıra
         t_model = time.perf_counter() - t_model
         filtrelenen: dict[int, list[str]] = {}
-        if self.a.olumsuzluk_filtresi:  # "iptal etmek istemiyorum": modelin flag'i kalkar (src/olumsuzluk.py)
-            from olumsuzluk import filtrele
+        if self.a.olumsuzluk_filtresi:  # "iptal etmek istemiyorum": modelin flag'i kalkar (cekirdek/olumsuzluk.py)
+            from cekirdek.olumsuzluk import filtrele
 
             for n, (c, et) in enumerate(zip(cumleler, etiketler)):
                 yeni, kalkan = filtrele(c, et)
@@ -489,7 +487,7 @@ class Isleyici:
                     ara = bilou_araligi(et, odak)
                     if ara is None:
                         continue
-                    et = et[:ara[0]] + _bilou(ara[0], ara[1], tur) + et[ara[1] + 1:]
+                    et = et[:ara[0]] + bilou_etiketleri(ara[0], ara[1], tur) + et[ara[1] + 1:]
                 for i in range(ara[0], ara[1] + 1):
                     kel[i]["kaynak"], kel[i]["guven"] = "anlam", p
             if katman.celisen:  # çelişen tür kuralı: ör. Teşekkür + Şikâyet aynı sözde → alaycı, Teşekkür kalkar
@@ -546,8 +544,15 @@ class Isleyici:
     def _mono_ayirarak(self, ornekler) -> list[dict]:
         """Mono: konuşmacı ayırma → (birleşik bölüt) STT → söz sırası parçalarına böl → rol (kalıp + küme +
         rol modeli) → aynı roldeki ardışık parçaları birleştir."""
-        from .konusmaci import (birlestir, kelimelerden_siralar, metinle_birlestir, parcalara_bol, rolleri_ata,
-                                rolleri_karar, sira_birlestir)
+        from .konusmaci import (
+            birlestir,
+            kelimelerden_siralar,
+            metinle_birlestir,
+            parcalara_bol,
+            rolleri_ata,
+            rolleri_karar,
+            sira_birlestir,
+        )
 
         t = time.perf_counter()
         ham_bol = self.ayirici.ham_ayir(ornekler) if hasattr(self.ayirici, "ham_ayir") else self.ayirici.ayir(ornekler)

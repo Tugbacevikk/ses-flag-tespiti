@@ -14,9 +14,10 @@ RUN if [ "$ANLAM" = "1" ]; then \
       pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
       && pip install --no-cache-dir -r backend/requirements-anlam.txt; fi
 
-# backend, flag modelinin ön/son işlemesi için src/ altındaki modülleri kullanır (bilou, tahmin, toparla)
-COPY src/ src/
-COPY backend/ backend/
+# yalnız backend (flagapi + cekirdek): eğitim/ölçüm betikleri (src/) imaja girmez
+COPY backend/flagapi/ backend/flagapi/
+COPY backend/cekirdek/ backend/cekirdek/
+COPY backend/kufur_listesi.txt backend/
 
 ENV PYTHONUNBUFFERED=1 \
     MODELLER_KOK=/modeller \

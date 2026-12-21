@@ -153,13 +153,13 @@ def ifade_bul(ifadeler: list[tuple[str, ...]], kelimeler: list[str],
     return sonuc
 
 
-def _bilou(bas: int, bit: int, tur: str) -> list[str]:
+def bilou_etiketleri(bas: int, bit: int, tur: str) -> list[str]:
     if bas == bit:
         return [f"U-{tur}"]
     return [f"B-{tur}"] + [f"I-{tur}"] * (bit - bas - 1) + [f"L-{tur}"]
 
 
-def _span_tur(et: str) -> str | None:
+def span_turu(et: str) -> str | None:
     return et.split("-", 1)[1] if et != "O" and "-" in et else None
 
 
@@ -221,12 +221,12 @@ class Katman:
             for bas, bit, _ in ifade_bul(ifadeler, kelimeler):
                 # ifadeye değen o türden öbeğin tamamı kalkar (BILOU bozulmasın)
                 for i in range(bas, bit + 1):
-                    if _span_tur(et[i]) != tur:
+                    if span_turu(et[i]) != tur:
                         continue
                     sol, sag = i, i
-                    while sol > 0 and et[sol][0] in "IL" and _span_tur(et[sol - 1]) == tur:
+                    while sol > 0 and et[sol][0] in "IL" and span_turu(et[sol - 1]) == tur:
                         sol -= 1
-                    while sag + 1 < len(et) and et[sag][0] in "BI" and _span_tur(et[sag + 1]) == tur:
+                    while sag + 1 < len(et) and et[sag][0] in "BI" and span_turu(et[sag + 1]) == tur:
                         sag += 1
                     for j in range(sol, sag + 1):
                         et[j] = "O"
@@ -239,7 +239,7 @@ class Katman:
                     continue
                 if haric_ifadeler and any(b <= bit and s >= bas for b, s, _ in ifade_bul(haric_ifadeler, kelimeler)):
                     continue
-                et[bas:bit + 1] = _bilou(bas, bit, tur)
+                et[bas:bit + 1] = bilou_etiketleri(bas, bit, tur)
                 eklenen.update(range(bas, bit + 1))
         return et, eklenen, kalkan - eklenen
 
@@ -467,7 +467,7 @@ def tur_listesi(oturum_fabrikasi) -> list[dict]:
     return out
 
 
-def _aranir(kimde: str, konusmaci: str) -> bool:
+def aranir(kimde: str, konusmaci: str) -> bool:
     """isleme.aranan_turler ile aynı kural: anons hiç, temsilci yalnız TEMSILCI/HEPSI türlerinde, diğerleri MUSTERI/HEPSI."""
     if konusmaci == "SISTEM":
         return False
@@ -498,7 +498,7 @@ def tara(oturum_fabrikasi, kimde: str, ifadeler: list[tuple[str, ...]], en_cok_c
              .join(Cagri, Cagri.id == Sira.cagri_id).where(Sira.cagri_id.in_(select(son.c.id)))
              .order_by(Cagri.olusturma.desc(), Sira.no))
         for cagri_id, dosya, konusmaci, kelimeler in s.execute(q):
-            if not _aranir(kimde, konusmaci) or not kelimeler:
+            if not aranir(kimde, konusmaci) or not kelimeler:
                 continue
             metinler = [k["metin"] for k in kelimeler]
             for bas, bit, j in ifade_bul(ifadeler, metinler):

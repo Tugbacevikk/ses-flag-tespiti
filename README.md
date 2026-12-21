@@ -296,6 +296,28 @@ Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --
 - **Saklama:** ses dosyası varsayılan olarak saklanmaz (analiz bitince silinir; `SES_SAKLA=evet` ile `SES_SAKLAMA_GUN` gün kalır), metin+flag `METIN_SAKLAMA_GUN` (365) gün sonra silinir; silme talebi: `DELETE /api/calls/{id}`.
 - Gerçek çağrı kayıtları, veri ve modeller repoya girmez (`.gitignore`).
 
+## Kod yapısı
+
+```
+backend/
+  cekirdek/        flag modelinin çekirdeği: BILOU, model yükleme/tahmin, toparlama, bağlam, olumsuzluk, rol ve
+                   metinden konuşmacı modelleri. Eğitimde ve canlıda aynı kod; flagapi'ye bağımlı değil.
+  flagapi/         çalışan sistem (FastAPI)
+    rotalar/       API uçları, alan başına bir router: cagrilar (yükleme, liste, transkript, ses, silme, iş durumu),
+                   duzeltmeler (insan düzeltmeleri, inceleme, yeniden flag'leme), arama, listeler, veri, sistem
+    isleme.py      ses → metin → flag hattı (Isleyici); kuyruk.py (thread / Redis Streams), isci.py (işçi süreci)
+    stt.py, konusmaci.py, ses.py, ses_dogrula.py, maske.py, listeler.py, anlam.py, flag.py ...
+    goc/           veritabanı göçleri (Alembic)
+src/               eğitim, veri üretimi ve ölçüm betikleri (çalışan sisteme girmez; Docker imajında yok)
+web/src/
+  pages/           ekranlar; büyük ekranların parçaları alt klasörde (analiz/, kelime-listeleri/)
+  lib/, api.ts     ortak yardımcılar ve API istemcisi
+docker/, deploy/   imajlar, nginx, internetsiz kurulum paketi
+```
+
+Kural: `flagapi` ve `cekirdek` `src/`'den hiçbir şey içe aktarmaz (`backend/tests/test_katmanlar.py` denetler).
+`src/` içindeki `bilou.py`, `tahmin.py` gibi dosyalar `cekirdek`'e yönlendirir; eski komutlar aynen çalışır.
+
 ## Testler
 
 Her gönderimde GitHub Actions üçünü de çalıştırır (`.github/workflows/testler.yml`). Betik testlerinin hepsi için
