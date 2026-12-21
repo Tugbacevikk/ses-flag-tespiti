@@ -40,9 +40,9 @@ export function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, on
   async function oner() {
     setHata(null)
     try {
-      const o = await ipucuOner(kod)
+      const o = await ipucuOner(kod, metin.trim() || undefined)
       if (o.oneri) setIpuclari(o.oneri)
-      else setHata('Öneri için önce kelime listesine birkaç “aranacak” ifade ya da bir tanım ekleyin.')
+      else setHata('Öneri için yukarıya bir tanım yazın ya da kelime listesine birkaç “aranacak” ifade ekleyin.')
     } catch (e) { setHata(e instanceof Error ? e.message : String(e)) }
   }
 

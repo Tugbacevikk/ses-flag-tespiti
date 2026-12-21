@@ -123,8 +123,9 @@ def kur(b: Baglam) -> APIRouter:
                     "zaman": x.zaman.isoformat()}
 
     @r.get("/api/flag-turleri/{kod}/ipucu-oner")
-    def ipucu_onerisi(kod: str):
-        """Türün kelime listesinden (ve tanımından) ipucu önerisi: "isim kökleri + fiil kökleri" (düzeltilebilir)."""
+    def ipucu_onerisi(kod: str, tanim: str | None = Query(None, max_length=300, description="kaydedilmemiş tanım")):
+        """Türün kelime listesinden (ve tanımından) ipucu önerisi: "isim kökleri + fiil kökleri" (düzeltilebilir).
+        Liste boşsa tanımdan önerir; arayüz henüz kaydedilmemiş tanımı da gönderebilir."""
         from ..listeler import ipucu_kapsami, ipucu_oner
 
         with Oturum() as s:
@@ -133,7 +134,7 @@ def kur(b: Baglam) -> APIRouter:
                 raise HTTPException(404, "özel tür yok")
             ifadeler = [x.yazilis or x.ifade for x in s.scalars(
                 select(ListeIfadesi).where(ListeIfadesi.tur == kod, ListeIfadesi.tip == "ara"))]
-            tanim = t.tanim
+            tanim = (tanim or "").strip() or t.tanim
         oneri = ipucu_oner(ifadeler, tanim)
         return {"oneri": oneri, "ifade_sayisi": len(ifadeler), "kapsanan": ipucu_kapsami(oneri, ifadeler)}
 

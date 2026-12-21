@@ -292,6 +292,8 @@ _DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya",
 _GENEL_KOK = {"devam", "al", "alm", "ver", "yap", "gel", "git", "ol", "et", "yer", "sey", "kal", "bak", "soyl"}
 # yardımcı fiiller: ifadenin son kelimesi bunlardan biriyle başlıyorsa asıl fiil ondan önceki kelimedir
 # ("taşımak istiyorum" → taşı, "devam etmeyeceğim" → devam)
+# tanımlarda geçen anlatım fiilleri ("... söylüyor", "... belirtiyor"): ipucu olmaz
+_TANIM_FIIL = ("soyl", "belirt", "anlat", "ifade", "diyor", "dedi", "bahs", "talep")
 _YARDIMCI = ("isti", "iste", "etm", "ede", "edi", "eder", "olur", "olac", "olm", "olsun", "yapa", "yapm", "kal")
 _FIIL_EKI = ("eceklerim", "acaklarim", "yecegim", "yacagim", "yecek", "yacak", "ecegim", "acagim", "ecegiz", "acagiz", "iyorum", "iyoruz", "uyorum", "uyoruz",
              "ecek", "acak", "iyor", "uyor", "meyi", "mayi", "mek", "mak", "dim", "dum", "tim", "tum", "ir", "ur",
@@ -351,12 +353,17 @@ def ipucu_oner(ifadeler: list[str], tanim: str | None = None) -> str | None:
             isim_bu[kok(*k[0], _AD_EKI, 5, 6)] = None
         isim_say.update(x for x in isim_bu if len(x) >= 3)
         fiil_say.update(x for x in fiil_bu if len(x) >= 3)
-    if not isim_say and tanim:
+    tanimdan = not isim_say and bool(tanim)
+    if tanimdan:  # liste yok: tanımın içerik kelimeleri (sırasıyla, ilk 6) tek grup, biri yeter
         for y, kt in _kelimeler(tanim):
-            if kt not in _DURAK:
-                isim_say[kok(y, kt, _AD_EKI, 5, 6)] += 1
+            if kt not in _DURAK and not kt.startswith(_YARDIMCI + _TANIM_FIIL) and len(kt) >= 3:
+                x = kok(y, kt, _AD_EKI, 5, 6)
+                if x not in _GENEL_KOK:
+                    isim_say[x] += 1
 
     def sec(say: Counter[str], en_cok: int) -> list[str]:
+        if tanimdan:
+            return list(say)[:6]
         sik = [x for x, n in say.most_common() if n >= 2]
         return (sik or [x for x, _ in say.most_common(3)])[:en_cok]
 

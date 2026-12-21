@@ -245,3 +245,20 @@ def test_ipucu_kapsam_ve_cumle_dene(istemci):
         assert d["ipucu"]["eksik_gruplar"] == [1] and d["anlam_bakar"] is False
         d = c.get("/api/listeler/dene", params={"tur": K, "metin": "başka yere geçmeyeceğim"}).json()
         assert d["haric"] and d["anlam_bakar"] is False
+
+
+def test_ipucu_yalniz_tanimdan():
+    from flagapi.listeler import ipucu_oner
+
+    assert ipucu_oner([], "müşteri faturasına itiraz ediyor") == "fatura, itiraz"
+    o = ipucu_oner([], "müşteri başka bir firmaya geçeceğini söylüyor")
+    assert o.startswith("başka, firma") and "söyl" not in o
+
+
+def test_ipucu_oner_kaydedilmemis_tanim(istemci):
+    """Liste boş, tanım henüz kaydedilmemiş: arayüzün gönderdiği tanımdan öneri gelir."""
+    with istemci() as c:
+        kod = c.post("/api/flag-turleri", json={"ad": "Fatura itirazı"}).json()["kod"]
+        assert c.get(f"/api/flag-turleri/{kod}/ipucu-oner").json()["oneri"] is None
+        r = c.get(f"/api/flag-turleri/{kod}/ipucu-oner", params={"tanim": "müşteri faturasına itiraz ediyor"})
+        assert r.json()["oneri"] == "fatura, itiraz"
