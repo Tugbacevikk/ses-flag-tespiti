@@ -10,15 +10,30 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 
 from ..db import Cagri, Flag, Inceleme, Is, Sira
-from ..isleme import DUZELTME_KARARI, _kelimeleri_onar, aranan_turler, duzeltme_uygula, sira_flaglari
+from ..isleme import (
+    DUZELTME_KARARI,
+    _kelimeleri_onar,
+    aranan_turler,
+    duzeltme_uygula,
+    sira_flaglari,
+)
 from ..listeler import katman_yukle
 from ..maske import maskele
 from ..saklama import cagri_sil, temizle
-from ..semalar import UZANTILAR, DuzeltmeIstegi, IncelemeIstegi, MetinIstegi, SatirIstegi
+from ..semalar import (
+    UZANTILAR,
+    DuzeltmeIstegi,
+    IncelemeIstegi,
+    MetinIstegi,
+    SatirIstegi,
+)
+from ..ses_dogrula import DosyaHatasi, dogrula
 from ..yetki import aktif_kullanici
 from . import Baglam, cagri_ozet
 
@@ -54,7 +69,18 @@ def kur(b: Baglam) -> APIRouter:
         if boyut == 0:
             Path(gecici.name).unlink(missing_ok=True)
             raise HTTPException(422, "dosya boş")
+        try:  # imza + içerik + süre/kanal/örnekleme sınırı (uzantı tek başına güvence değil)
+            await run_in_threadpool(dogrula, gecici.name, uz, a.max_sure_dk * 60)
+        except DosyaHatasi as e:
+            Path(gecici.name).unlink(missing_ok=True)
+            raise HTTPException(e.durum, str(e)) from None
         sha = ozet.hexdigest()
+        anahtar = f"{sha}:{b.simdiki_stt or a.stt}"[:200]
+
+        def _mevcut(s, c: Cagri) -> dict:
+            is_ = s.scalars(select(Is).where(Is.cagri_id == c.id).order_by(Is.olusturma.desc())).first()
+            return {"cagri_id": c.id, "is_id": is_.id if is_ else None, "durum": c.durum, "tekrar": True}
+
         with Oturum() as s:
             # aynı dosya AYNI STT modeliyle işlendiyse yeniden işleme; model değiştiyse (mihu → whisper, turbo → whisper-tel) yeni
             # analiz açılır, eskisi (ve üzerindeki inceleme/düzeltmeler) olduğu gibi kalır
@@ -63,19 +89,29 @@ def kur(b: Baglam) -> APIRouter:
             eski = next((c for c in adaylar if b.ayni_stt(c.stt_motoru)), None)
             if eski is not None:
                 Path(gecici.name).unlink(missing_ok=True)
-                is_ = s.scalars(select(Is).where(Is.cagri_id == eski.id).order_by(Is.olusturma.desc())).first()
-                return {"cagri_id": eski.id, "is_id": is_.id if is_ else None, "durum": eski.durum, "tekrar": True}
+                return _mevcut(s, eski)
             hedef = a.depo / f"{sha}{uz}"
             if hedef.exists():  # aynı ses başka motorla işlenmişti: dosya zaten depoda
                 Path(gecici.name).unlink(missing_ok=True)
             else:
                 shutil.move(gecici.name, hedef)
-            c = Cagri(dosya_adi=Path(dosya.filename).name[:255], sha256=sha, yol=str(hedef), ek_bilgi=ek)
+            c = Cagri(dosya_adi=Path(dosya.filename).name[:255], sha256=sha, yol=str(hedef), ek_bilgi=ek,
+                      analiz_anahtari=anahtar)
             s.add(c)
-            s.flush()
-            is_ = Is(cagri_id=c.id, oncelik=oncelik)
-            s.add(is_)
-            s.commit()
+            try:
+                s.flush()
+                is_ = Is(cagri_id=c.id, oncelik=oncelik)
+                s.add(is_)
+                s.commit()
+            except IntegrityError:
+                # aynı dosya aynı anda başka bir istekle yüklendi: o kayıt kazandı, onu döndür (iş kuyruğa bir kez girer)
+                s.rollback()
+                eski = s.scalars(select(Cagri).where(Cagri.analiz_anahtari == anahtar)).first()
+                if eski is None:
+                    raise
+                if not a.ses_sakla and eski.durum in ("bitti", "hata"):
+                    hedef.unlink(missing_ok=True)  # kazanan iş sesi çoktan bıraktı; bu yükleme taşıdığı kopyayı bırakmasın
+                return _mevcut(s, eski)
             cagri_id, is_id = c.id, is_.id
         kuyruk.ekle(is_id, oncelik)
         return {"cagri_id": cagri_id, "is_id": is_id, "durum": "sirada", "tekrar": False}

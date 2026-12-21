@@ -449,3 +449,18 @@ Altılı toplulukta "siz ne biçim şirketsiniz sktir gidin" ve "oruspu çocukla
 tek başına buluyor, dört eski modelle ortalamada kayboluyor). Esnek eşleşme ikisini de yakalıyor; 4 test setinde
 yanlış alarm eklemedi ve "iptalimi", "şekerim", "sıktı", "pisikolog" gibi olağan kelimelerde eşleşmiyor. Varsayılan
 açık yapıldı (`KUFUR_ESNEK=1`); Sistem sayfasından kapatılabilir.
+
+## K-044 Yükleme güvenliği: tek analiz garantisi ve dosya doğrulaması (21.12.2026)
+
+Gözden geçirmede iki P3 bulgu:
+1. **Eşzamanlı aynı dosya → mükerrer analiz.** Önceki "aynı sha + aynı STT var mı" araması ile kayıt arasında
+   veritabanı garantisi yoktu. Çağrıya `analiz_anahtari = sha256:STT modeli` eklendi (benzersiz kısıt, göç 0008).
+   İkinci istek kısıta takılır (`IntegrityError`), kazanan kaydı `tekrar: true` ile döndürür; iş kuyruğa bir kez girer.
+   Hata ile biten çağrıda anahtar boşaltılır, aynı dosya yeniden yüklenebilir. STT modeli değişince anahtar değişir,
+   yeni analiz açılır (eski davranış korunur). Kuyruk tarafı zaten idempotent: işçi işin durumuna bakar, bitmiş işi
+   yeniden yapmaz.
+2. **Uzantıya güvenme.** `flagapi/ses_dogrula.py`: dosya imzası (RIFF/WAVE, fLaC, OggS, ID3/MPEG, ftyp, #!AMR,
+   EBML, ASF) uzantıyla uyuşmalı (415); içerik soundfile ya da ffprobe (30 sn zaman aşımı) ile okunmalı ve ses akışı
+   olmalı (422); örnekleme 8–192 kHz, kanal 1–8 (422); süre en fazla `MAX_SURE_DK` (varsayılan 120, 413).
+   Ses çözme: ffmpeg `-t MAX_SURE_DK`, `-threads 1`, 600 sn zaman aşımı; soundfile da en fazla o kadar kare okur.
+   Reddedilen dosya diske kalmaz, kuyruğa girmez.

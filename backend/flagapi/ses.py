@@ -33,28 +33,35 @@ def _ffmpeg_kanal(yol: str) -> int:
         return 1
 
 
-def _ffmpeg_oku(yol: str) -> np.ndarray:
+def _ffmpeg_oku(yol: str, max_sn: float | None = None) -> np.ndarray:
     exe = shutil.which("ffmpeg")
     if exe is None:
         raise SesHatasi("bu biçim için ffmpeg gerekli (Windows: winget install Gyan.FFmpeg)")
     kanal = min(2, _ffmpeg_kanal(yol))
     try:
-        cikti = subprocess.run([exe, "-nostdin", "-v", "error", "-i", yol, "-f", "f32le", "-ac", str(kanal),
-                                "-ar", str(SR), "-"], capture_output=True, check=True, timeout=600).stdout
+        # -t: başlığı yanıltıcı bir dosya bile en fazla max_sn saniyelik çıktı üretir (bellek sınırı); zaman aşımı 600 sn
+        sinir = ["-t", f"{max_sn:.0f}"] if max_sn else []
+        cikti = subprocess.run([exe, "-nostdin", "-v", "error", "-threads", "1", "-i", yol, *sinir, "-f", "f32le",
+                                "-ac", str(kanal), "-ar", str(SR), "-"], capture_output=True, check=True,
+                               timeout=600).stdout
     except subprocess.CalledProcessError as e:
         raise SesHatasi(f"ffmpeg sesi çözemedi: {e.stderr.decode(errors='ignore')[:200]}") from e
+    except subprocess.TimeoutExpired:
+        raise SesHatasi("ffmpeg sesi 10 dakikada çözemedi") from None
     ses = np.frombuffer(cikti, dtype=np.float32)
     if ses.size == 0:
         raise SesHatasi("ses boş")
     return ses.reshape(-1, kanal).T.copy()
 
 
-def oku(yol: str) -> np.ndarray:
-    """→ (kanal, örnek) float32, 16 kHz. En fazla 2 kanal."""
+def oku(yol: str, max_sn: float | None = None) -> np.ndarray:
+    """→ (kanal, örnek) float32, 16 kHz. En fazla 2 kanal; max_sn verilirse en fazla o kadar saniye okunur."""
     try:
-        ses, sr = sf.read(yol, dtype="float32", always_2d=True)
+        bilgi = sf.info(yol)
+        kare = int(max_sn * bilgi.samplerate) if max_sn else -1
+        ses, sr = sf.read(yol, frames=kare, dtype="float32", always_2d=True)
     except Exception:  # noqa: BLE001 — soundfile açamadı (m4a, amr...): ffmpeg
-        return _ffmpeg_oku(yol)
+        return _ffmpeg_oku(yol, max_sn)
     ses = ses[:, :2].T
     if sr != SR:
         import soxr

@@ -363,6 +363,7 @@ class Isleyici:
             is_.durum, is_.hata, is_.bitis = "hata", neden[:2000], datetime.now(UTC)
             cagri = s.get(Cagri, is_.cagri_id)
             cagri.durum, cagri.hata = "hata", neden[:2000]
+            cagri.analiz_anahtari = None  # aynı dosya yeniden yüklenebilsin
             yol = cagri.yol
             s.commit()
         self._sesi_birak(yol)  # son deneme de başarısız: ses yine tutulmaz
@@ -583,7 +584,7 @@ class Isleyici:
     def ses_asamasi(self, yol: str):
         """Ses → konuşma sıraları (maskelenmiş kelimeler, etiketsiz). Döner: (ham, süre, kanal sayısı, süreler)."""
         t0 = time.perf_counter()
-        ses = oku(yol)
+        ses = oku(yol, self.a.max_sure_dk * 60)
         sure = round(ses.shape[1] / SR, 2)
         stereo = gercek_stereo_mu(ses)
         if stereo:

@@ -88,6 +88,8 @@ class Ayarlar:
     # Veri İnceleme ekranının açıp kaydettiği BILOU dosyaları (src/donustur.py çıktısı)
     veri_dir: Path = field(default_factory=lambda: Path(os.getenv("VERI_DIR", str(KOK / "data" / "bilou"))))
     max_dosya_mb: int = field(default_factory=lambda: int(os.getenv("MAX_DOSYA_MB", "200")))
+    # en uzun çağrı (dakika): yüklemede reddedilir; ses çözme de bu süreyle sınırlıdır (flagapi/ses_dogrula.py)
+    max_sure_dk: float = field(default_factory=lambda: float(os.getenv("MAX_SURE_DK", "120")))
     # KVKK: söylenen numara dizileri / e-posta metne yazılmadan maskelenir (flagapi/maske.py)
     # Güven eşiği: modelin flag'e güveni bunun altındaysa arayüzde "emin değil" işaretlenir ve inceleme listesine
     # düşer (Flag Arama → "Düşük güvenli"). STT kelime güveni için STT_DUSUK_GUVEN (Whisper kelime olasılığı).

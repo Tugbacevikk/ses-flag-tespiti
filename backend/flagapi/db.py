@@ -34,6 +34,9 @@ class Cagri(Taban):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=yeni_id)
     dosya_adi: Mapped[str] = mapped_column(String(255))
     sha256: Mapped[str] = mapped_column(String(64), index=True)
+    # "<sha256>:<STT modeli>": aynı ses aynı modelle bir kez işlenir. Eşzamanlı iki yüklemede ikinci kayıt veritabanı
+    # kısıtına takılır (yarış yok). Hata ile biten çağrıda boşaltılır ki aynı dosya yeniden yüklenebilsin.
+    analiz_anahtari: Mapped[str | None] = mapped_column(String(200), unique=True)
     yol: Mapped[str] = mapped_column(Text)
     sure: Mapped[float | None] = mapped_column(Float)
     kanal_sayisi: Mapped[int | None] = mapped_column(Integer)
