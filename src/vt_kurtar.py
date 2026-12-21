@@ -80,21 +80,66 @@ def _kayit(p: bytes) -> list:
     return out
 
 
-def sayfalardaki_satirlar(dosya: Path):
-    """Bütün tablo yaprak sayfalarındaki (canlı ya da serbest bırakılmış) hücreler → (rowid, alanlar)."""
-    veri = dosya.read_bytes()
-    sayfa = struct.unpack(">H", veri[16:18])[0]
-    sayfa = 65536 if sayfa == 1 else sayfa
-    U = sayfa - veri[20]
-    X = U - 35
-    M = ((U - 12) * 32 // 255) - 23
-    adet = len(veri) // sayfa
+class Havuz:
+    """Sayfa havuzu: veritabanı dosyasının sayfaları + WAL günlüğündeki BÜTÜN çerçeveler (sayfaların eski hâlleri
+    dahil). Silinmeden önceki sayfa görüntüleri çoğu zaman WAL'da kalır; SQLite yalnız en son geçerli çerçeveyi
+    kullanır, bu havuz hepsini okur."""
 
-    def sayfa_al(n: int) -> bytes:
-        return veri[(n - 1) * sayfa: n * sayfa]
+    def __init__(self, db: Path):
+        veri = db.read_bytes()
+        self.sayfa = struct.unpack(">H", veri[16:18])[0]
+        self.sayfa = 65536 if self.sayfa == 1 else self.sayfa
+        self.U = self.sayfa - veri[20]
+        self.X = self.U - 35
+        self.M = ((self.U - 12) * 32 // 255) - 23
+        self.db = {n + 1: veri[n * self.sayfa:(n + 1) * self.sayfa] for n in range(len(veri) // self.sayfa)}
+        self.wal: dict[int, list[bytes]] = {}  # sayfa no → çerçeveler (eskiden yeniye)
+        wal = Path(str(db) + "-wal")
+        if wal.exists():
+            w = wal.read_bytes()
+            if len(w) >= 32 and struct.unpack(">I", w[:4])[0] in (0x377F0682, 0x377F0683):
+                ws = struct.unpack(">I", w[8:12])[0]
+                if ws == self.sayfa:
+                    for o in range(32, len(w) - 24 - ws + 1, 24 + ws):
+                        no = struct.unpack(">I", w[o:o + 4])[0]
+                        if no:
+                            self.wal.setdefault(no, []).append(w[o + 24:o + 24 + ws])
+        self.adet = max([*self.db, *self.wal, 0])
 
-    for no in range(1, adet + 1):
-        s = sayfa_al(no)
+    def goruntuler(self):
+        """Taranacak bütün sayfa görüntüleri: (sayfa no, görüntü)."""
+        yield from self.db.items()
+        for no, cerceveler in self.wal.items():
+            for c in cerceveler:
+                yield no, c
+
+    def surumler(self, no: int) -> list[bytes]:
+        """Bir sayfanın bilinen bütün hâlleri: dosyadaki, sonra WAL'dakiler (yeniden eskiye)."""
+        return ([self.db[no]] if no in self.db else []) + list(reversed(self.wal.get(no, [])))
+
+    def yuk(self, ilk: bytes, P: int, sonraki: int) -> list[bytes]:
+        """Taşma zincirini izleyerek P baytlık yükü tamamlar. Her taşma sayfasının hangi hâlinin doğru olduğu
+        bilinmediği için birkaç seçim denenir (dosyadaki / WAL'daki en yeni / en eski); farklı sonuçlar döner."""
+        out = []
+        for secim in (0, 1, -1):
+            yuk, n, gorulen = bytearray(ilk), sonraki, set()
+            while len(yuk) < P and 1 <= n <= self.adet and n not in gorulen:
+                gorulen.add(n)
+                s = self.surumler(n)
+                if not s:
+                    break
+                t = s[secim] if -len(s) <= secim < len(s) else s[0]
+                n = struct.unpack(">I", t[:4])[0]
+                yuk += t[4:self.U]
+            if len(yuk) >= P and bytes(yuk[:P]) not in out:
+                out.append(bytes(yuk[:P]))
+        return out
+
+
+def sayfalardaki_satirlar(havuz: Havuz):
+    """Bütün tablo yaprak sayfalarındaki (canlı, serbest bırakılmış ya da WAL'daki eski) hücreler → (rowid, alanlar)."""
+    U, X, M = havuz.U, havuz.X, havuz.M
+    for no, s in havuz.goruntuler():
         bas = 100 if no == 1 else 0
         if len(s) < bas + 8 or s[bas] != 0x0D:  # tablo yaprak sayfası
             continue
@@ -109,22 +154,16 @@ def sayfalardaki_satirlar(dosya: Path):
                 P, i = _varint(s, ofs)
                 rowid, i = _varint(s, i)
                 if P <= X:
-                    yuk = s[i:i + P]
+                    yukler = [s[i:i + P]]
                 else:
                     K = M + ((P - M) % (U - 4))
                     yerel = K if K <= X else M
-                    yuk = bytearray(s[i:i + yerel])
-                    sonraki = struct.unpack(">I", s[i + yerel:i + yerel + 4])[0]
-                    gorulen = set()
-                    while len(yuk) < P and 1 <= sonraki <= adet and sonraki not in gorulen:
-                        gorulen.add(sonraki)
-                        t = sayfa_al(sonraki)
-                        sonraki = struct.unpack(">I", t[:4])[0]
-                        yuk += t[4:U]
-                    yuk = bytes(yuk[:P])
-                    if len(yuk) < P:
+                    yukler = havuz.yuk(s[i:i + yerel], P, struct.unpack(">I", s[i + yerel:i + yerel + 4])[0])
+                for y in yukler:
+                    try:
+                        yield rowid, _kayit(y)
+                    except (ValueError, UnicodeDecodeError, struct.error, IndexError):
                         continue
-                yield rowid, _kayit(yuk)
             except (ValueError, UnicodeDecodeError, struct.error, IndexError):
                 continue
 
@@ -141,60 +180,51 @@ def _boyut(tur: int) -> int:
     raise ValueError("tür")
 
 
-def kazi(dosya: Path, cagri_idler: set[str], once_bayt: dict[str, int], sutun_sayisi: dict[str, int]):
+def kazi(havuz: Havuz, cagri_idler: set[str], once_bayt: dict[str, int], sutun_sayisi: dict[str, int]):
     """Hücre başı ezilmiş (serbest sayfa listesine geçmiş ya da silinip boşluk bloğu olmuş) satırları bulur:
-    dosyada geçen her bilinen çağrı kimliği bir kaydın gövdesi olabilir; kimlikten geriye doğru kayıt başlığı aranır,
-    başlıktaki türlerle kaydın boyu hesaplanır, taşma zinciri izlenir. → (tablo, alanlar) (rowid bilinmez)"""
+    sayfa görüntüsünde geçen her bilinen çağrı kimliği bir kaydın gövdesi olabilir; kimlikten geriye doğru kayıt
+    başlığı aranır, başlıktaki türlerle kaydın boyu hesaplanır, taşma zinciri izlenir. → (tablo, alanlar)"""
     import re
 
-    veri = dosya.read_bytes()
-    sayfa = struct.unpack(">H", veri[16:18])[0]
-    sayfa = 65536 if sayfa == 1 else sayfa
-    U = sayfa - veri[20]
-    X = U - 35
-    M = ((U - 12) * 32 // 255) - 23
-    adet = len(veri) // sayfa
-    for m in re.finditer(rb"[0-9a-f]{32}", veri):
-        cid = m.group().decode()
-        if cid not in cagri_idler:
-            continue
-        for tablo, once in once_bayt.items():
-            govde = m.start() - once  # kaydın gövdesi (cagri_id'den önceki sütunlar kadar geride)
-            n_sut = sutun_sayisi[tablo]
-            for hs in range(n_sut - 2, min(n_sut * 3 + 2, 64)):
-                bas = govde - hs
-                if bas < 0 or veri[bas] != hs:
-                    continue
-                try:
-                    turler, i = [], bas + 1
-                    while i < govde:
-                        t, i = _varint(veri, i)
-                        turler.append(t)
-                    if i != govde or not n_sut - 3 <= len(turler) <= n_sut or len(turler) < 2 or turler[1] != 77:
+    U, X, M = havuz.U, havuz.X, havuz.M
+    desen = re.compile(rb"[0-9a-f]{32}")
+    for _, veri in havuz.goruntuler():
+        for m in desen.finditer(veri):
+            cid = m.group().decode()
+            if cid not in cagri_idler:
+                continue
+            for tablo, once in once_bayt.items():
+                govde = m.start() - once  # kaydın gövdesi (cagri_id'den önceki sütunlar kadar geride)
+                n_sut = sutun_sayisi[tablo]
+                for hs in range(n_sut - 2, min(n_sut * 3 + 2, 64)):
+                    bas = govde - hs
+                    if bas < 0 or veri[bas] != hs:
                         continue
-                    P = hs + sum(_boyut(t) for t in turler)
-                    sayfa_bas = (bas // sayfa) * sayfa
-                    if P <= X:
-                        yuk = veri[bas:bas + P]
-                    else:
-                        K = M + ((P - M) % (U - 4))
-                        yerel = K if K <= X else M
-                        if bas + yerel + 4 > sayfa_bas + U:
+                    try:
+                        turler, i = [], bas + 1
+                        while i < govde:
+                            t, i = _varint(veri, i)
+                            turler.append(t)
+                        if i != govde or not n_sut - 3 <= len(turler) <= n_sut or len(turler) < 2 or turler[1] != 77:
                             continue
-                        yuk = bytearray(veri[bas:bas + yerel])
-                        sonraki = struct.unpack(">I", veri[bas + yerel:bas + yerel + 4])[0]
-                        gorulen = set()
-                        while len(yuk) < P and 1 <= sonraki <= adet and sonraki not in gorulen:
-                            gorulen.add(sonraki)
-                            t = veri[(sonraki - 1) * sayfa:sonraki * sayfa]
-                            sonraki = struct.unpack(">I", t[:4])[0]
-                            yuk += t[4:U]
-                        yuk = bytes(yuk[:P])
-                    if len(yuk) < P:
+                        P = hs + sum(_boyut(t) for t in turler)
+                        if P <= X:
+                            yukler = [veri[bas:bas + P]]
+                        else:
+                            K = M + ((P - M) % (U - 4))
+                            yerel = K if K <= X else M
+                            if bas + yerel + 4 > U:
+                                continue
+                            yukler = havuz.yuk(veri[bas:bas + yerel], P, struct.unpack(">I", veri[bas + yerel:bas + yerel + 4])[0])
+                        for y in yukler:
+                            if len(y) < P:
+                                continue
+                            try:
+                                yield tablo, _kayit(y)
+                            except (ValueError, UnicodeDecodeError, struct.error, IndexError):
+                                continue
+                    except (ValueError, UnicodeDecodeError, struct.error, IndexError):
                         continue
-                    yield tablo, _kayit(yuk)
-                except (ValueError, UnicodeDecodeError, struct.error, IndexError):
-                    continue
 
 
 # ---------------------------------------------------------------- tanıma
@@ -245,15 +275,17 @@ def kurtar(kaynak: Path, cikti: Path) -> dict:
             b.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             b.execute("PRAGMA journal_mode=DELETE")
         shutil.copy2(tek, cikti)
-        hucreler = list(sayfalardaki_satirlar(tek))
+        # tarama KAYNAĞIN kendisi üzerinden (WAL birleştirilmeden önceki bütün çerçeveler dahil)
+        havuz = Havuz(kaynak)
+        hucreler = list(sayfalardaki_satirlar(havuz))
         with closing(sqlite3.connect(tek)) as b:
             idler = {r[0] for r in b.execute("SELECT id FROM cagrilar")}
             yapilar = {t: _sutunlar(b, t) for t in TABLOLAR}
         # cagri_id ikinci sütun; öncesi: INTEGER PRIMARY KEY (kayıtta 0 bayt) ya da 32 karakterlik metin kimlik
         once = {t: (0 if y[0][1] else 32) for t, y in yapilar.items() if y[1][0] == "cagri_id"}
-        kazilan = list(kazi(tek, idler, once, {t: len(y) for t, y in yapilar.items()}))
+        kazilan = list(kazi(havuz, idler, once, {t: len(y) for t, y in yapilar.items()}))
 
-    rapor: dict = {"okunan_hucre": len(hucreler), "kazilan": len(kazilan)}
+    rapor: dict = {"okunan_hucre": len(hucreler), "kazilan": len(kazilan), "wal_cerceve": sum(len(v) for v in havuz.wal.values())}
     DOGAL = {"siralar": ("cagri_id", "no"), "flagler": ("cagri_id", "sira_no", "kelime_bas", "kelime_bit", "tur"),
              "incelemeler": ("cagri_id", "karar", "sira_no", "kelime_bas", "kelime_bit", "zaman"), "isler": ("id",)}
     with closing(sqlite3.connect(cikti)) as cb:
@@ -341,7 +373,7 @@ def main() -> int:
     ap.add_argument("--cikti", type=Path, required=True, help="kurtarılmış yeni veritabanı (yoksa oluşturulur)")
     a = ap.parse_args()
     r = kurtar(a.kaynak, a.cikti)
-    print(f"okunan hücre: {r['okunan_hucre']} · kazılan kayıt: {r['kazilan']}")
+    print(f"WAL çerçevesi: {r['wal_cerceve']} · okunan hücre: {r['okunan_hucre']} · kazılan kayıt: {r['kazilan']}")
     print("kurtarılan satırlar:", ", ".join(f"{t} {r[t]}" for t in TABLOLAR))
     print(f"etiketlerden yeniden üretilen flag: {r['flag_yeniden']}")
     print(f"çağrı: {r['cagri_toplam']} · konuşma satırı olan: {r['siralari_olan_cagri']} · "

@@ -19,7 +19,12 @@ from flagapi import gocler  # noqa: E402
 from vt_kurtar import kurtar  # noqa: E402
 
 
-def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("wal_birikir", [False, True])
+def test_silinen_konusma_satirlari_kurtarilir(tmp_path, wal_birikir):
+    """wal_birikir: sayfaların kazadan önceki hâlleri WAL günlüğünde kalmış (gerçek kurulumdaki gibi)."""
     m = create_engine(f"sqlite:///{tmp_path / 'vt.db'}")
 
     @event.listens_for(m, "connect")
@@ -27,6 +32,8 @@ def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
         k = c.cursor()
         k.execute("PRAGMA foreign_keys=ON")
         k.execute("PRAGMA journal_mode=WAL")
+        if wal_birikir:
+            k.execute("PRAGMA wal_autocheckpoint=0")
         k.close()
 
     cfg = gocler._ayar()
@@ -55,10 +62,21 @@ def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
             t.create_unique_constraint("uq_x", ["analiz_anahtari"])
         b.commit()
         assert b.execute(text("SELECT COUNT(*) FROM siralar")).scalar() == 0  # kaza
-    m.dispose()
+    if not wal_birikir:
+        m.dispose()
 
-    r = kurtar(tmp_path / "vt.db", tmp_path / "kurtarilan.db")
+    if wal_birikir:  # gerçek kurulumda olduğu gibi: kapanışta WAL birleştirilmeden kopyalanmış dosyalar
+        import shutil
+        for ek in ("", "-wal"):
+            shutil.copy2(f"{tmp_path / 'vt.db'}{ek}", f"{tmp_path / 'kopya.db'}{ek}")
+        m.dispose()
+        kaynak = tmp_path / "kopya.db"
+    else:
+        kaynak = tmp_path / "vt.db"
+    r = kurtar(kaynak, tmp_path / "kurtarilan.db")
     assert r["butunluk"] == "ok"
+    if wal_birikir:
+        assert r["wal_cerceve"] > 0 and r["siralar"] == 300 and r["incelemeler"] == 600, r  # eski çerçevelerden tamamı
     assert r["siralar"] >= 0.8 * 300, r
     assert r["incelemeler"] > 0, r  # "not" sütunlu tabloya yazma da denendi
     assert r["siralari_olan_cagri"] >= 28 and r["flag_yeniden"] + r["flagler"] >= 25, r
