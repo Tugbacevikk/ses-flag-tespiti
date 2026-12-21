@@ -1,0 +1,6 @@
+# Linux içinde çalışan betikler ve yapılandırmalar Windows'ta klonlansa da LF kalmalı (CRLF ile "#!/bin/sh\r" çalışmaz)
+*.sh            text eol=lf
+*.conf          text eol=lf
+*.template      text eol=lf
+*Dockerfile     text eol=lf
+docker/**       text eol=lf

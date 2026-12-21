@@ -1,0 +1,12 @@
+# HTTPS ile çalıştırma (firmanın sertifikası ya da deneme için kendinden imzalı):
+#   1) sertifika/sunucu.crt ve sertifika/sunucu.key dosyalarını koyun (yönetici kılavuzu: "HTTPS")
+#   2) docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Arayüz: https://<sunucu>:${HTTPS_PORT:-8443}. Düz HTTP portu (WEB_PORT) HTTPS'e yönlendirir.
+services:
+  web:
+    ports: ["${HTTPS_PORT:-8443}:443"]
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+    volumes:
+      - ${SERTIFIKA_DIR:-./sertifika}:/etc/nginx/sertifika:ro
+      - ./docker/sablonlar/https.conf.template:/etc/nginx/templates/default.conf.template:ro

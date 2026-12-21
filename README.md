@@ -98,6 +98,8 @@ docker compose up -d --scale isci=4 --scale isci-hafif=1   # yük artınca ses i
 - **İnternetsiz sunucu:** internete bağlı bir makinede `python deploy/paket_hazirla.py` → `dist/kurulum/ses-flag-<sürüm>/`
   (imajlar + modeller + kur betikleri) hedefe kopyalanır, orada `sh kur.sh` ya da `kur.ps1`. Güncelleme aynı yolla;
   betik önce veritabanı yedeği alır. Ayrıntı: [docs/yonetici_kilavuzu.md](docs/yonetici_kilavuzu.md).
+- **HTTPS:** sertifikayı `sertifika/`'ya koyup `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d`
+  (ayrıntı: yönetici kılavuzu, "HTTPS ve güvenli çalışma"). Backend container'ları uygulamayı kök olmayan kullanıcıyla çalıştırır.
 - **Veritabanı sürümü:** açılışta kendiliğinden güncellenir (Alembic, `flagapi/gocler.py`); elle:
   `python -m flagapi.gocler durum | yukselt`.
 - **Ayarları taşıma:** Kelime Listeleri → "Ayarları taşı" (özel türler + listeler tek JSON; test → canlı).

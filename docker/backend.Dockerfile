@@ -3,6 +3,10 @@ FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 \
     && rm -rf /var/lib/apt/lists/*
+# uygulama ayrıcalıksız kullanıcıyla çalışır (giris.sh kökten bu kullanıcıya geçer)
+RUN groupadd --gid 10001 flag \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/flag flag \
+    && mkdir -p /veri/sesler /veri/bilou && chown -R flag:flag /veri
 
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
@@ -19,7 +23,11 @@ COPY backend/flagapi/ backend/flagapi/
 COPY backend/cekirdek/ backend/cekirdek/
 COPY backend/kufur_listesi.txt backend/
 
+COPY docker/giris.sh /usr/local/bin/giris.sh
+RUN chmod 755 /usr/local/bin/giris.sh
+
 ENV PYTHONUNBUFFERED=1 \
+    HOME=/home/flag \
     MODELLER_KOK=/modeller \
     STT_MOTORU=whisper \
     WHISPER_CIHAZ=cpu \
@@ -29,4 +37,5 @@ WORKDIR /app/backend
 EXPOSE 8001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/saglik')" || exit 1
+ENTRYPOINT ["/usr/local/bin/giris.sh"]
 CMD ["uvicorn", "flagapi.api:app", "--host", "0.0.0.0", "--port", "8001", "--timeout-keep-alive", "120"]

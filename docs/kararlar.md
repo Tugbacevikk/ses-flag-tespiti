@@ -521,3 +521,17 @@ Karar: altılı kalır. Gerekçe: kör test model seçiminde kullanılmaz (aksi 
 seçim setlerinin toplamında altılı öndeydi, fark iki yönde de küçük ve örnek sayısı az. Dörtlü modeller sürümde
 kalır (`FLAG_MODEL_DIR` ile dönülebilir). Asıl karar gerçek çağrı ölçümüyle (pilot) verilecek.
 Bilinen sınırlılıklar README'de tablo hâlinde.
+
+## K-049 Docker: ayrıcalıksız çalışma ve HTTPS (21.12.2026)
+
+- Backend imajı `flag` kullanıcısını (uid/gid 10001) içerir. Giriş betiği `docker/giris.sh` kök olarak başlar, yalnız
+  yazılacak klasörlerin (`/veri/sesler`, `/veri/bilou`, `/gelen`) sahipliğini düzeltir ve uygulamayı `setpriv` ile
+  10001 olarak çalıştırır (postgres imajının izlediği yol). Neden doğrudan `USER` değil: eski kurulumlarda kök sahipli
+  `sesler` hacmi ve Linux'ta bağlanan klasörler yazılamaz olurdu; elle chown gerektirmeden geçiş için.
+- HTTPS: `docker-compose.https.yml` + `docker/sablonlar/https.conf.template` (nginx 1.27 şablon mekanizması; HTTP →
+  HTTPS 301, TLS 1.2/1.3, HSTS, nosniff, X-Frame-Options). Sertifika `sertifika/` klasöründen salt okunur bağlanır.
+  Yapılandırma nginx ile denendi (yönlendirme 301, HTTPS 200, HSTS başlığı).
+- `.gitattributes`: `*.sh`, nginx yapılandırmaları ve `docker/` LF; Windows'ta klonlanıp derlenen imajda betik CRLF
+  yüzünden bozulmasın.
+- Bilinçli olarak yapılmayan: nginx (web) imajı resmi imajın varsayılanıyla kalır (ana süreç kök, işçi süreçleri
+  `nginx` kullanıcısı); ayrı migration işi (göçler açılışta veritabanı kilidiyle bir kez çalışıyor).

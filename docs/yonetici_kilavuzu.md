@@ -86,6 +86,25 @@ docker compose exec api python -m flagapi.yetki yeni ayse kalite
 
 Kim neyi ne zaman değiştirdi: arayüzde yönetici olarak `GET /api/islem-gecmisi` (audit log).
 
+## 4a. HTTPS ve güvenli çalışma
+
+**HTTPS.** Arayüz varsayılan olarak düz HTTP'dir (`WEB_PORT`, 8080). Firma ağında HTTPS için:
+
+1. Sertifikayı proje klasöründe `sertifika/` altına koyun: `sunucu.crt` (zincirle birlikte) ve `sunucu.key`.
+   Firmanın kendi sertifika otoritesinden alınır. Yalnız deneme için kendinden imzalı:
+   `docker run --rm -v ${PWD}/sertifika:/s alpine/openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" -keyout /s/sunucu.key -out /s/sunucu.crt`
+   (PowerShell ve Linux'ta aynı; tarayıcı kendinden imzalı sertifika için uyarı verir).
+2. `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d`
+3. Arayüz: `https://<sunucu>:8443` (`.env`'de `HTTPS_PORT=443` yapılabilir). Düz HTTP adresi HTTPS'e yönlendirir;
+   tarayıcıya HSTS başlığı gider. `sertifika/` klasörü `.gitignore`'dadır, repoya girmez.
+
+API (8001) ve Prometheus yalnız sunucunun kendisinden (`127.0.0.1`) erişilebilir; dışarıya açık tek kapı arayüzdür.
+
+**Ayrıcalıksız çalışma.** Backend container'ları (API, işçiler, alıcı) uygulamayı kök değil `flag` kullanıcısıyla
+(uid/gid 10001) çalıştırır. Açılışta yalnız yazılacak klasörlerin (`sesler` hacmi, `data/bilou`, `gelen`) sahipliği
+bu kullanıcıya verilir; eski kurulumdan kalan hacimler için elle bir şey gerekmez. Linux'ta `gelen` klasörünün
+sahibi 10001 olur; santral/SFTP kullanıcısı da yazacaksa klasöre grup izni verin (`chmod 2775`, ortak grup).
+
 ## 5. Güncelleme
 
 **Docker (internetli):** `git pull` → `docker compose pull` → `docker compose up -d`. Veritabanı yeni sürüme
