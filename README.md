@@ -79,6 +79,7 @@ Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `
 ## Kılavuzlar
 
 - [Kullanıcı kılavuzu](docs/kullanici_kilavuzu.md): arayüz, inceleme, flag arama, kelime listeleri, anlamdan bul.
+- [Değişiklik günlüğü](CHANGELOG.md): sürüm 1.0.0 içeriği.
 - [Yönetici kılavuzu](docs/yonetici_kilavuzu.md): kurulum (internetli / internetsiz), kullanıcılar, güncelleme, yedek, ölçekleme, sorun giderme.
 
 ## Docker ile kurulum (sunucu)
@@ -223,17 +224,35 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 
 | Ölçüm | Sonuç |
 |---|---|
-| Flag modeli, **son kör test** (altın test3, hiçbir ayarda kullanılmadı, esnek F1) | ŞİKAYET 0,64 · İPTAL 0,79 · KÜFÜR 0,92 · İADE 0,85 |
-| Flag modeli, elle etiketli geliştirme testi (altın test2, esnek F1) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
+| Flag modeli, **son kör test** (altın test3, hiçbir ayarda kullanılmadı, esnek F1; altılı, 21.12) | ŞİKAYET 0,69 · İPTAL 0,83 · KÜFÜR 0,93 · İADE 0,90 · cümle düzeyi %73 |
+| Flag modeli, elle etiketli geliştirme testi (altın test2, esnek F1; 10.12 modeli) | ŞİKAYET 0,82 · İPTAL 0,85 · KÜFÜR 1,00 · İADE 0,90 |
 | Ses tanıma, gerçek konuşma + telefon hattı (kelime hatası) | hazır Whisper %53,2 → whisper-tel %45,4 → whisper-tel2 %36,3 |
 | Flag modeli, Whisper'dan geçmiş metin | ŞİKAYET 0,76 · İPTAL 0,83 · KÜFÜR 0,77 · İADE 0,85 |
 | Uçtan uca, yapay ses, 30 görülmemiş çağrı | çağrı düzeyinde şikâyetli 23/23 bulundu; küfür ve iade kaçmadı |
 | Mono kayıtta rol (29 yapay çağrı, temsilci sesi tanımayla) | doğru rol %96,7 → %100 · yanlış kişiye yazılan flag 3 → 0 |
 | Hız (ekran kartsız) | gerçek mono çağrı RTF 0,31–0,54 (i5-11400H) · yapay stereo çağrı RTF 0,62–0,70 (Docker, 12 çekirdek) · flag modeli 0,15 sn/çağrı · ekran kartıyla (RTX 3050 Ti) stereo RTF ~0,06 |
 
-Sınırlar: eğitim verisi yapay (LLM), gerçek şirket kaydıyla ölçüm henüz yok; çok gürültülü seste STT kelimeyi bozunca
-flag kaçar; mono kayıtta 2'den fazla kişi ya da iç içe konuşma konuşmacı ayırmayı şaşırtabilir; kelime listesi yalnız
-yazılan ifadeyi bulur (farklı söyleyiş için model eğitimi gerekir). Ayrıntı ve tablolar: [docs/olcumler.md](docs/olcumler.md).
+**Bu sonuçların hepsi yapay ya da herkese açık veriyle ölçüldü; gerçek çağrı performansı henüz bağımsız olarak
+doğrulanmadı.** Ölçüm yolu: [docs/pilot_kilavuzu.md](docs/pilot_kilavuzu.md). Ayrıntı ve tablolar:
+[docs/olcumler.md](docs/olcumler.md).
+
+## Bilinen sınırlılıklar
+
+| Konu | Durum | Ne yapılır |
+|---|---|---|
+| **Gerçek çağrıyla ölçüm yok** | Eğitim verisi yapay (LLM şablonları + herkese açık konuşma); bütün başarı sayıları yapay/açık veride | Pilot: 50+ çağrı incelenir, `karsilastir.py` ile firma verisinde ölçülür (pilot kılavuzu 4. adım) |
+| Ses tanıma hatası | Gerçek konuşma + telefon hattında kelime hatası ~%36 (whisper-tel2); ağır gürültüde ~%44. Kelime bozulunca flag kaçabilir | Firma içi Whisper ince ayarı (düzeltilmiş satırlarla); gürültü giderme denendi, kazandırmadı |
+| Dolaylı / alaycı şikâyet | Kaçırılanların çoğu: "beni kandırıyorsunuz", "sıra uzun" gibi sitem ve alay | İnceleme ekranında "Flag ekle"; firma verisiyle model güncellemesi |
+| Övgü bazen ŞİKAYET | Yapay 40 övgü cümlesinin 5'i ŞİKAYET işaretlendi | Övgü örnekleri hazır (şablon v10), sonraki eğitimde |
+| Bekleyen iade/iptal | "İadem hâlâ yapılmadı" türü talepler 22 yapay örnekten 15'inde doğru türde | Sonraki eğitim; incelemede "Tür…" |
+| KÜFÜR'de yazım bozulması | Liste tek harf farkı yakalar ("sktir"); daha bozuk yazım ve az örnek (test3'te 6) | KÜFÜR listesine firma ifadeleri eklenebilir |
+| Aynı küfür iki flag | Liste ve modelin yan yana bulduğu küfür iki ayrı flag sayılabilir ("oruspu" + "çocukları") | Çağrı yine KÜFÜR'lü; sayılar flag düzeyinde biraz şişer |
+| Mono kayıtta konuşmacı | 2'den fazla kişi ya da iç içe konuşma ayırmayı şaşırtabilir | Stereo kayıt önerilir; satır başından rol düzeltilir |
+| Kelime listesi | Yalnız yazılan ifadeyi bulur; farklı söyleyiş için "anlamdan bul" (tanımlı özel tür) ya da model eğitimi | — |
+| Kapasite (ekran kartısız) | 6 çekirdekte saatte ~126 stereo çağrı (ort. 1 dk); yalnız müşteri kanalı ile ~242 | Kapasite hesabı: yönetici kılavuzu |
+
+Model kararları kuralı: hiçbir karar firma çağrısı olmadan "otomatik yaptırım" olarak kullanılmamalı; flag'ler insan
+incelemesi için öneridir.
 
 ## Modeller
 

@@ -512,3 +512,12 @@ Docker temiz kurulum denemesi (PostgreSQL) iki hatayı ortaya çıkardı; ikisi 
 `postgres` işi PostgreSQL 16 + Europe/Istanbul saat dilimiyle 179 testi çalıştırır. Uzun sürüm adı için ayrı test var.
 Ayrıca: `.gitignore` `data/firma*/` (firma içi Whisper verisi `data/firma_stt*` artık kesin dışarıda), pilot kılavuzu
 ve README komutları Windows PowerShell'e göre düzeltildi.
+
+## K-048 Sürüm 1.0: test3 son raporu, altılı kalır (21.12.2026)
+
+test3 (kör, 177 cümle) altılı ile tek sefer ölçüldü: ŞİK 0,69 · İPT 0,83 · KÜF 0,93 · İADE 0,90, cümle düzeyi %73
+(10.12 modeline göre her türde ilerleme). Aynı sette dörtlü biraz önde (ŞİK 0,71, İPT 0,86, kaçırılan 45 / 50).
+Karar: altılı kalır. Gerekçe: kör test model seçiminde kullanılmaz (aksi hâlde "kör" olmaz ve rapor iyimser olur);
+seçim setlerinin toplamında altılı öndeydi, fark iki yönde de küçük ve örnek sayısı az. Dörtlü modeller sürümde
+kalır (`FLAG_MODEL_DIR` ile dönülebilir). Asıl karar gerçek çağrı ölçümüyle (pilot) verilecek.
+Bilinen sınırlılıklar README'de tablo hâlinde.

@@ -786,3 +786,24 @@ i5-11400H (6 çekirdek), ekran kartı kapalı, altılı flag modeli, whisper-tel
 
 Süre neredeyse tamamen ses tanımada; temsilci kanalı atlanınca o yarıya iniyor. Bedeli: temsilcinin küfrü ve
 temsilcide aranan özel türler bulunmaz.
+
+## Son kör test, altılı (test3, 21.12.2026): sürüm 1.0 raporu
+
+Altılı model seçildikten (K-043) sonra tek sefer ölçüldü; sonuç seçimi değiştirmek için kullanılmadı (K-048).
+177 müşteri cümlesi (ŞİK 104, İPT 40, KÜF 6, İADE 22), çalışan sistemdeki gibi: ONNX int8 + tür eşikleri +
+olumsuzluk filtresi + KÜFÜR listesi (esnek). v8 kuralı test3'te hiçbir öbeği değiştirmiyor (tek altın).
+
+| esnek F1 | 10.12 (v6+v4f) | dörtlü (b c d e) | **altılı (çalışan)** |
+|---|---|---|---|
+| ŞİKAYET | 0,64 | 0,71 | 0,69 |
+| İPTAL | 0,79 | 0,86 | 0,83 |
+| KÜFÜR (6 örnek) | 0,92 | 1,00 | 0,93 |
+| İADE | 0,85 | 0,90 | 0,90 |
+| Cümle düzeyi doğru | %66 | %74 | %73 |
+| Yanlış alarm / kaçırılan | 28 / 61 | 25 / 45 | 26 / 50 |
+| ms/cümle (işlemci) | | 63 | 92 |
+
+Yorum: 10.12'deki modele göre her türde ilerleme (ŞİKAYET +0,05, İPTAL +0,04, kaçırılan 61 → 50). Altılı bu sette
+dörtlünün biraz gerisinde (5 kaçırılan fark, KÜFÜR'de 6 örnekten 1 hata); seçim setlerinin toplamında ise öndeydi
+(4 set toplam kaçırılan 279 → 251, Whisper metninde %78 → %80). Fark iki yönde de küçük ve örnek sayısı az
+(177 cümle); kör testi seçim için kullanmama kuralı gereği altılı kalır.
