@@ -442,3 +442,10 @@ kaçırılan 106 → 96), model test bölümünde (%83 → %84, kaçırılan 83 
 işlemci süresi (~27 → ~39 ms/cümle; çağrı başına yarım saniyenin altında, ses tanımanın yanında önemsiz) ve 6 × 60 MB
 bellek. Eşikler K-038 ile aynı (`flag-model-kendi-v8b/toplu_esikler.json`, altılı anahtar). Geri dönüş: dörtlü
 anahtarla `FLAG_MODEL_DIR`. Teşekkür gibi özel türlerde çelişen tür kuralı (K-042) kesinliği 0.84 → 0.94'e çıkarıyor.
+
+## K-039 güncellemesi: esnek küfür eşleşmesi varsayılan AÇIK (21.12.2026)
+
+Altılı toplulukta "siz ne biçim şirketsiniz sktir gidin" ve "oruspu çocukları" model tarafından bulunmuyor (v8f+v8g
+tek başına buluyor, dört eski modelle ortalamada kayboluyor). Esnek eşleşme ikisini de yakalıyor; 4 test setinde
+yanlış alarm eklemedi ve "iptalimi", "şekerim", "sıktı", "pisikolog" gibi olağan kelimelerde eşleşmiyor. Varsayılan
+açık yapıldı (`KUFUR_ESNEK=1`); Sistem sayfasından kapatılabilir.

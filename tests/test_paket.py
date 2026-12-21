@@ -7,10 +7,10 @@ import paket_hazirla as ph  # noqa: E402
 
 
 def test_model_listesi(tmp_path):
-    for ad in ("flag-model-kendi-v8b", "flag-model-kendi-v8c", "flag-model-kendi-v8d", "flag-model-kendi-v8e", "whisper-tel2-ct2", "rol-modeli"):
+    for ad in ("flag-model-kendi-v8b", "flag-model-kendi-v8c", "flag-model-kendi-v8d", "flag-model-kendi-v8e", "flag-model-kendi-v8f", "flag-model-kendi-v8g", "whisper-tel2-ct2", "rol-modeli"):
         (tmp_path / ad).mkdir()
     var, eksik = ph.model_listesi(tmp_path, anlam=False)
-    assert eksik == [] and {k.name for k in var} == {"flag-model-kendi-v8b", "flag-model-kendi-v8c", "flag-model-kendi-v8d", "flag-model-kendi-v8e", "whisper-tel2-ct2",
+    assert eksik == [] and {k.name for k in var} == {"flag-model-kendi-v8b", "flag-model-kendi-v8c", "flag-model-kendi-v8d", "flag-model-kendi-v8e", "flag-model-kendi-v8f", "flag-model-kendi-v8g", "whisper-tel2-ct2",
                                                      "rol-modeli"}  # isteğe bağlılar eksik olabilir
     _, eksik = ph.model_listesi(tmp_path, anlam=True)
     assert eksik == [ph.ANLAM_MODELI]

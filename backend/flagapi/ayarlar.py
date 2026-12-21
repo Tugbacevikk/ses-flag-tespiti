@@ -108,8 +108,9 @@ class Ayarlar:
     # kaldırır. Varsayılan açık (K-034, 16.12 ölçümü); OLUMSUZLUK_FILTRESI=0 ile kapanır.
     olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "1") in ("1", "evet", "true"))
     # KÜFÜR listesinde esnek eşleşme: ses tanımanın bir harfini bozduğu küfür ("sktir", "siktiğ"). Varsayılan
-    # kapalı; Sistem sayfasından açılır (canlı ayar). Olağan kelimeleri ayırmak için flag modelinin sözlüğü kullanılır.
-    kufur_esnek: bool = field(default_factory=lambda: os.getenv("KUFUR_ESNEK", "0") in ("1", "evet", "true"))
+    # açık (K-039, 21.12): 4 test setinde yanlış alarm 0; modelin kaçırdığı "sktir", "oruspu" gibi bozuk yazımları
+    # yakalıyor. Sistem sayfasından kapatılabilir. Olağan kelimeleri ayırmak için flag modelinin sözlüğü kullanılır.
+    kufur_esnek: bool = field(default_factory=lambda: os.getenv("KUFUR_ESNEK", "1") in ("1", "evet", "true"))
     kufur_listesi: str | None = field(default_factory=lambda: os.getenv("KUFUR_LISTESI") or (
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,

@@ -6,13 +6,13 @@
 
 1) Kendi modellerimiz: bu reponun GitHub Release'inden (docs/modeller_listesi.json'daki sürüm etiketleri: modeller-v5, modeller-v4, modeller-v3, modeller-v2);
    indirilen zip'in sha256'sı listeyle doğrulanır. Repo gizliyse `gh` (GitHub CLI) girişiyle indirilir.
-   flag-model-kendi-v8b + v8c + v8d + v8e (flag topluluğu, modeller-v5; önceki v7 + v4f --yalniz ile), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
+   flag-model-kendi-v8b … v8g (altılı flag topluluğu, modeller-v5; önceki v7 + v4f --yalniz ile), whisper-tel2-ct2 (gerçek konuşma + telefon sesine ince ayarlı Whisper, modeller-v3),
    rol-modeli ve konusmaci-metin (mono kayıtta konuşmacı rolü). "varsayilan": false olan eski sürümler yalnız --yalniz ile iner.
 2) Hazır modeller, kendi kaynağından: konuşmacı ayırma (sherpa-onnx sürümleri) → modeller/diarizasyon/ (~33 MB).
    Lisans: pyannote segmentation-3.0 MIT, WeSpeaker Apache-2.0.
 
 Sonra backend/.env (yerel çalıştırma; Docker'da compose bu yolları kendisi verir):
-    FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e
+    FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e+flag-model-kendi-v8f+flag-model-kendi-v8g
     DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
     DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 """
@@ -153,7 +153,7 @@ def main() -> None:
     if not yalniz or "diarizasyon" in yalniz:
         diarizasyon_indir()
     print("\ntamam. Yerel çalıştırma için backend/.env:\n"
-          "FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e\n"
+          "FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e+flag-model-kendi-v8f+flag-model-kendi-v8g\n"
           f"DIARIZASYON_SEGMENT={MODELLER / 'diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx'}\n"
           f"DIARIZASYON_GOMME={MODELLER / 'diarizasyon/wespeaker_en_voxceleb_resnet34.onnx'}")
 

@@ -5,7 +5,7 @@ hesap). Bu araç güveni aralıklara (kutulara) böler ve her kutuda gerçek do�
 
 İki kaynak:
   1. Etiketli veri (varsayılan): modelin bolum.json'undaki DOĞRULAMA cümleleri (test3 kullanılmaz).
-         python src/guven_olc.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c+modeller/flag-model-kendi-v8d+modeller/flag-model-kendi-v8e
+         python src/guven_olc.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c+modeller/flag-model-kendi-v8d+modeller/flag-model-kendi-v8e+modeller/flag-model-kendi-v8f+modeller/flag-model-kendi-v8g
      Ayrı bir etiketli dosyanın tamamı için: --veri data/bilou/test2_altin.jsonl --hepsi
      Doğru = aynı türde, en az bir kelimesi örtüşen gerçek flag var (esnek ölçü, karsilastir.py ile aynı).
   2. Gerçek çağrılar: arayüzde ✓ / ✗ / Tür kararı verilmiş MODEL flag'leri (liste, sözlük, anlam ve elle

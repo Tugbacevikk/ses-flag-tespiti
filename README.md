@@ -17,7 +17,7 @@
 
 ```
 ses (wav/mp3/…) → whisper-tel2 (metin + kelime zamanları) → [mono ise] konuşmacı ayırma + rol → kişisel veri maskeleme
-                → flag modeli (v8b+v8c+v8d+v8e topluluğu, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
+                → flag modeli (v8b…v8g altılı topluluk, önceki satırla bağlamlı) → küfür sözlüğü → kelime listeleri
                 → veritabanı → arayüz / CSV / API
 ```
 
@@ -51,7 +51,7 @@ python src/modelleri_indir.py
 `backend/.env` dosyası (yollar `modelleri_indir.py` çıktısında yazar):
 
 ```
-FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e
+FLAG_MODEL_DIR=flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e+flag-model-kendi-v8f+flag-model-kendi-v8g
 DIARIZASYON_SEGMENT=<kök>/modeller/diarizasyon/sherpa-onnx-pyannote-segmentation-3-0/model.onnx
 DIARIZASYON_GOMME=<kök>/modeller/diarizasyon/wespeaker_en_voxceleb_resnet34.onnx
 DIARIZASYON_KISI=2
@@ -73,7 +73,7 @@ npm run dev
 
 API başka bir portta çalışıyorsa (ör. 8002) arayüz için `web/.env` dosyasına `BACKEND_URL=http://localhost:8002` yaz.
 
-Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e`,
+Doğrulama: `curl http://localhost:8001/api/saglik` → `model_surumu` içinde `flag-model-kendi-v8b+flag-model-kendi-v8c+flag-model-kendi-v8d+flag-model-kendi-v8e+flag-model-kendi-v8f+flag-model-kendi-v8g`,
 `stt_motoru` `whisper:whisper-tel2-ct2` olmalı.
 
 ## Kılavuzlar
@@ -211,7 +211,7 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
 | `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.7` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
 | `TEMSILCI_SESLERI` / `TEMSILCI_SES_ESIK` | boş / `0.5` | Mono kayıtta temsilci sesini TANIMA: klasörde temsilci başına ses örneği (`ayse.wav` ya da `ayse/*.wav`, 15–60 sn). Sesi benzeyen küme temsilci, diğeri müşteri; temsilcinin adı çağrıya yazılır. Docker'da `./temsilci_sesleri` klasörü. Ses örneği biyometrik veridir: rıza + şirket onayı, repoya girmez |
-| `KUFUR_ESNEK` | `0` | KÜFÜR listesinde bir harf farkla eşleşme (ses tanımanın bozduğu küfür: "sktir", "oruspu"); olağan kelimeler flag modelinin sözlüğüyle ayrılır (K-039). Sistem sayfasından da açılır |
+| `KUFUR_ESNEK` | `1` | KÜFÜR listesinde bir harf farkla eşleşme (ses tanımanın bozduğu küfür: "sktir", "oruspu"); olağan kelimeler flag modelinin sözlüğüyle ayrılır (K-039). Sistem sayfasından da açılır |
 | `TEMSILCI_KANALI_ATLA` | `0` | Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide kapasite ~2 kat; temsilcinin küfrü bulunmaz). Sistem sayfasından da açılır |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Yerleşik küfür kökleri ilk kurulumda (göç 0002) KÜFÜR türünün kelime listesine eklenir; arayüzden yönetilir (K-035). `KUFUR_SOZLUK=0` ile kurulursa eklenmez. Eski ek dosya varsa açılışta listeye aktarılır, sonra silinebilir |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
@@ -241,7 +241,7 @@ Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevi
 
 | Model | Ne | Boyut |
 |---|---|---|
-| `flag-model-kendi-v8b`, `v8c`, `v8d`, `v8e` | Flag modeli (dörtlü topluluk), int8 ONNX | 4 × 58 MB |
+| `flag-model-kendi-v8b` … `v8g` (6 model) | Flag modeli (altılı topluluk), int8 ONNX | 6 × 58 MB |
 | `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 781 MB (indirme 657 MB) |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
