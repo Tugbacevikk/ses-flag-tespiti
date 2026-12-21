@@ -44,6 +44,9 @@ def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
                        for j in range(14)]
                 b.execute(text("INSERT INTO siralar (cagri_id,no,konusmaci,kanal,bas,bit,kelimeler) "
                                "VALUES (:c,:n,'MUSTERI',0,:b,:e,:k)"), {"c": cid, "n": n, "b": n * 5.0, "e": n * 5 + 4.0, "k": json.dumps(kel)})
+            for n in range(20):  # yeterince satır: bazı sayfaları göçte yeniden kullanılmasın, "not" sütunu da denensin
+                b.execute(text('INSERT INTO incelemeler (cagri_id,karar,sira_no,kelime_bas,kelime_bit,"not",zaman) '
+                               "VALUES (:c,'dogru',:n,0,1,'açıklama',CURRENT_TIMESTAMP)"), {"c": cid, "n": n})
         b.commit()
         # 0008'in ilk (hatalı) hâli: tabloyu yeniden kuran batch işlemi, yabancı anahtarlar açıkken
         op = Operations(MigrationContext.configure(b))
@@ -57,6 +60,7 @@ def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
     r = kurtar(tmp_path / "vt.db", tmp_path / "kurtarilan.db")
     assert r["butunluk"] == "ok"
     assert r["siralar"] >= 0.8 * 300, r
+    assert r["incelemeler"] > 0, r  # "not" sütunlu tabloya yazma da denendi
     assert r["siralari_olan_cagri"] >= 28 and r["flag_yeniden"] + r["flagler"] >= 25, r
     with create_engine(f"sqlite:///{tmp_path / 'kurtarilan.db'}").connect() as b:
         assert b.execute(text("SELECT COUNT(*) FROM flagler WHERE tur='SIKAYET'")).scalar() >= 25

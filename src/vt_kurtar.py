@@ -220,6 +220,11 @@ DENETIM = {
 }
 
 
+def _q(ad: str) -> str:
+    """Sütun adı tırnaklı ("not" gibi ayrılmış kelimeler için)."""
+    return '"' + ad.replace('"', '""') + '"'
+
+
 def _sutunlar(b: sqlite3.Connection, tablo: str) -> list[tuple[str, bool]]:
     """(ad, rowid takma adı mı): INTEGER PRIMARY KEY sütunu kayıtta NULL durur, değeri rowid'dir."""
     bilgi = b.execute(f"PRAGMA table_info({tablo})").fetchall()
@@ -262,7 +267,7 @@ def kurtar(kaynak: Path, cikti: Path) -> dict:
             mevcut = ({r[0] for r in cb.execute(f"SELECT rowid FROM {tablo}")} if anahtar_rowid
                       else {r[0] for r in cb.execute(f"SELECT id FROM {tablo}")})
             eklenen = 0
-            dogal = {tuple(r) for r in cb.execute(f"SELECT {', '.join(DOGAL[tablo])} FROM {tablo}")}
+            dogal = {tuple(r) for r in cb.execute(f"SELECT {', '.join(map(_q, DOGAL[tablo]))} FROM {tablo}")}
             adaylar = [(r, a) for r, a in hucreler] + [(None, a) for t, a in kazilan if t == tablo]
             for rowid, alanlar in adaylar:
                 # ALTER TABLE ADD COLUMN'dan önce yazılmış satırda sondaki sütunlar eksik olur (NULL sayılır)
@@ -278,11 +283,11 @@ def kurtar(kaynak: Path, cikti: Path) -> dict:
                     continue
                 try:
                     if anahtar_rowid and rowid is not None and rowid not in mevcut:
-                        cb.execute(f"INSERT INTO {tablo} (rowid, {', '.join(adlar)}) VALUES (?, {', '.join('?' * len(adlar))})",
+                        cb.execute(f"INSERT INTO {tablo} (rowid, {', '.join(map(_q, adlar))}) VALUES (?, {', '.join('?' * len(adlar))})",
                                    (rowid, *[kayit[a] for a in adlar]))
                     else:  # rowid bilinmiyor (kazılan): yeni numara verilir
                         yaz = [a for a, rid in sut if not (rid and anahtar_rowid)]
-                        cb.execute(f"INSERT INTO {tablo} ({', '.join(yaz)}) VALUES ({', '.join('?' * len(yaz))})",
+                        cb.execute(f"INSERT INTO {tablo} ({', '.join(map(_q, yaz))}) VALUES ({', '.join('?' * len(yaz))})",
                                    [kayit[a] for a in yaz])
                 except sqlite3.IntegrityError:  # benzersizlik (ör. aynı çağrının aynı sıra no'su iki kez): ilki kalır
                     continue
@@ -324,7 +329,7 @@ def flaglari_uret(cb: sqlite3.Connection) -> int:
             for f in sira_flaglari(no, konusmaci, kel, kanal, onceki):
                 kayit = {"cagri_id": cid, "model_surumu": model, **f}
                 kayit = {k: v for k, v in kayit.items() if k in sut}
-                cb.execute(f"INSERT INTO flagler ({', '.join(kayit)}) VALUES ({', '.join('?' * len(kayit))})", list(kayit.values()))
+                cb.execute(f"INSERT INTO flagler ({', '.join(map(_q, kayit))}) VALUES ({', '.join('?' * len(kayit))})", list(kayit.values()))
                 eklenen += 1
             onceki = kel
     return eklenen
