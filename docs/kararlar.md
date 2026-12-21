@@ -433,3 +433,12 @@ Anlamdan bul alaycı teşekkürü bazen gerçek sanıyor (15'te 3); bu cümleler
 flag'i varsa özel türün flag'i kalkar (hata analizi için kelimede `celiski` alanı kalır). Ölçüm `anlam_olc.py
 --flag-model` ile; aynı ölçümde dörtlü modelin 40 övgüden 5'ini ŞİKAYET saydığı görüldü (kural bu cümlelerde
 doğru teşekkürü de kaldırır) → şablon v10'a övgü örnekleri (O) eklendi.
+
+## K-043 Çalışan flag modeli: altılı topluluk v8b+v8c+v8d+v8e+v8f+v8g (21.12.2026)
+
+v8f/v8g (şablon v10 + ses tanıma hatası taklidi) dörtlüye eklendi. Altılı topluluk Whisper metninde (%78 → %80,
+kaçırılan 106 → 96), model test bölümünde (%83 → %84, kaçırılan 83 → 74) ve dört setin toplamında (kaçırılan 279 →
+251) en iyisi; test2'de dörtlünün 2 puan altında (%85 → %83). Koşullu şikâyet 13/17 → 16/17. Bedeli flag modelinin
+işlemci süresi (~27 → ~39 ms/cümle; çağrı başına yarım saniyenin altında, ses tanımanın yanında önemsiz) ve 6 × 60 MB
+bellek. Eşikler K-038 ile aynı (`flag-model-kendi-v8b/toplu_esikler.json`, altılı anahtar). Geri dönüş: dörtlü
+anahtarla `FLAG_MODEL_DIR`. Teşekkür gibi özel türlerde çelişen tür kuralı (K-042) kesinliği 0.84 → 0.94'e çıkarıyor.

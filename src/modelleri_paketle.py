@@ -27,11 +27,13 @@ BERT_DOSYALARI = ("config.json", "tokenizer.json", "tokenizer_config.json", "spe
                   "tokenizer.model",
                   "model-int8.onnx", "esikler.json", "toplu_esikler.json", "baglam.json", "bolum.json",
                   "egitim_komutu.json", "metrikler.json")
-MODELLER = {  # topluluk: v8b+v8c+v8d+v8e (K-040, modeller-v5); önceki v7+v4f geri dönüş için listede kalır
+MODELLER = {  # topluluk: v8b+v8c+v8d+v8e+v8f+v8g (K-043, modeller-v5); önceki v7+v4f geri dönüş için listede kalır
     "flag-model-kendi-v8b": BERT_DOSYALARI,  # toplu_esikler.json (topluluk eşikleri) bunda: ilk model okunur
     "flag-model-kendi-v8c": BERT_DOSYALARI,
     "flag-model-kendi-v8d": BERT_DOSYALARI,  # K-040: dörtlü topluluk v8b+v8c+v8d+v8e (eşikler v8b'de)
     "flag-model-kendi-v8e": BERT_DOSYALARI,
+    "flag-model-kendi-v8f": BERT_DOSYALARI,  # K-043: altılı topluluk (+v8f+v8g: şablon v10, ses tanıma hatası taklidi)
+    "flag-model-kendi-v8g": BERT_DOSYALARI,
     "flag-model-kendi-v7": BERT_DOSYALARI,
     "flag-model-kendi-v4f": BERT_DOSYALARI,
     "rol-modeli": BERT_DOSYALARI,

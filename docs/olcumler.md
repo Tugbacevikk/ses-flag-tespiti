@@ -746,3 +746,26 @@ iyi günler", tercih), 15 alaycı, 12 olumsuz memnuniyet, 30 şikâyet/nötr (bu
   kapasite çekirdek sayısıyla ölçeklenir (6 çekirdekte ~2 saat ses/saat); ekran kartında RTF ~0,06 (11.12 ölçümü).
 - Anlamdan bul p95 9–15 sn: ilk çağrıda GLiNER'in yüklenmesi (14 sn). Düzeltme: tanımlı özel tür varsa açılışta arka
   planda önceden yüklenir (`Isleyici.anlam_isit`).
+
+## v8f / v8g ve altılı topluluk (21.12.2026, v7 eşikleri): altılı benimsendi (K-043)
+
+v8f/v8g: şablon v10 (bekleyen talep çeşitleri, ikinci kişili koşullu şikâyet, kısa durum şikâyeti; övgü örnekleri
+bu eğitimde YOK, şablon 7760 sıra), `--stt-bozma 0.3` (eğitime ~11 bin bozuk kopya), sabır 4. Test F1 0.808 / 0.805;
+en iyi epok 3 / 6. Olumsuzluk filtresiyle; cümle doğru / yanlış alarm / kaçırılan:
+
+| Set | A dörtlü (b c d e) | B (b c f g) | C altılı (b c d e f g) |
+|---|---|---|---|
+| test2 (166) | **%85 / 9 / 21** | %81 / 12 / 26 | %83 / 11 / 24 |
+| Model test bölümü (752) | %83 / 96 / 83 | **%84 / 89 / 74** | %84 / 92 / 74 |
+| Whisper (648) | %78 / 81 / 106 | %78 / 77 / 102 | **%80 / 80 / 96** |
+| Whisper, yodas hariç (503) | %80 / 66 / 69 | %80 / 64 / 64 | **%82 / 65 / 57** |
+| Dört set toplamı: yanlış alarm / kaçırılan | 252 / 279 | 242 / 266 | 248 / **251** |
+| ms/cümle (işlemci, toplu) | ~27 | ~26 | ~39 |
+
+Whisper İADE F1 0.82 → 0.89 (B ve C). Olumsuzluk (B ve C aynı): koşullu şikâyet 13/17 → **16/17** (set 2 3/6 → 6/6),
+set 1 İADE kontrol 7 → 9/10, set 2 ŞİKAYET kontrol 5 → 6/6, bekleyen iade/iptal 14 → 15/22; set 1 olumsuz ŞİKAYET
+13 → 12/15. Ses tanıma hatası taklidi Whisper metninde kaçırılanı en çok azaltan değişiklik (C: 106 → 96).
+
+Anlamdan bul TESEKKUR (B ile, çelişen tür kuralıyla): liste + anlam ≥ 0.8 ipucusuz + çelişen tür (Şikâyet, Küfür)
+33/40 içten, alaycı 2/15, kalıp 0, olumsuz 0 → kesinlik 0.94, F1 0.88 (kuralsız 0.8: 37/40, alaycı 6/15, kesinlik
+0.84). Model 40 övgüden 5'ini hâlâ ŞİKAYET sayıyor (övgü örnekleri sonraki eğitimde).
