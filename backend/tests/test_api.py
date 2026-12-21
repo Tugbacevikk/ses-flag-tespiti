@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import time
 from pathlib import Path
@@ -71,12 +72,29 @@ def ses_uret(bolumler: list[tuple[int, float, float]], sure: float = 12.0, kanal
     return tampon.getvalue()
 
 
+def _pg_sifirla(url: str) -> None:
+    """TEST_DB_URL (PostgreSQL) verilmişse her testten önce şema boşaltılır: testler gerçek PostgreSQL'de de koşar
+    (SQLite sütun uzunluğu gibi kısıtları uygulamaz; K-047)."""
+    from sqlalchemy import create_engine, text
+    m = create_engine(url)
+    with m.begin() as b:  # önceki testlerin açık bıraktığı bağlantılar kapanır (bağlantı sınırı dolmasın)
+        b.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                       "WHERE datname = current_database() AND pid <> pg_backend_pid()"))
+        b.execute(text("DROP SCHEMA public CASCADE"))
+        b.execute(text("CREATE SCHEMA public"))
+    m.dispose()
+
+
 @pytest.fixture
 def istemci(tmp_path):
+    pg = os.getenv("TEST_DB_URL")
+    if pg:
+        _pg_sifirla(pg)
+
     def kur(stt=None, flag=None, anahtar=None, okur=None, ses_sakla=True, kufur_listesi=None, anlam=None):
         a = Ayarlar()
         a.anlam_modeli = anlam  # anlamdan bul: varsayılan kapalı (ortamdaki ANLAM_MODELI testi etkilemesin)
-        a.db_url, a.depo, a.redis_url = f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
+        a.db_url, a.depo, a.redis_url = pg or f"sqlite:///{tmp_path / 'vt.db'}", tmp_path / "sesler", None
         a.api_anahtari, a.okur_anahtari = anahtar, okur
         a.ses_sakla = ses_sakla  # testlerin çoğu sesi dinliyor; varsayılan (hayir) ayrı testte
         a.kufur_listesi = kufur_listesi
@@ -611,3 +629,15 @@ def test_ara_eslesme_kesisim(istemci):
         assert cag("herhangi") == {"ikisi_ayni_sira", "ikisi_farkli_sira", "yalniz_sikayet"}
         assert cag("cagri") == {"ikisi_ayni_sira", "ikisi_farkli_sira"}
         assert cag("sira") == {"ikisi_ayni_sira"}
+
+
+def test_uzun_model_surumu_kaydedilir(istemci):
+    """Altılı topluluğun sürüm adı ~210 karakter; PostgreSQL'de sütun sınırına takılmamalı (K-047)."""
+    class UzunSurumluFlag(SahteFlag):
+        surum = "+".join(f"flag-model-kendi-v8{h}" for h in "bcdefg") + ":model-int8.onnx:" + "+".join(["a" * 10] * 6)
+
+    assert len(UzunSurumluFlag.surum) > 200
+    with istemci(flag=UzunSurumluFlag()) as c:
+        r = c.post("/api/calls", files={"dosya": ("u.wav", ses_uret([(0, 3.5, 1.0)], sure=6, kanal=1))}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        assert c.get(f"/api/calls/{r['cagri_id']}").json()["model_surumu"] == UzunSurumluFlag.surum

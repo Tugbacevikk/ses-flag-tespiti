@@ -18,7 +18,7 @@ de firmada kalır.
 | Sistem kurulu ve çalışıyor | [yonetici_kilavuzu.md](yonetici_kilavuzu.md) | — |
 | **Ses dosyalarını sakla: Açık** (yalnız pilot boyunca) | Sistem sayfası | Ses tanıma eğitimi sesi ister. Pilot bitince kapatın (bkz. 6. KVKK). |
 | Özel türler tanımlı (ör. Rakip firma, Teşekkür) | Kelime Listeleri | Anlamdan bul gerçek çağrıda ölçülecek. Memnuniyet gibi geniş türlerde ipucunu boş bırakın. |
-| İnceleyecek kişiler için kullanıcı ("kalite" rolü) | `python -m flagapi.yetki yeni <ad> kalite` | Kim neyi düzeltti kayıtlı kalsın. |
+| İnceleyecek kişiler için kullanıcı ("kalite" rolü) | `backend` klasöründe: `..\.venv\Scripts\python.exe -m flagapi.yetki yeni <ad> kalite` | Kim neyi düzeltti kayıtlı kalsın. |
 
 ## 2. Çağrı seçimi
 
@@ -51,11 +51,18 @@ Metin düzeltirken:
 
 ## 4. Ölçme (pilotun ilk çıktısı)
 
+> **Komutlar hakkında:** Aşağıdaki komutlar proje klasöründen çalıştırılır ve Windows PowerShell için yazılmıştır
+> (`.\.venv\Scripts\python.exe`). Linux'ta `python` ve `/` kullanın. Her komut tek satırdır.
+
 Çalışan sistemin firmadaki gerçek başarısı, incelemeler biter bitmez ölçülür. Eğitim gerektirmez.
 
-    python src/guven_olc.py --db                       # güven yüzdesi gerçekte ne kadar tutuyor
-    python src/inceleme_aktar.py --cikti data/bilou/firma --test-orani 1.0   # tam incelenmiş çağrılar → etiketli veri
-    python src/karsilastir.py <çalışan topluluk> --veri data/bilou/firma_test.jsonl --hepsi --olumsuzluk-filtresi
+    .\.venv\Scripts\python.exe src\guven_olc.py --db
+    .\.venv\Scripts\python.exe src\inceleme_aktar.py --cikti data/bilou/firma --test-orani 1.0
+    .\.venv\Scripts\python.exe src\karsilastir.py modeller/flag-model-kendi-v8b+modeller/flag-model-kendi-v8c+modeller/flag-model-kendi-v8d+modeller/flag-model-kendi-v8e+modeller/flag-model-kendi-v8f+modeller/flag-model-kendi-v8g --veri data/bilou/firma_test.jsonl --hepsi --olumsuzluk-filtresi
+
+Birinci komut güven yüzdesinin gerçekte ne kadar tuttuğunu, ikincisi tam incelenmiş çağrıları etiketli veriye
+çevirir. Üçüncüdeki model yolu çalışan altılı topluluktur (`backend/.env`'deki `FLAG_MODEL_DIR` ile aynı; klasör
+yolları tam yazılır).
 
 (`--test-orani 1.0`: incelenen çağrıların hepsi ölçüme; güncelleme için 5. adımda `firma_guncelle.py` kendi
 bölmesini yapar.) Sonuçta tür başına F1, cümle düzeyi doğru oranı, yanlış alarm ve kaçırılan sayısı çıkar. Bu sayılar firmaya
@@ -69,13 +76,13 @@ bölmesini yapar.) Sonuçta tür başına F1, cümle düzeyi doğru oranı, yanl
 **Ses tanıma (Whisper):**
 
     # 1) düzeltilmiş satırları dışa aktar (%15'i önce/sonra ölçümü için ayrılır)
-    python src/whisper_firma_veri.py --cikti data/firma_stt
-    # 2) ince ayar (ekran kartı gerekir; birkaç saat)
-    python -u src/whisper_egit.py --model modeller/whisper-tel2 --yerel data/firma_stt --adim 800 \
-        --cikti modeller/whisper-firma --ct2
+    .\.venv\Scripts\python.exe src\whisper_firma_veri.py --cikti data/firma_stt
+    # 2) ince ayar (ekran kartı gerekir; birkaç saat). Windows'ta --isci 0
+    .\.venv\Scripts\python.exe -u src\whisper_egit.py --model modeller/whisper-tel2 --yerel data/firma_stt --adim 800 --cikti modeller/whisper-firma --ct2 --isci 0
     # 3) önce / sonra: ayrılmış çağrılarda kelime hata oranı
-    python src/whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 \
-        --gercek data/firma_stt_olcum --gercek-ad firma
+    .\.venv\Scripts\python.exe src\whisper_olc.py modeller/whisper-tel2-ct2 modeller/whisper-firma-ct2 --adet 0 --gercek data/firma_stt_olcum --gercek-ad firma
+
+`data/firma*` klasörleri gerçek çağrı sesi içerir; `.gitignore` bunları dışarıda tutar, repoya girmez.
 
 Karar kuralı: yeni model ayrılmış çağrılarda kelime hata oranını **en az 2 puan** düşürüyorsa kullanılır
 (`WHISPER_MODEL=whisper-firma-ct2`, backend yeniden başlatılır). Düşürmüyorsa çalışan model kalır; daha çok
@@ -85,12 +92,11 @@ Başlangıç modeli: ince ayar Whisper'ın eğitilebilir (transformers) biçimin
 `whisper-tel2-ct2` yalnız çalıştırma biçimidir.
 - Eğitilebilir başlangıç modeli **`modeller/whisper-tel2`** klasörüdür (`model.safetensors`, 1,6 GB): çalışan
   `whisper-tel2-ct2`'nin eğitilebilir hâli. `modeller-v5` sürümünde ayrıca verilir:
-  `python src/modelleri_indir.py --yalniz whisper-tel2`.
+  `.\.venv\Scripts\python.exe src\modelleri_indir.py --yalniz whisper-tel2`.
 - Yoksa temel Whisper'dan başlanır ve telefon sesine alışma kazancı aynı eğitimde herkese açık gerçek konuşmayla
   (YODAS, CC BY 3.0; whisper-tel2 de böyle eğitildi) yeniden kazanılır:
 
-      python -u src/whisper_egit.py --model openai/whisper-large-v3-turbo --yodas-paket 4 \
-          --yerel data/firma_stt --adim 2000 --cikti modeller/whisper-firma --ct2
+      .\.venv\Scripts\python.exe -u src\whisper_egit.py --model openai/whisper-large-v3-turbo --yodas-paket 4 --yerel data/firma_stt --adim 2000 --cikti modeller/whisper-firma --ct2 --isci 0
 
   Önce/sonra karşılaştırması yine çalışan `whisper-tel2-ct2` ile yapılır (aynı karar kuralı).
 

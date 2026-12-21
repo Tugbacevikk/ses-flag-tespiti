@@ -87,7 +87,7 @@ alıcı (klasör izler) / web (nginx) → API → Redis Streams kuyruğu → iş
 salt okunur bağlanır. Yerelde 8001'de uvicorn çalışıyorsa önce onu kapat (aynı port).
 
 ```
-python src/modelleri_indir.py
+python src/modelleri_indir.py    # Windows: .\.venv\Scripts\python.exe src\modelleri_indir.py
 copy .env.docker.ornek .env      # POSTGRES_SIFRE, MODELLER_DIR (ve sunucuda API_ANAHTARI) yaz
 docker compose up -d             # hazır imajlar (ghcr.io); kaynaktan derlemek için: docker compose up -d --build
 docker compose exec api python -m flagapi.kontrol   # sistem kontrolü: ✓ / ! / ✗ ve ne yapılacağı
@@ -103,8 +103,8 @@ docker compose up -d --scale isci=4 --scale isci-hafif=1   # yük artınca ses i
 
 Not: PostgreSQL şifresi hacim ilk oluşturulurken kaydedilir. Sonradan `.env`'deki `POSTGRES_SIFRE` değişirse API/işçi
 "password authentication failed" verir; hacmi silmeden eşitlemek için:
-`docker compose exec postgres sh -c 'psql -U flag -d flag -c "ALTER USER flag WITH PASSWORD '"'"'$POSTGRES_PASSWORD'"'"'"'` ve
-`docker compose restart api isci isci-hafif alici yedek`.
+`docker compose exec postgres psql -U flag -d flag -c "ALTER USER flag WITH PASSWORD '<.env'deki POSTGRES_SIFRE>'"`
+(PowerShell ve Linux'ta aynı), ardından `docker compose restart api isci isci-hafif alici yedek`.
 
 Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/saglik` (Redis modunda `ayar` ve `son_analiz`).
 
@@ -178,7 +178,7 @@ Arayüz: http://localhost:8080 · Sağlık: `curl http://localhost:8001/api/sagl
   yeniden kur). Model yerelde çalışır, metin dışarı gitmez.
 - **Gelen kayıtlar klasörü (alıcı servis):** santralin/SFTP'nin kayıt bıraktığı klasörü izler, yeni ses dosyalarını
   kendiliğinden yükler; yüklenen dosya silinir (`SES_SAKLA=evet` ise `islendi/<tarih>/` altına taşınır), bozuklar `hatali/`ye gider. Yerelde:
-  `cd backend && python -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
+  `cd backend; ..\.venv\Scripts\python.exe -m flagapi.alici --klasor D:\gelen_kayitlar`; Docker'da `alici` servisi (`GELEN_DIR_HOST`).
 - **Toplu işleme:** `python src/toplu_isle.py D:\kayitlar` → klasördeki bütün sesleri işler, sonuçlar veritabanında ve
   `D:\kayitlar\flag_sonuclari\cagrilar.csv` + `flagler.csv` (Excel'de açılır).
 - **API:** `POST /api/calls` (yükle) · `GET /api/calls/{id}` · `/transcript` · `/flags` · `POST /api/calls/{id}/flagle`

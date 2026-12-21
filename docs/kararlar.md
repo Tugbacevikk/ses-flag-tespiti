@@ -498,3 +498,17 @@ Tarama bulguları ve yapılanlar:
   sayısı değişmedi.
 - Değiştirilmeyen (bilinçli): `isleme.py` (640 satır) tek bir hattın aşamalarıdır, testleri sıkı; teslim öncesi
   bölmek risk/fayda açısından ertelendi. `Sonuc` bileşeni (540 satır) ortak durum paylaştığı için bölünmedi.
+
+## K-047 PostgreSQL'e özgü iki hata ve PostgreSQL testleri (21.12.2026)
+
+Docker temiz kurulum denemesi (PostgreSQL) iki hatayı ortaya çıkardı; ikisi de SQLite'ta görünmüyordu:
+1. **model_surumu taşması (kritik):** altılı topluluğun sürüm adı 207 karakter, `cagrilar.model_surumu` ve
+   `flagler.model_surumu` `String(128)`'di. PostgreSQL'de her çağrı "value too long" ile hata veriyordu. İki sütun
+   `Text` yapıldı (göç 0009, mevcut veri korunur; PostgreSQL 16'da 0008 → 0009 denendi).
+2. **Saat dilimi kayması:** sunucunun saat dilimi UTC değilse (ör. Europe/Istanbul) zamanlar TIMESTAMP sütununa yerel
+   saat olarak yazılıyor, yaş hesapları (6 saatte bitmeyen görevin bırakılması, saklama süresi) 3 saat kayıyordu.
+   PostgreSQL bağlantısında oturum saat dilimi UTC'ye sabitlendi.
+Önlem: backend testleri `TEST_DB_URL` verilince gerçek PostgreSQL'de koşar (her testten önce şema sıfırlanır); CI'da
+`postgres` işi PostgreSQL 16 + Europe/Istanbul saat dilimiyle 179 testi çalıştırır. Uzun sürüm adı için ayrı test var.
+Ayrıca: `.gitignore` `data/firma*/` (firma içi Whisper verisi `data/firma_stt*` artık kesin dışarıda), pilot kılavuzu
+ve README komutları Windows PowerShell'e göre düzeltildi.

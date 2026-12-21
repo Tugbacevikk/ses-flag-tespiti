@@ -44,7 +44,8 @@ class Cagri(Taban):
     durum: Mapped[str] = mapped_column(String(16), default="sirada", index=True)
     hata: Mapped[str | None] = mapped_column(Text)
     stt_motoru: Mapped[str | None] = mapped_column(String(64))
-    model_surumu: Mapped[str | None] = mapped_column(String(128))
+    # topluluk sürümü uzun olabilir (altılı: ~210 karakter, K-047): sınırsız metin
+    model_surumu: Mapped[str | None] = mapped_column(Text)
     ek_bilgi: Mapped[dict] = mapped_column(JSON, default=dict)  # santral/CRM metadata'sı
     olusturma: Mapped[datetime] = mapped_column(default=simdi, index=True)
     bitis: Mapped[datetime | None] = mapped_column()
@@ -96,7 +97,7 @@ class Flag(Taban):
     bas: Mapped[float] = mapped_column(Float)
     bit: Mapped[float] = mapped_column(Float)
     konusmaci: Mapped[str] = mapped_column(String(32))
-    model_surumu: Mapped[str] = mapped_column(String(128))
+    model_surumu: Mapped[str] = mapped_column(Text)
     # modelin bu flag'e güveni (0–1, kelimelerin ortalaması); sözlük/elle eklenen flag'de yok
     guven: Mapped[float | None] = mapped_column(Float, nullable=True)
     # konu (kural tabanlı, flagapi/altkategori.py): urun/hizmet/personel/fiyat/gecikme/kalite, abonelik/siparis/…
@@ -199,7 +200,10 @@ class IslemGecmisi(Taban):
 
 def baglan(db_url: str):
     """(engine, oturum fabrikası) döner ve tabloları oluşturur."""
-    kw = {"connect_args": {"check_same_thread": False}} if db_url.startswith("sqlite") else {"pool_pre_ping": True}
+    # PostgreSQL: oturum saat dilimi UTC'ye sabit. Zamanlar UTC yazılıp okunur; sunucu yerel saatteyse (ör. Europe/Istanbul)
+    # TIMESTAMP sütununa yerel saat yazılır ve yaş hesapları (bayat görev, saklama süresi) saat farkı kadar kayardı.
+    kw = ({"connect_args": {"check_same_thread": False}} if db_url.startswith("sqlite")
+          else {"pool_pre_ping": True, "connect_args": {"options": "-c timezone=UTC"}})
     motor = create_engine(db_url, **kw)
     if db_url.startswith("sqlite"):
         @event.listens_for(motor, "connect")

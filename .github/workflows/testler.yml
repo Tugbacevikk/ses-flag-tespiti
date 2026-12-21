@@ -26,6 +26,37 @@ jobs:
         working-directory: backend
         run: python -m pytest -q
 
+  postgres:
+    # backend testleri gerçek PostgreSQL'de (Docker kurulumundaki gibi): SQLite'ın uygulamadığı sütun uzunluğu,
+    # saat dilimi ve eşzamanlılık davranışı burada yakalanır (K-047)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flag
+          POSTGRES_PASSWORD: flag
+          POSTGRES_DB: flagtest
+          TZ: Europe/Istanbul
+          PGTZ: Europe/Istanbul
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U flag" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Paketler
+        run: pip install -r backend/requirements.txt "psycopg[binary]>=3.1"
+      - name: Backend testleri (PostgreSQL)
+        working-directory: backend
+        env:
+          TEST_DB_URL: postgresql+psycopg://flag:flag@localhost:5432/flagtest
+        run: python -m pytest -q
+
   web:
     runs-on: ubuntu-latest
     defaults:
