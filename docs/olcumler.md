@@ -807,3 +807,19 @@ Yorum: 10.12'deki modele göre her türde ilerleme (ŞİKAYET +0,05, İPTAL +0,0
 dörtlünün biraz gerisinde (5 kaçırılan fark, KÜFÜR'de 6 örnekten 1 hata); seçim setlerinin toplamında ise öndeydi
 (4 set toplam kaçırılan 279 → 251, Whisper metninde %78 → %80). Fark iki yönde de küçük ve örnek sayısı az
 (177 cümle); kör testi seçim için kullanmama kuralı gereği altılı kalır.
+
+## Uzun çağrı ve bellek (30 dakika, 21.12.2026)
+
+Ekran kartlı yerel backend (altılı + whisper-tel2-ct2), 3 × 30 dakikalık sentetik stereo çağrı (gürültülü sentetik
+seslerin art arda eklenmesiyle, `yuk_testi.py --uzunluk 30 --kaynak`), eşzamanlı 1. 3/3 bitti, hata 0, yükleme reddi yok.
+
+| | değer |
+|---|---|
+| çağrı başına toplam | ortanca 75,7 sn (STT 57,5 · flag aşaması 16,1 · okuma 1,8) |
+| RTF | 0,042 (bir işçi saatte ~24 saat ses) |
+| backend RAM | başta 2895 MB · tepe 3777 MB · sonda 2145 MB |
+| sızıntı göstergesi | ilk çeyrek ortanca 2760 → son çeyrek 2385 MB (−374 MB): **kararlı, artış yok** |
+| işlemci | ortalama %247, tepe %995 (12 mantıksal çekirdek) |
+
+30 dakikalık çağrı tek parça işlenir; bellek çağrı sırasında ~0,9 GB yükselir, çağrı bitince geri döner.
+Docker (PostgreSQL, ayrıcalıksız kullanıcı uid 10001) ile uçtan uca deneme de aynı gün geçti.

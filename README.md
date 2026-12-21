@@ -251,6 +251,7 @@ doğrulanmadı.** Ölçüm yolu: [docs/pilot_kilavuzu.md](docs/pilot_kilavuzu.md
 | Aynı küfür iki flag | Liste ve modelin yan yana bulduğu küfür iki ayrı flag sayılabilir ("oruspu" + "çocukları") | Çağrı yine KÜFÜR'lü; sayılar flag düzeyinde biraz şişer |
 | Mono kayıtta konuşmacı | 2'den fazla kişi ya da iç içe konuşma ayırmayı şaşırtabilir | Stereo kayıt önerilir; satır başından rol düzeltilir |
 | Kelime listesi | Yalnız yazılan ifadeyi bulur; farklı söyleyiş için "anlamdan bul" (tanımlı özel tür) ya da model eğitimi | — |
+| Uzun çağrı | 30 dakikalık çağrı denendi: tek parça işlenir, bellek çağrı boyunca ~0,9 GB yükselip geri döner (sızıntı yok); 120 dakikadan uzun ses reddedilir (`MAX_SURE_DK`) | — |
 | Kapasite (ekran kartısız) | 6 çekirdekte saatte ~126 stereo çağrı (ort. 1 dk); yalnız müşteri kanalı ile ~242 | Kapasite hesabı: yönetici kılavuzu |
 
 Model kararları kuralı: hiçbir karar firma çağrısı olmadan "otomatik yaptırım" olarak kullanılmamalı; flag'ler insan
