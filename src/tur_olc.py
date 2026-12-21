@@ -85,7 +85,6 @@ NEGATIF = ("bilgi", "sikayet", "notr")
 def kur(flag_model, gliner: str | None, ipucu: str | None, esik: float):
     """Geçici veritabanı + çalışan sistemin İşleyici'si; FATURA türü ve listesi API ile tanımlanır."""
     from fastapi.testclient import TestClient
-
     from flagapi.api import uygulama_kur
     from flagapi.ayarlar import Ayarlar
     from flagapi.flag import ModelFlagMotoru
@@ -204,14 +203,14 @@ def main() -> None:
     yaz("|---|" + "---|" * (len(GRUPLAR) + 3))
     yaz(satir("A) yeni tür yok: ŞİKAYET + konu “fiyat”", sayim(A)))
     yaz(satir("(bilgi) ŞİKAYET, konusu ne olursa olsun", sayim(A2)))
-    for ad in sonuclar:
+    for ad, sonuc_ad in sonuclar.items():
         k = yollar[ad]["kod"]
-        B = gruplu([any(f["tur"] == k for f in fl) for fl in sonuclar[ad]])
+        B = gruplu([any(f["tur"] == k for f in fl) for fl in sonuc_ad])
         etiket = {"liste": "B) yeni tür, yalnız liste", "liste+anlam": f"C) yeni tür, liste + anlam ≥ {a.esik}",
                   "liste+anlam+ipucu": f"C') liste + anlam ≥ {a.esik} + ipucu"}[ad]
         yaz(satir(etiket, sayim(B)))
         AB = gruplu([any(f["tur"] == k or (f["tur"] == "SIKAYET" and f.get("alt_kategori") == "fiyat") for f in fl)
-                     for fl in sonuclar[ad]])
+                     for fl in sonuc_ad])
         yaz(satir(f"{etiket.split(')')[0]}) ya da A (ikisinden biri)", sayim(AB)))
     if any(y["ipucu"] for y in yollar.values()):
         yaz(f"\nİpucu (arayüzün önerdiği): {next(y['ipucu'] for y in yollar.values() if y['ipucu'])}")
