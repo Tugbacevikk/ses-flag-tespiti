@@ -296,9 +296,6 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
           {sonuc.model_surumu === 'yok' && (
             <p className="uyari">Flag modeli yüklü değil: metin gerçek, ama flag tespiti yapılmadı.</p>
           )}
-          {!sonuc.ornek && sonuc.siralar.length === 0 && (
-            <p className="uyari">Kayıtta konuşma bulunamadı ya da STT modeli yüklü değil.</p>
-          )}
         </div>
         <div className="dugmeler sonuc-eylemler">
           {sonuc.cagriId && (
@@ -364,6 +361,18 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
         <ZamanCizelgesi sonuc={sonuc} flagler={gorunen} zaman={zaman} onGit={saniyeyeGit} onFlag={git} />
       </div>
 
+      {!sonuc.ornek && sonuc.siralar.length === 0 ? (
+        <div className="bos-cagri" role="status">
+          <h3>Bu çağrıda konuşma bulunamadı</h3>
+          <p className="soluk">Ses tanıma hiçbir konuşma sırası çıkarmadı. Olası nedenler:</p>
+          <ul className="soluk">
+            <li>Kayıt sessiz, yalnızca müzik ya da bekleme anonsu içeriyor.</li>
+            <li>Analiz sırasında ses tanıma modeli yüklü değildi (Sistem sayfasındaki denetime bakın).</li>
+            <li>Stereo kayıtta "yalnız müşteriyi yazıya çevir" açıkken müşteri kanalı boştu.</li>
+          </ul>
+          <p className="soluk">Yeniden denemek için çağrıyı silip dosyayı tekrar yükleyin; aynı dosya silinmeden yüklenirse bu sonuç açılır.</p>
+        </div>
+      ) : (
       <div className="iki-sutun">
         <section className={`transkript${ekleMod ? ' ekle-mod' : ''}${bolMod ? ' bol-mod' : ''}`} aria-label="Transkript">
           {bolMod && (
@@ -585,6 +594,7 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
           </ol>
         </aside>
       </div>
+      )}
     </div>
   )
 }
