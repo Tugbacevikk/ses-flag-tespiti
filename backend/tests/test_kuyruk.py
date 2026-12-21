@@ -106,3 +106,45 @@ def test_redis_oncelik():
     assert islenen == ["acil", "n1"]
     assert r.xpending(AKIS_YUKSEK, GRUP)["pending"] == 0 and r.xpending(AKIS, GRUP)["pending"] == 0
     assert RedisKuyruk(r).durum()["bekleyen"] == 0
+
+
+def test_yeniden_bekleme_artar_ve_sinirli():
+    from flagapi.kuyruk import EN_COK_BEKLEME_SN, yeniden_bekleme
+    assert [yeniden_bekleme(d, 5) for d in (1, 2, 3)] == [5, 10, 20]
+    assert yeniden_bekleme(10, 5) == EN_COK_BEKLEME_SN and yeniden_bekleme(3, 0) == 0
+
+
+def test_thread_kuyruk_denemeler_arasinda_bekler():
+    import threading
+    import time
+
+    from flagapi.kuyruk import ThreadKuyruk
+    zamanlar, bitti = [], threading.Event()
+
+    def patla(i):
+        zamanlar.append(time.monotonic())
+        raise RuntimeError("geçici")
+
+    k = ThreadKuyruk(1, max_deneme=3, bekleme_sn=0.1)
+    k.bagla(patla, lambda i, n: bitti.set())
+    k.ekle("is-b")
+    assert bitti.wait(5)
+    k.kapat()
+    araliklar = [b - a for a, b in zip(zamanlar, zamanlar[1:])]
+    assert len(zamanlar) == 3 and araliklar[0] >= 0.09 and araliklar[1] >= 0.19  # 0,1 sn sonra 0,2 sn
+
+
+def test_redis_denemeler_arasinda_bekler():
+    import time
+    zamanlar = []
+
+    def patla(i):
+        zamanlar.append(time.monotonic())
+        raise RuntimeError("geçici")
+
+    r, t, birakilan = kur(patla, max_deneme=2)
+    t.bekleme_sn = 0.15
+    RedisKuyruk(r).ekle("is-r")
+    while t.bir_tur():
+        pass
+    assert len(zamanlar) == 2 and zamanlar[1] - zamanlar[0] >= 0.14 and birakilan

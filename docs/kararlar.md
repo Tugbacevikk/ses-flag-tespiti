@@ -464,3 +464,17 @@ Gözden geçirmede iki P3 bulgu:
    olmalı (422); örnekleme 8–192 kHz, kanal 1–8 (422); süre en fazla `MAX_SURE_DK` (varsayılan 120, 413).
    Ses çözme: ffmpeg `-t MAX_SURE_DK`, `-threads 1`, 600 sn zaman aşımı; soundfile da en fazla o kadar kare okur.
    Reddedilen dosya diske kalmaz, kuyruğa girmez.
+
+## K-045 İşletim sağlamlaştırma: yeniden deneme beklemesi, log gizliliği, güvenlik taraması, kaynak ölçümü (21.12.2026)
+
+Dış gözden geçirmedeki SaaS planından tek firmalı, kendi sunucusunda çalışan kuruluma uyan kod maddeleri alındı
+(tenant, abonelik, tenant kotası, OIDC bu kuruluma uymuyor):
+- **Yeniden deneme beklemesi** (`YENIDEN_BEKLEME_SN`, varsayılan 5): başarısız iş 5 → 10 → 20 sn … (en fazla 60) sonra
+  yeniden denenir; önceden hemen deneniyordu, geçici hatada (veritabanı kilidi, bellek, ağ) aynı hatayı tekrar alırdı.
+  Thread ve Redis kuyruğunda aynı. Redis'te bekleme sırasında kalp atışı sürer, mesaj başka işçiye geçmez.
+- **Log gizliliği:** `tests/test_log_gizlilik.py` bir çağrıyı DEBUG düzeyinde işleyip transkript, arama ve metin
+  düzeltme uçlarını çağırır; logda konuşma kelimesi, dosya adı ya da API anahtarı aranır (yok). Bulunan tek açık:
+  uvicorn erişim logu adresin sorgu kısmını (`/api/ara?q=...`) yazıyordu; `SorguGizle` filtresi sorguyu atar.
+- **CI güvenlik işi:** pip-audit (backend + eğitim), npm audit (yalnız üretim, yüksek ve üstü), gitleaks.
+  21.12 yerel tarama: Python ve web bağımlılıklarında bilinen açık yok.
+- **Kaynak ölçümü:** `yuk_testi.py --kaynak` (RAM, işlemci, bellek artışı) ve `--uzunluk DK` (1/5/15/30 dk çağrı).

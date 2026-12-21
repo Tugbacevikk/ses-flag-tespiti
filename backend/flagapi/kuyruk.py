@@ -41,6 +41,13 @@ DLQ = "flag:dlq"
 CANLI = "flag:isci:"  # + tüketici adı; işçi her turda yeniler (TTL), sağlık/metrics canlı işçileri sayar
 CANLI_TTL_SN = 60
 ONCELIK = {"yuksek": 0, "normal": 1}
+EN_COK_BEKLEME_SN = 60.0
+
+
+def yeniden_bekleme(deneme: int, taban_sn: float) -> float:
+    """Başarısız denemeden sonra bekleme: taban, 2×taban, 4×taban… (en fazla 60 sn). Geçici hatalar (veritabanı
+    kilidi, bellek sıkışması, ağ) kendiliğinden düzelsin diye; hemen yeniden denemek çoğu zaman aynı hatayı verir."""
+    return 0.0 if taban_sn <= 0 else min(EN_COK_BEKLEME_SN, taban_sn * 2 ** (deneme - 1))
 
 
 def _s(v) -> str:
@@ -58,7 +65,8 @@ class ThreadKuyruk:
     """Aynı süreçte iş parçacığı havuzu. Süreç kapanırsa işler kaybolmaz: veritabanında 'sirada' kalırlar,
     API açılışta onları yeniden kuyruğa alır."""
 
-    def __init__(self, isci: int, max_deneme: int = 3):
+    def __init__(self, isci: int, max_deneme: int = 3, bekleme_sn: float = 0.0):
+        self.bekleme_sn = bekleme_sn
         self._havuz = ThreadPoolExecutor(isci, thread_name_prefix="flag-isci")
         self.max_deneme = max_deneme
         self._isle: Callable[[str], object] | None = None
@@ -86,6 +94,8 @@ class ThreadKuyruk:
                 except Exception as e:  # noqa: BLE001 — havuz ölmesin
                     log.exception("iş hata verdi %s (deneme %d/%d)", is_id, deneme, self.max_deneme)
                     hata = f"{type(e).__name__}: {e}"
+                    if deneme < self.max_deneme:
+                        time.sleep(yeniden_bekleme(deneme, self.bekleme_sn))
             self._birak(is_id, f"en fazla deneme ({self.max_deneme}) aşıldı; son hata: {hata}")
         finally:
             with self._kilit:
@@ -146,8 +156,10 @@ class RedisKuyruk:
 class RedisTuketici:
     def __init__(self, istemci, isle: Callable[[str], object], birak: Callable[[str, str], None],
                  max_deneme: int = 3, claim_idle_ms: int = 120_000, heartbeat_sn: float = 30.0,
-                 block_ms: int = 2000, tuketici: str | None = None, akislar: tuple[str, ...] = AKISLAR):
+                 block_ms: int = 2000, tuketici: str | None = None, akislar: tuple[str, ...] = AKISLAR,
+                 bekleme_sn: float = 0.0):
         self.r, self.isle, self.birak = istemci, isle, birak
+        self.bekleme_sn = bekleme_sn
         self.akislar = tuple(akislar)  # öncelik sırasıyla dinlenen akışlar (isci.py --asama)
         self.max_deneme, self.claim_idle_ms = max_deneme, claim_idle_ms
         self.heartbeat_sn, self.block_ms = heartbeat_sn, block_ms
@@ -215,6 +227,8 @@ class RedisTuketici:
         except Exception as e:  # noqa: BLE001
             log.exception("iş hata verdi %s deneme=%d", is_id, toplam)
             if toplam < self.max_deneme:
+                # kalp atışı sürerken bekle (mesaj başka işçiye geçmesin), sonra yeniden kuyruğa
+                self._dur.wait(yeniden_bekleme(toplam, self.bekleme_sn))
                 self.r.xadd(akis, {"is_id": is_id, "deneme": str(toplam + 1)})
             else:
                 self._vazgec(akis, msg_id, is_id, f"{type(e).__name__}: {e}", onayla=False)

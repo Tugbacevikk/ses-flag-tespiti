@@ -769,3 +769,20 @@ set 1 İADE kontrol 7 → 9/10, set 2 ŞİKAYET kontrol 5 → 6/6, bekleyen iade
 Anlamdan bul TESEKKUR (B ile, çelişen tür kuralıyla): liste + anlam ≥ 0.8 ipucusuz + çelişen tür (Şikâyet, Küfür)
 33/40 içten, alaycı 2/15, kalıp 0, olumsuz 0 → kesinlik 0.94, F1 0.88 (kuralsız 0.8: 37/40, alaycı 6/15, kesinlik
 0.84). Model 40 övgüden 5'ini hâlâ ŞİKAYET sayıyor (övgü örnekleri sonraki eğitimde).
+
+## Yalnız müşteri kanalı (TEMSILCI_KANALI_ATLA), işlemci (21.12.2026)
+
+i5-11400H (6 çekirdek), ekran kartı kapalı, altılı flag modeli, whisper-tel2-ct2; 20 stereo çağrı (ortalama 56 sn),
+`yuk_testi.py --adet 20 --esz 1`, iki ölçümde farklı tohum. 20/20 bitti, hata 0.
+
+| | normal (iki kanal) | yalnız müşteri | oran |
+|---|---|---|---|
+| saatte çağrı | 126 | 242 | 1,92× |
+| saatte ses | 2,0 saat | 3,8 saat | 1,90× |
+| RTF ortanca / p95 | 0,478 / 0,755 | 0,251 / 0,416 | 1,90× |
+| STT ortalama (sn/çağrı) | 27,6 | 14,0 | 1,97× |
+| bekleme p50 / p95 (sn) | 25,1 / 52,8 | 14,5 / 28,5 | |
+| flag aşaması ortanca (sn) | 0,55 | 0,36 | |
+
+Süre neredeyse tamamen ses tanımada; temsilci kanalı atlanınca o yarıya iniyor. Bedeli: temsilcinin küfrü ve
+temsilcide aranan özel türler bulunmaz.

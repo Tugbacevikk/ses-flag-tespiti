@@ -60,7 +60,7 @@ ALANLAR: dict[str, Alan] = {
         0.1, 0.9, 0.05, "Yükseltirseniz daha çok kelime şüpheli görünür.", "Arayüzde hemen geçerli."),
     "temsilci_kanali_atla": Alan(
         "Stereo kayıtta yalnız müşteriyi yazıya çevir", "Temsilci kanalı yazıya çevrilmez; işlemcide saatte işlenen "
-        "çağrı yaklaşık iki katına çıkar. Bedeli: temsilcinin küfrü ve temsilcide aranan özel türler bulunmaz, "
+        "çağrı yaklaşık iki katına çıkar (ölçüm: 6 çekirdekte saatte 126 → 242 çağrı). Bedeli: temsilcinin küfrü ve temsilcide aranan özel türler bulunmaz, "
         "transkriptte temsilci satırları görünmez.", "acik_kapali", "Kapasite",
         ipucu="Ekran kartı yoksa ve çağrı sayısı yetişmiyorsa açın. Mono kayıtları etkilemez (orada konuşmacılar sesten "
               "ayrılır).",

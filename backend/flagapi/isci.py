@@ -57,7 +57,8 @@ def main() -> None:
     if asama != "stt":  # flag aşamasını yapan işçide anlam modeli önceden yüklensin (ilk çağrı beklemesin)
         isleyici.anlam_isit()
     gorevci = Gorevci(isleyici, RedisKuyruk(r))
-    tuketici = RedisTuketici(r, gorevci.isle, gorevci.birak, a.max_deneme, akislar=ASAMA_AKISLARI[asama])
+    tuketici = RedisTuketici(r, gorevci.isle, gorevci.birak, a.max_deneme, akislar=ASAMA_AKISLARI[asama],
+                             bekleme_sn=a.yeniden_bekleme_sn)
     logging.getLogger(__name__).info("işçi aşaması: %s", asama)
     signal.signal(signal.SIGINT, lambda *_: tuketici.durdur())
     signal.signal(signal.SIGTERM, lambda *_: tuketici.durdur())

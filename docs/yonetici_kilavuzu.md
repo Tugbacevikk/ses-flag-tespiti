@@ -124,14 +124,17 @@ bu yüzden yalnız ses → metne ayrılan işlemci / ekran kartıyla belirlenir.
 - Aynı makinede aynı anda daha çok çağrı işlemek işlemcide az kazandırır (Whisper bütün çekirdekleri kullanıyor);
   kapasite **çekirdek sayısıyla** artar. Kabaca: işlemcide çekirdek başına saatte ~0,3 saat ses.
 - **Stereo kayıtta yalnız müşteri:** Sistem sayfasındaki "Stereo kayıtta yalnız müşteriyi yazıya çevir" ayarı
-  (`TEMSILCI_KANALI_ATLA`) temsilci kanalını atlar; ses → metin süresi yaklaşık yarıya iner. Bedeli: temsilcinin
+  (`TEMSILCI_KANALI_ATLA`) temsilci kanalını atlar; ses → metin süresi yarıya iner (ölçüm, 6 çekirdekli i5, 56 sn'lik
+  stereo çağrı: saatte 126 → **242** çağrı, 1,9 kat; RTF 0,48 → 0,25). Bedeli: temsilcinin
   küfrü ve temsilcide aranan özel türler bulunmaz.
 - Hesap: günlük ses saati = günlük çağrı × ortalama dakika / 60. Gereken makine = günlük ses saati ÷ (makinenin
   saatte işlediği ses × günlük çalışma saati). Örnek: günde 2000 çağrı × 3 dk = 100 saat ses; 6 çekirdekli işlemci
   (~2 saat/saat) 24 saat çalışırsa ~48 saat işler → **3 makine** (ya da 12+ çekirdekli 2 makine); tek ekran kartlı
   makine ~14 saat/saat → **1 makine** (~7 saatte biter).
 - Kendi donanımınızda ölçmek için: `python src/yuk_testi.py <ses klasörü> --adet 20 --esz 1` (aşama süreleri ve
-  "bir işçi saatte ~N saat ses işler" satırı).
+  "bir işçi saatte ~N saat ses işler" satırı). Bellek ve işlemci için `--kaynak` ekleyin (başlangıç/tepe/son RAM,
+  ortalama/tepe işlemci, bellek sürekli artıyor mu). Uzun çağrı ölçümü: `--uzunluk 30` her yüklemeyi klasördeki
+  seslerden birleştirilmiş 30 dakikalık tek çağrı yapar (1, 5, 15, 30 dk ayrı ayrı denenir).
 
 ## 7. Yedek ve geri yükleme
 

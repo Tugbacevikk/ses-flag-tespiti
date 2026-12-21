@@ -44,6 +44,8 @@ class Ayarlar:
     redis_url: str | None = field(default_factory=lambda: os.getenv("REDIS_URL") or None)
     isci_sayisi: int = field(default_factory=lambda: int(os.getenv("ISCI_SAYISI", "2")))
     max_deneme: int = field(default_factory=lambda: int(os.getenv("MAX_DENEME", "3")))
+    # başarısız denemeden sonra bekleme (sn): 5 → 10 → 20 … (en fazla 60); 0 = hemen yeniden dene
+    yeniden_bekleme_sn: float = field(default_factory=lambda: float(os.getenv("YENIDEN_BEKLEME_SN", "5")))
     # STT: "whisper" (faster-whisper; gerçek çağrılarda mihu'dan çok daha iyi, K-013), "mihu" (sherpa-onnx, CPU)
     # ya da "yok" (yalnız test/geliştirme; metin üretmez)
     stt: str = field(default_factory=lambda: os.getenv("STT_MOTORU", "whisper"))
@@ -117,7 +119,7 @@ class Ayarlar:
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))
     # Ses dosyası saklansın mı? Varsayılan HAYIR: analiz bitince (ya da son denemede hata olunca) ses silinir,
     # yalnız sonuç (maskeli metin, flag'ler) veritabanında kalır. Arayüzde ses oynatmak için SES_SAKLA=evet.
-    # Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide kapasite ~2 kat; temsilcide küfür ve temsilcide
+    # Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide ölçüm: saatte 126 → 242 çağrı, 1,9 kat; temsilcide küfür ve temsilcide
     # aranan özel türler bulunmaz). Canlı ayar; varsayılan kapalı.
     temsilci_kanali_atla: bool = field(
         default_factory=lambda: os.getenv("TEMSILCI_KANALI_ATLA", "0").lower() in ("1", "evet", "true", "yes"))

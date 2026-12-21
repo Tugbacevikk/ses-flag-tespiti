@@ -41,3 +41,28 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  guvenlik:
+    # bağımlılık açıkları (Python + web) ve repoya yanlışlıkla girmiş gizli anahtar taraması
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Python bağımlılık açıkları (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt -r requirements-egitim.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Web bağımlılık açıkları (npm audit, yalnız üretim paketleri)
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high
+      - name: Gizli anahtar taraması (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

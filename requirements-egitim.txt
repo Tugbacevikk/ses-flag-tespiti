@@ -20,3 +20,4 @@ peft>=0.12
 av>=12
 faster-whisper>=1.1
 soundfile>=0.12
+psutil>=5.9  # src/yuk_testi.py --kaynak (RAM/işlemci ölçümü)

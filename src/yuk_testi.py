@@ -12,6 +12,15 @@ Klasördeki ses dosyaları sırayla kullanılır; her yüklemeye çok küçük b
 çağrı başına bekleme (yükleme → sonuç) p50/p95, hata sayısı, sağlık ucundaki kuyruk durumu.
 Not: thread modunda (Redis yok) kapasite ISCI_SAYISI ile, Redis modunda çalışan işçi sayısıyla sınırlıdır.
 
+--kaynak: backend'in (API portunu dinleyen süreç ve alt süreçleri; Redis modunda işçiler için --pid) bellek (RAM) ve
+işlemci kullanımını saniyede bir örnekler: başlangıç / tepe / son RAM, ortalama ve tepe işlemci; ilk ve son çeyrek
+RAM ortancası karşılaştırılır (sürekli artış = olası bellek sızıntısı). psutil gerekir.
+
+--uzunluk DK: klasördeki sesleri arka arkaya ekleyip her yüklemeyi DK dakikalık tek çağrı yapar (1, 5, 15, 30 dk
+ölçümü; yeni ses kaydı gerekmez). Aynı örnekleme hızı ve kanal sayısındaki dosyalar kullanılır, FLAC olarak gönderilir.
+
+    python src/yuk_testi.py data/ses --adet 3 --esz 1 --uzunluk 30 --kaynak
+
 --arayuz: yük sürerken arayüzün kullandığı uçların (çağrı listesi, Flag Arama, yeniden flag'leme) cevap süresini de
 ölçer (p50/p95). Darboğaz düzeltmesinin (ağır işler kuyrukta, flag aşaması ayrı akışta) asıl ölçüsü budur: ses
 kuyruğu dolu olsa bile bu süreler kısa kalmalı.
@@ -41,6 +50,93 @@ def _degistir(yol: Path, n: int) -> bytes:
     tampon = io.BytesIO()
     sf.write(tampon, veri, sr, format="WAV")
     return tampon.getvalue()
+
+
+def _uzun(dosyalar: list[Path], dk: float, n: int) -> tuple[bytes, float]:
+    """Dosyaları (aynı sr/kanal) art arda ekleyip dk dakikalık ses; aralara 0,5 sn sessizlik. → (FLAC baytları, sn)"""
+    import numpy as np
+    import soundfile as sf
+
+    ilk = sf.info(dosyalar[0])
+    uygun = [p for p in dosyalar if (i := sf.info(p)).samplerate == ilk.samplerate and i.channels == ilk.channels]
+    hedef, parcalar, toplam = int(dk * 60 * ilk.samplerate), [], 0
+    bosluk = np.zeros((ilk.samplerate // 2, ilk.channels), "float32")
+    sira = n
+    while toplam < hedef:
+        v, _ = sf.read(uygun[sira % len(uygun)], dtype="float32", always_2d=True)
+        sira += 1
+        parcalar += [v, bosluk]
+        toplam += len(v) + len(bosluk)
+    ses = np.concatenate(parcalar)[:hedef]
+    ses = ses + np.random.default_rng(n).normal(0, 1e-4, ses.shape).astype("float32")
+    tampon = io.BytesIO()
+    sf.write(tampon, ses, ilk.samplerate, format="FLAC")
+    return tampon.getvalue(), len(ses) / ilk.samplerate
+
+
+class KaynakIzleyici:
+    """Backend süreçlerinin RAM ve işlemci kullanımını arka planda saniyede bir örnekler."""
+
+    def __init__(self, port: int, pidler: list[int], aralik: float = 1.0):
+        import psutil
+
+        self.psutil, self.aralik = psutil, aralik
+        kok = set(pidler)
+        if not kok:
+            try:
+                kok = {b.pid for b in psutil.net_connections("tcp")
+                       if b.laddr and b.laddr.port == port and b.status == psutil.CONN_LISTEN and b.pid}
+            except (psutil.AccessDenied, PermissionError):
+                kok = set()
+        if not kok:
+            raise SystemExit(f"{port} portunu dinleyen süreç bulunamadı; --pid ile verin")
+        self.surecler = []
+        for pid in kok:
+            p = psutil.Process(pid)
+            self.surecler += [p, *p.children(recursive=True)]
+        self.ornekler: list[tuple[float, float, float]] = []  # (zaman, RAM MB, işlemci %)
+        import threading
+
+        self._dur = threading.Event()
+        self._is = threading.Thread(target=self._dongu, daemon=True)
+
+    def _olc(self) -> tuple[float, float]:
+        ram = cpu = 0.0
+        for p in self.surecler:
+            try:
+                ram += p.memory_info().rss / 2**20
+                cpu += p.cpu_percent(None)
+            except self.psutil.Error:
+                continue
+        return ram, cpu
+
+    def _dongu(self) -> None:
+        self._olc()  # cpu_percent ilk çağrıda 0 döner
+        while not self._dur.wait(self.aralik):
+            ram, cpu = self._olc()
+            self.ornekler.append((time.perf_counter(), ram, cpu))
+
+    def baslat(self) -> None:
+        self._is.start()
+
+    def rapor(self) -> None:
+        self._dur.set()
+        self._is.join(timeout=5)
+        x = self.ornekler
+        if len(x) < 4:
+            print("kaynak: yeterli örnek yok")
+            return
+        ram, cpu = [r for _, r, _ in x], [c for _, _, c in x]
+        ceyrek = max(1, len(x) // 4)
+        bas, son = statistics.median(ram[:ceyrek]), statistics.median(ram[-ceyrek:])
+        cekirdek = self.psutil.cpu_count() or 1
+        print(f"\nkaynak ({len(self.surecler)} süreç, {len(x)} örnek, {cekirdek} mantıksal çekirdek):")
+        print(f"  RAM      : başta {ram[0]:.0f} MB · tepe {max(ram):.0f} MB · sonda {ram[-1]:.0f} MB")
+        print(f"  işlemci  : ortalama %{statistics.mean(cpu):.0f} · tepe %{max(cpu):.0f} "
+              f"(%100 = 1 çekirdek; makinenin tamamı %{100 * cekirdek})")
+        artis = son - bas
+        print(f"  sızıntı  : ilk çeyrek ortanca {bas:.0f} MB → son çeyrek {son:.0f} MB ({artis:+.0f} MB)"
+              + ("  ⚠ sürekli artış olabilir, daha uzun ölçün" if artis > max(200, 0.2 * bas) else "  (kararlı)"))
 
 
 ASAMALAR = [("okuma_sn", "ses okuma"), ("stt_sn", "ses tanıma (STT, konuşmacı ayırma dahil)"),
@@ -88,6 +184,10 @@ def main() -> None:
                     help="eklenen gürültünün tohumu: aynı klasörü ikinci kez ölçerken farklı verin (yoksa backend "
                          "aynı dosyayı 'daha önce işlendi' diye atlar)")
     ap.add_argument("--arayuz", action="store_true", help="yük sırasında arayüz uçlarının cevap süresini de ölç")
+    ap.add_argument("--kaynak", action="store_true", help="backend'in RAM ve işlemci kullanımını ölç (psutil)")
+    ap.add_argument("--pid", type=int, action="append", default=[],
+                    help="izlenecek süreç (Redis modunda işçi); verilmezse API portunu dinleyen süreç")
+    ap.add_argument("--uzunluk", type=float, help="her çağrı bu kadar dakika (klasördeki sesler art arda eklenir)")
     a = ap.parse_args()
 
     basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
@@ -97,14 +197,22 @@ def main() -> None:
     c = httpx.Client(base_url=a.api, timeout=600, headers=basliklar)
     print("sistem:", c.get("/api/saglik").json())
     print(f"{a.adet} çağrı hazırlanıyor ({len(dosyalar)} farklı dosyadan)...")
-    yukler = [(f"yuk_{a.tohum}_{i:04d}_{dosyalar[i % len(dosyalar)].name}",
-               _degistir(dosyalar[i % len(dosyalar)], a.tohum * 100_000 + i))
-              for i in range(a.adet)]
+    if a.uzunluk:  # büyük dosyalar: bellekte toplu tutulmaz, yükleme anında üretilir
+        yukler = [(f"yuk_{a.tohum}_{i:04d}_{a.uzunluk:g}dk.flac", None) for i in range(a.adet)]
+    else:
+        yukler = [(f"yuk_{a.tohum}_{i:04d}_{dosyalar[i % len(dosyalar)].name}",
+                   _degistir(dosyalar[i % len(dosyalar)], a.tohum * 100_000 + i))
+                  for i in range(a.adet)]
+    from urllib.parse import urlparse
+
+    izleyici = KaynakIzleyici(urlparse(a.api).port or 80, a.pid) if a.kaynak else None
 
     def bir_cagri(ad_veri):
         ad, veri = ad_veri
+        if veri is None:
+            veri, _ = _uzun(dosyalar, a.uzunluk, a.tohum * 100_000 + int(ad.split("_")[2]))
         t0 = time.perf_counter()
-        r = c.post("/api/calls", files={"dosya": (ad, veri, "audio/wav")})
+        r = c.post("/api/calls", files={"dosya": (ad, veri, "audio/flac" if ad.endswith(".flac") else "audio/wav")})
         if r.status_code != 202:
             return {"hata": f"yükleme {r.status_code}: {r.text[:120]}"}
         is_id, cagri = r.json()["is_id"], r.json()["cagri_id"]
@@ -146,11 +254,15 @@ def main() -> None:
     olcer = threading.Thread(target=arayuz_olc, daemon=True) if a.arayuz else None
     if olcer:
         olcer.start()
+    if izleyici:
+        izleyici.baslat()
     t0 = time.perf_counter()
     with ThreadPoolExecutor(a.esz) as havuz:
         sonuclar = list(havuz.map(bir_cagri, yukler))
     toplam = time.perf_counter() - t0
     dur.set()
+    if izleyici:
+        izleyici.rapor()
 
     basarili = [s for s in sonuclar if s.get("durum") == "bitti"]
     hatali = [s for s in sonuclar if s.get("durum") != "bitti"]

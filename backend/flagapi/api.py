@@ -58,9 +58,27 @@ from .yetki import IstekSiniri, aktif_kullanici, bul, izinli, kullanici_listesi
 log = logging.getLogger(__name__)
 
 
+class SorguGizle(logging.Filter):
+    """Uvicorn erişim logundan adresin sorgu kısmını (?q=...) atar: Flag Arama'ya yazılan kelime/ad loga düşmesin
+    (KVKK). Yol, yöntem ve durum kodu kalır."""
+
+    def filter(self, kayit: logging.LogRecord) -> bool:
+        a = kayit.args
+        if isinstance(a, tuple) and len(a) >= 3 and isinstance(a[2], str) and "?" in a[2]:
+            kayit.args = (*a[:2], a[2].split("?", 1)[0], *a[3:])
+        return True
+
+
+def erisim_logunu_gizle() -> None:
+    lg = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, SorguGizle) for f in lg.filters):
+        lg.addFilter(SorguGizle())
+
+
 def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: FlagMotoru | None = None,
                  kuyruk=None) -> FastAPI:
     a = ayarlar or Ayarlar()
+    erisim_logunu_gizle()
     a.depo.mkdir(parents=True, exist_ok=True)
     if a.db_url.startswith("sqlite:///"):
         Path(a.db_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +90,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
 
             kuyruk = RedisKuyruk(redis.Redis.from_url(a.redis_url))
         else:
-            kuyruk = ThreadKuyruk(a.isci_sayisi, a.max_deneme)
+            kuyruk = ThreadKuyruk(a.isci_sayisi, a.max_deneme, a.yeniden_bekleme_sn)
     isleyici = None
     if isinstance(kuyruk, ThreadKuyruk):  # yerel mod: işçi bu süreçteki iş parçacıklarıdır, modeller burada yüklenir
         isleyici = Isleyici(a, Oturum, stt or stt_kur(a.stt, a.mihu_dir, a.stt_is_parcacigi, a.whisper_model, a.whisper_cihaz,
