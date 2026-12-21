@@ -13,7 +13,8 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, event
+from sqlalchemy import (JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, create_engine,
+                        event)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 
@@ -31,12 +32,14 @@ class Taban(DeclarativeBase):
 
 class Cagri(Taban):
     __tablename__ = "cagrilar"
+    # analiz anahtarı benzersiz index ile (göç 0008 ile aynı ad): tablo yeniden kurulmadan eklenebilsin (K-051)
+    __table_args__ = (Index("uq_cagrilar_analiz_anahtari", "analiz_anahtari", unique=True),)
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=yeni_id)
     dosya_adi: Mapped[str] = mapped_column(String(255))
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     # "<sha256>:<STT modeli>": aynı ses aynı modelle bir kez işlenir. Eşzamanlı iki yüklemede ikinci kayıt veritabanı
     # kısıtına takılır (yarış yok). Hata ile biten çağrıda boşaltılır ki aynı dosya yeniden yüklenebilsin.
-    analiz_anahtari: Mapped[str | None] = mapped_column(String(200), unique=True)
+    analiz_anahtari: Mapped[str | None] = mapped_column(String(200))
     yol: Mapped[str] = mapped_column(Text)
     sure: Mapped[float | None] = mapped_column(Float)
     kanal_sayisi: Mapped[int | None] = mapped_column(Integer)

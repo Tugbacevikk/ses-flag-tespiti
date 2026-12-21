@@ -14,8 +14,14 @@ def test_bos_veritabani_goclerle_kurulur_ve_model_ile_ayni(tmp_path):
 
     m = create_engine(f"sqlite:///{tmp_path / 'yeni.db'}")
     assert goc_uygula(m) == "kuruldu" and mevcut(m) == en_guncel()
+    def tur_karsilastir(_ctx, _ins_sutun, _meta_sutun, ins_tur, meta_tur):
+        # SQLite metin uzunluğu uygulamaz; 0009 orada VARCHAR(128) → TEXT'i bilerek atlar (tablo yeniden kurulmasın)
+        if {type(ins_tur).__name__, type(meta_tur).__name__} <= {"VARCHAR", "String", "TEXT", "Text"}:
+            return False
+        return None
+
     with m.connect() as b:
-        fark = compare_metadata(MigrationContext.configure(b, opts={"compare_type": True}), Taban.metadata)
+        fark = compare_metadata(MigrationContext.configure(b, opts={"compare_type": tur_karsilastir}), Taban.metadata)
     assert fark == [], f"modelde göçü yazılmamış değişiklik var: {fark}"
     assert goc_uygula(m) == "guncel"
 

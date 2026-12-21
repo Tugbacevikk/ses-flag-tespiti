@@ -1,0 +1,63 @@
+"""vt_kurtar.py: 21.12 göç kazasını (SQLite, yabancı anahtar açık, cagrilar yeniden kurulurken bağlı satırların
+CASCADE ile silinmesi) canlandırır ve konuşma satırlarının kurtarıldığını doğrular (K-051)."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import sqlalchemy as sa
+from alembic import command
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import create_engine, event, text
+
+KOK = Path(__file__).parents[1]
+sys.path.insert(0, str(KOK / "backend"))
+sys.path.insert(0, str(KOK / "src"))
+from flagapi import gocler  # noqa: E402
+from vt_kurtar import kurtar  # noqa: E402
+
+
+def test_silinen_konusma_satirlari_kurtarilir(tmp_path):
+    m = create_engine(f"sqlite:///{tmp_path / 'vt.db'}")
+
+    @event.listens_for(m, "connect")
+    def _fk(c, _):
+        k = c.cursor()
+        k.execute("PRAGMA foreign_keys=ON")
+        k.execute("PRAGMA journal_mode=WAL")
+        k.close()
+
+    cfg = gocler._ayar()
+    with m.connect() as b:
+        cfg.attributes["connection"] = b
+        command.upgrade(cfg, "0007")
+        b.commit()
+        for i in range(30):
+            cid = f"{i:032x}"
+            b.execute(text("INSERT INTO cagrilar (id,dosya_adi,sha256,yol,durum,ek_bilgi,olusturma) "
+                           "VALUES (:i,'d','s','y','bitti','{}',CURRENT_TIMESTAMP)"), {"i": cid})
+            for n in range(10):
+                kel = [{"metin": f"kelime{j}", "bas": j * 0.4, "bit": j * 0.4 + 0.3,
+                        "etiket": "B-SIKAYET" if (n == 1 and j == 0) else "L-SIKAYET" if (n == 1 and j == 1) else "O"}
+                       for j in range(14)]
+                b.execute(text("INSERT INTO siralar (cagri_id,no,konusmaci,kanal,bas,bit,kelimeler) "
+                               "VALUES (:c,:n,'MUSTERI',0,:b,:e,:k)"), {"c": cid, "n": n, "b": n * 5.0, "e": n * 5 + 4.0, "k": json.dumps(kel)})
+        b.commit()
+        # 0008'in ilk (hatalı) hâli: tabloyu yeniden kuran batch işlemi, yabancı anahtarlar açıkken
+        op = Operations(MigrationContext.configure(b))
+        with op.batch_alter_table("cagrilar") as t:
+            t.add_column(sa.Column("analiz_anahtari", sa.String(200), nullable=True))
+            t.create_unique_constraint("uq_x", ["analiz_anahtari"])
+        b.commit()
+        assert b.execute(text("SELECT COUNT(*) FROM siralar")).scalar() == 0  # kaza
+    m.dispose()
+
+    r = kurtar(tmp_path / "vt.db", tmp_path / "kurtarilan.db")
+    assert r["butunluk"] == "ok"
+    assert r["siralar"] >= 0.8 * 300, r
+    assert r["siralari_olan_cagri"] >= 28 and r["flag_yeniden"] + r["flagler"] >= 25, r
+    with create_engine(f"sqlite:///{tmp_path / 'kurtarilan.db'}").connect() as b:
+        assert b.execute(text("SELECT COUNT(*) FROM flagler WHERE tur='SIKAYET'")).scalar() >= 25
+    assert (tmp_path / "vt.db").exists()  # kaynak yerinde

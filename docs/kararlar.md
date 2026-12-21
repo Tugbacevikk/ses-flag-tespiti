@@ -552,3 +552,28 @@ Bilinen sınırlılıklar README'de tablo hâlinde.
   **metin ve flag saklama süresi** (7–3650 gün). Saklama temizliği her çalışmada güncel ayarı okur; zamanlayıcı artık
   her zaman başlar (süre sonradan açılabilsin). Sistem sayfasında durum denetimi ve kurulum (salt okunur) ayarları kaldı.
 - Ekran görüntüleriyle denetlendi (sentetik çağrılar, açık/koyu tema); işlev değişmedi, testler geçiyor.
+
+## K-051 Olay: 0008 göçü SQLite'ta bağlı satırları sildi; düzeltme, koruma ve kurtarma (21.12.2026)
+
+**Ne oldu:** 0008'in (K-044) ilk hâli `op.batch_alter_table("cagrilar")` ile benzersiz kısıt ekliyordu. SQLite'ta bu,
+tabloyu yeniden kurmak (yeni tablo → kopyala → eskisini DROP → ad değiştir) demektir. Uygulama SQLite'ı
+`PRAGMA foreign_keys=ON` ile açtığı için eski `cagrilar`'ın DROP edilmesi `ON DELETE CASCADE` ile bütün `siralar`,
+`flagler`, `incelemeler` ve `isler` satırlarını sildi. Çağrı kayıtları kaldı, içleri boşaldı. Yerel SQLite kurulumu
+etkilendi; PostgreSQL (Docker) etkilenmedi (orada ALTER TABLE ile yapılır, tablo yeniden kurulmaz). Testler bunu
+yakalamadı: göç testleri boş veritabanıyla çalışıyordu.
+
+**Düzeltme:**
+- 0008: tablo yeniden kurulmaz; `ADD COLUMN` + ayrı benzersiz index (`uq_cagrilar_analiz_anahtari`; model de aynı
+  indexi tanımlar). 0009: SQLite'ta atlanır (metin uzunluğu uygulanmaz).
+- `goc_uygula`: SQLite'ta göç süresince `foreign_keys=OFF`, sonra `foreign_key_check` ve tekrar ON.
+- **Her göçten önce kendiliğinden yedek** (SQLite yedek API'si, WAL dahil): `<veritabanı klasörü>/yedek/goc_oncesi_*.db`.
+- `test_goc_veri_korunur.py`: her eski sürümden, içinde veri olan (yabancı anahtarları açık) veritabanını güncele taşır,
+  satır sayısının aynı kaldığını ve yedeğin alındığını denetler. Eski kodla çalıştırıldığında kaybı yakalıyor.
+
+**Kurtarma:** `src/vt_kurtar.py` (kopyadan çalışır, kaynağa yazmaz, yalnız sayı yazar). SQLite silinen sayfaları hemen
+yok etmez: (1) tablo yaprak sayfalarındaki hücreler okunur, (2) hücre başı ezilmiş kayıtlar dosyada geçen bilinen
+çağrı kimliklerinden geriye kayıt başlığı aranarak "kazılır" (taşma zinciri izlenir), (3) çağrısı var olan ve tabloda
+olmayan satırlar yeni dosyaya yazılır, (4) flag'i kalmayan çağrılarda flag'ler kelime etiketlerinden (BILOU,
+`sira_flaglari`) model yeniden çalıştırılmadan üretilir. Canlandırılan kazada konuşma satırlarının %95'i geri geldi;
+incelemeler ve iş kayıtlarının sayfaları göç sırasında yeniden kullanıldığından çoğu geri gelmez. Kazadan sonraki her
+yazma kurtarılabilecek payı azaltır.

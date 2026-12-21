@@ -59,6 +59,11 @@ def goc_uygula(motor) -> str:
     cfg = _ayar()
     with motor.connect() as b:
         pg = b.dialect.name == "postgresql"
+        sqlite = b.dialect.name == "sqlite"
+        if sqlite:
+            # Göç sırasında yabancı anahtarlar KAPALI: Alembic SQLite'ta bazı değişiklikleri tabloyu yeniden kurarak
+            # yapar; anahtarlar açıkken eski tablonun silinmesi bağlı satırları CASCADE ile siler (K-051).
+            b.exec_driver_sql("PRAGMA foreign_keys=OFF")
         if pg:
             b.execute(text("SELECT pg_advisory_lock(:k)"), {"k": KILIT})
             b.commit()
@@ -78,15 +83,25 @@ def goc_uygula(motor) -> str:
                 log.info("eski veritabanı taban sürüm (%s) olarak işaretlendi", TABAN)
             onceki = mevcut_baglanti(b)
             if onceki != en_guncel():
+                if onceki is not None and sqlite:  # var olan veritabanı: göçten önce kendiliğinden yedek
+                    yedek = yedek_al(str(motor.url), Path(str(motor.url.database)).parent / "yedek")
+                    if yedek:
+                        log.warning("veritabanı göçü %s → %s; önce yedek alındı: %s", onceki, en_guncel(), yedek)
                 command.upgrade(cfg, "head")
                 b.commit()
                 if sonuc == "guncel":
                     sonuc = "kuruldu" if onceki is None else "yukseltildi"
                 log.info("veritabanı göçü: %s → %s", onceki, en_guncel())
+            if sqlite:
+                bozuk = b.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if bozuk:
+                    log.error("göç sonrası yabancı anahtar tutarsızlığı: %d satır", len(bozuk))
         finally:
             if pg:
                 b.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": KILIT})
                 b.commit()
+            if sqlite:
+                b.exec_driver_sql("PRAGMA foreign_keys=ON")
     return sonuc
 
 
@@ -105,7 +120,15 @@ def yedek_al(db_url: str, klasor: Path) -> Path | None:
         if not kaynak.exists():
             return None
         hedef = klasor / f"goc_oncesi_{zaman}.db"
-        shutil.copy2(kaynak, hedef)
+        import sqlite3
+
+        # dosya kopyası WAL günlüğündeki son yazmaları kaçırabilir; SQLite yedek API'si tutarlı tam kopya verir
+        try:
+            with sqlite3.connect(kaynak) as k, sqlite3.connect(hedef) as h:
+                k.backup(h)
+        except sqlite3.DatabaseError:  # SQLite dosyası değilse (bozuk) olduğu gibi kopyala
+            hedef.unlink(missing_ok=True)
+            shutil.copy2(kaynak, hedef)
         return hedef
     if shutil.which("pg_dump"):
         hedef = klasor / f"goc_oncesi_{zaman}.sql"

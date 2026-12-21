@@ -16,12 +16,16 @@ SUTUNLAR = (("cagrilar", True), ("flagler", False))
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return  # SQLite metin uzunluğu sınırı uygulamaz; tabloyu yeniden kurmaya gerek yok (K-051)
     for tablo, bos_olabilir in SUTUNLAR:
         with op.batch_alter_table(tablo) as t:
             t.alter_column("model_surumu", type_=sa.Text(), existing_nullable=bos_olabilir)
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     for tablo, bos_olabilir in SUTUNLAR:
         with op.batch_alter_table(tablo) as t:
             t.alter_column("model_surumu", type_=sa.String(128), existing_nullable=bos_olabilir)
