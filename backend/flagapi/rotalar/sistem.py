@@ -61,10 +61,6 @@ def kur(b: Baglam) -> APIRouter:
             {"baslik": "Kişisel veri maskeleme", "deger": "Açık" if a.maskeleme else "Kapalı",
              "aciklama": "TC kimlik, telefon, kart, IBAN gibi bilgiler metne yazılmadan maskelenir. Güvenlik için "
                          "yalnız sunucu ayarından (MASKELEME) değişir.", "uyari": not a.maskeleme},
-            {"baslik": "Ses saklama süresi", "deger": f"{a.ses_saklama_gun} gün" if a.ses_saklama_gun else "Süresiz",
-             "aciklama": "“Ses dosyalarını sakla” açıksa sesler bu kadar gün sonra silinir (SES_SAKLAMA_GUN)."},
-            {"baslik": "Metin saklama süresi", "deger": f"{a.metin_saklama_gun} gün" if a.metin_saklama_gun else "Süresiz",
-             "aciklama": "Çağrı metni ve flag'ler bu kadar gün sonra silinir (METIN_SAKLAMA_GUN)."},
             {"baslik": "Ses tanıma", "deger": a.stt + (f" · {Path(a.whisper_model).name}" if a.whisper_model else ""),
              "aciklama": "Kullanılan ses tanıma motoru ve modeli (STT_MOTORU, WHISPER_MODEL)."},
             {"baslik": "Flag modeli", "deger": "+".join(Path(x).name for x in a.flag_model_dir.split("+")),

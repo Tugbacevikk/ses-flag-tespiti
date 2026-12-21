@@ -64,3 +64,31 @@ def test_temsilci_kanali_atla(istemci):
         assert is2["durum"] == "bitti" and is2["sureler"]["atlanan_kanal"] == [1]
         kisiler2 = {s["konusmaci"] for s in c.get(f"/api/calls/{r2['cagri_id']}/transcript").json()["siralar"]}
         assert kisiler2 == {"MUSTERI"}
+
+
+def test_sayi_ayarlari_kaydedilir_ve_dogrulanir(istemci):
+    with istemci() as c:
+        canli = {x["anahtar"]: x for x in c.get("/api/sistem-ayarlari").json()["canli"]}
+        assert canli["max_sure_dk"]["tur"] == "sayi" and canli["max_sure_dk"]["birim"] == "dakika"
+        r = c.put("/api/sistem-ayarlari", json={"max_sure_dk": 45, "ses_saklama_gun": 14})
+        assert r.status_code == 200
+        canli = {x["anahtar"]: x for x in r.json()["canli"]}
+        assert canli["max_sure_dk"]["deger"] == 45 and canli["ses_saklama_gun"]["deger"] == 14
+        r = c.put("/api/sistem-ayarlari", json={"metin_saklama_gun": 2})
+        assert r.status_code == 422 and "7 ile 3650 gün" in r.json()["detail"]
+        assert c.put("/api/sistem-ayarlari", json={"max_sure_dk": "uzun"}).status_code == 422
+        salt = [x["baslik"] for x in c.get("/api/sistem-ayarlari").json()["salt_okunur"]]
+        assert "Ses saklama süresi" not in salt  # artık arayüzden değişiyor
+
+
+def test_en_uzun_cagri_ayari_yuklemede_gecerli(istemci):
+    import io
+
+    import numpy as np
+    import soundfile as sf
+    t = io.BytesIO()
+    sf.write(t, np.zeros((16000 * 6 * 60, 1), "float32"), 16000, format="WAV")  # 6 dakika
+    with istemci() as c:
+        assert c.put("/api/sistem-ayarlari", json={"max_sure_dk": 5}).status_code == 200
+        r = c.post("/api/calls", files={"dosya": ("uzun.wav", t.getvalue())})
+        assert r.status_code == 413 and "en fazla 5 dakika" in r.json()["detail"]

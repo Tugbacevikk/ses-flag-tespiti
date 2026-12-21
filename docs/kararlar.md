@@ -535,3 +535,20 @@ Bilinen sınırlılıklar README'de tablo hâlinde.
   yüzünden bozulmasın.
 - Bilinçli olarak yapılmayan: nginx (web) imajı resmi imajın varsayılanıyla kalır (ana süreç kök, işçi süreçleri
   `nginx` kullanıcısı); ayrı migration işi (göçler açılışta veritabanı kilidiyle bir kez çalışıyor).
+
+## K-050 Arayüz yenilemesi ve Ayarlar sayfası (21.12.2026)
+
+- **Görsel dil:** renk yalnız bulgulara (flag türlerine) ait; arayüzün geri kalanı grafit ve çelik tonlarında, panel
+  gölgeleri yerine ince çizgiler. Seçili/değişmiş/odak için flag renklerinden ayrı tek vurgu rengi (çelik mavisi).
+  Yazı tipi IBM Plex Sans (Türkçe tam), `@fontsource` ile gömülü: internetsiz sunucuda da yüklenir. Açık ve koyu tema.
+  Stiller `web/src/tema.css`'te (index.css'in üstüne).
+- **Ses Analizi girişi:** çağrı listesi ana alan (arama + Flag'li / Flag'siz / türe göre süzgeç), yükleme sağda.
+- **Çağrı ekranı:** transkript satırı = konuşmacı kenar çizgisi + tek bilgi satırı + metin (satır eylemleri üzerine
+  gelince); flag kartının üzerine gelince metindeki işaret de vurgulanır; kısayollar J/K (flag gez), D (doğru, sonrakine
+  geç), X (yanlış), boşluk (oynat/durdur).
+- **Ayarlar sayfası (yeni sekme):** canlı ayarlar Sistem'den ayrıldı; bölümler (Flag'ler, Anlamdan bul, Ses tanıma,
+  Kapasite, Yükleme, Veri saklama, Ayar dosyası), solda bölüm menüsü, kaydedilmemiş değişiklik çubuğu (Ctrl+S / Esc).
+  Yeni canlı ayarlar (sayı türü, birimli): **en uzun çağrı** (5–240 dk), **ses saklama süresi** (1–3650 gün),
+  **metin ve flag saklama süresi** (7–3650 gün). Saklama temizliği her çalışmada güncel ayarı okur; zamanlayıcı artık
+  her zaman başlar (süre sonradan açılabilsin). Sistem sayfasında durum denetimi ve kurulum (salt okunur) ayarları kaldı.
+- Ekran görüntüleriyle denetlendi (sentetik çağrılar, açık/koyu tema); işlev değişmedi, testler geçiyor.

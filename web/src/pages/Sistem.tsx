@@ -1,85 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ESIKLER, ayarlariGetir, ayarlariYukle, sistemAyarlari, sistemAyarlariKaydet, sistemKontrolu,
-  type CanliAyar, type KontrolSonucu, type SistemAyarlari,
-} from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { ayarlariGetir, ayarlariYukle, sistemAyarlari, sistemKontrolu, type KontrolSonucu, type SistemAyarlari } from '../api'
 import { Yardim, bildir } from '../lib/bildirim'
 
-type Deger = number | boolean
-const yuzde = (x: number) => `%${Math.round(x * 100)}`
-const yaz = (a: CanliAyar, d: Deger) => (a.tur === 'oran' ? yuzde(d as number) : d ? 'Açık' : 'Kapalı')
-const tarih = (s: string) => new Date(s).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-
-/** Sistem sayfası: durum denetimi, arayüzden değişen canlı ayarlar, sunucu ayarları ve ayar taşıma. */
-export default function Sistem({ onTurlerDegisti }: { onTurlerDegisti: () => void }) {
+/** Sistem sayfası: durum denetimi ve kurulumda belirlenen (salt okunur) ayarlar. Değişen ayarlar: Ayarlar sayfası. */
+export default function Sistem({ ayarlaraGit }: { ayarlaraGit: () => void }) {
   const [veri, setVeri] = useState<SistemAyarlari | null>(null)
   const [hata, setHata] = useState<string | null>(null)
-  const [taslak, setTaslak] = useState<Record<string, Deger>>({})
-  const [kaydediliyor, setKaydediliyor] = useState(false)
-
-  const yukle = () => sistemAyarlari().then((v) => { setVeri(v); setHata(null) }).catch((e: Error) => setHata(e.message))
-  useEffect(() => { void yukle() }, [])
-
-  const degisenler = useMemo(() => Object.entries(taslak).filter(([k, v]) => {
-    const a = veri?.canli.find((x) => x.anahtar === k)
-    return a && a.deger !== v
-  }), [taslak, veri])
-
-  async function kaydet(degerler: Record<string, Deger | null>, mesaj: string) {
-    setKaydediliyor(true)
-    try {
-      const r = await sistemAyarlariKaydet(degerler)
-      setVeri((v) => (v ? { ...v, canli: r.canli } : v))
-      setTaslak({})
-      for (const a of r.canli) if (a.anahtar in ESIKLER) (ESIKLER as Record<string, number>)[a.anahtar] = a.deger as number
-      bildir(mesaj)
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e)
-      bildir(m.includes('(403)') ? 'Ayarları yalnız yönetici değiştirebilir.' : m, 'hata')
-    } finally {
-      setKaydediliyor(false)
-    }
-  }
-
-  const gruplar = useMemo(() => {
-    const g = new Map<string, CanliAyar[]>()
-    for (const a of veri?.canli ?? []) g.set(a.grup, [...(g.get(a.grup) ?? []), a])
-    return [...g.entries()]
-  }, [veri])
+  useEffect(() => {
+    sistemAyarlari().then((v) => { setVeri(v); setHata(null) }).catch((e: Error) => setHata(e.message))
+  }, [])
+  const degisen = veri?.canli.filter((a) => a.degisti).length ?? 0
 
   return (
     <div className="sistem">
       <header className="sayfa-baslik">
         <div>
-          <h1>Sistem ayarları</h1>
-          <p className="soluk">
-            Eşikleri ve filtreleri buradan değiştirin; yeniden başlatma gerekmez, birkaç saniye içinde bütün
-            işçilerde geçerli olur. Sunucuya bağlı ayarlar (model, veritabanı, maskeleme) yalnız gösterilir.
-          </p>
+          <h1>Sistem</h1>
+          <p className="soluk">Sunucunun durumu ve kurulumda belirlenen ayarlar. Bunlar ortam değişkenleriyle değişir; eşikler,
+            filtreler ve saklama süreleri Ayarlar sayfasındadır.</p>
         </div>
       </header>
 
       <DurumKarti />
+
+      <div className="sistem-ayar-bag">
+        <span>Eşikler, filtreler, yükleme sınırı ve saklama süreleri
+          {veri && <span className="soluk"> · {degisen ? `${degisen} ayar varsayılandan farklı` : 'hepsi varsayılan'}</span>}</span>
+        <button className="dugme ikincil" onClick={ayarlaraGit}>Ayarlara git</button>
+      </div>
 
       {hata && <div className="hata">{hata}</div>}
       {!veri && !hata && <div className="iskelet-kart" aria-busy="true" />}
 
       {veri && (
         <section className="ayar-grup">
-          <h2>Canlı ayarlar <span className="soluk kucuk">kaydedince birkaç saniye içinde geçerli</span></h2>
-          <div className="ayar-izgara">
-            {gruplar.flatMap(([, ayarlar]) => ayarlar).map((a) => (
-              <AyarKarti key={a.anahtar} a={a} deger={taslak[a.anahtar] ?? a.deger} mesgul={kaydediliyor}
-                degistir={(d) => setTaslak((t) => ({ ...t, [a.anahtar]: d }))}
-                varsayilanaDon={() => void kaydet({ [a.anahtar]: null }, `${a.baslik} varsayılana döndü (${yaz(a, a.varsayilan)}).`)} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {veri && (
-        <section className="ayar-grup">
-          <h2>Sunucu ayarları <span className="soluk kucuk">salt okunur · kurulumda ortam değişkeniyle ayarlanır</span></h2>
+          <h2>Kurulum ayarları <span className="soluk kucuk">salt okunur · ortam değişkeniyle ayarlanır</span></h2>
           <div className="salt-izgara">
             {veri.salt_okunur.map((s) => (
               <div key={s.baslik} className={`salt-kart ${s.uyari ? 'uyarili' : ''}`} title={s.aciklama}>
@@ -91,79 +46,6 @@ export default function Sistem({ onTurlerDegisti }: { onTurlerDegisti: () => voi
           </div>
         </section>
       )}
-
-      <section className="ayar-grup">
-        <h2>Ayarları taşı</h2>
-        <AyarTasima onTurlerDegisti={onTurlerDegisti} />
-      </section>
-
-      {degisenler.length > 0 && (
-        <div className="kaydet-cubugu" role="region" aria-label="Kaydedilmemiş değişiklikler">
-          <span><b>{degisenler.length}</b> değişiklik kaydedilmedi</span>
-          <span className="soluk kucuk">
-            {degisenler.map(([k, v]) => {
-              const a = veri!.canli.find((x) => x.anahtar === k)!
-              return `${a.baslik}: ${yaz(a, a.deger)} → ${yaz(a, v)}`
-            }).join(' · ')}
-          </span>
-          <div className="dugmeler">
-            <button className="dugme ikincil" disabled={kaydediliyor} onClick={() => setTaslak({})}>Vazgeç</button>
-            <button className="dugme" disabled={kaydediliyor}
-              onClick={() => void kaydet(Object.fromEntries(degisenler), 'Ayarlar kaydedildi; yeni analizlerde geçerli.')}>
-              {kaydediliyor ? 'Kaydediliyor…' : 'Kaydet'}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function AyarKarti({ a, deger, mesgul, degistir, varsayilanaDon }: {
-  a: CanliAyar; deger: Deger; mesgul: boolean
-  degistir: (d: Deger) => void; varsayilanaDon: () => void
-}) {
-  const kirli = deger !== a.deger
-  const id = `ayar-${a.anahtar}`
-  return (
-    <div className={`ayar-kart ${kirli ? 'kirli' : ''}`}>
-      <div className="ayar-ust">
-        <div className="ayar-baslik-kap">
-          <span className="ayar-grup-cip">{a.grup}</span>
-          <label htmlFor={id} className="ayar-baslik">{a.baslik}</label>
-        </div>
-        {a.tur === 'acik_kapali' ? (
-          <button id={id} role="switch" aria-checked={!!deger} className={`anahtar ${deger ? 'acik' : ''}`}
-            disabled={mesgul} onClick={() => degistir(!deger)}>
-            <span className="anahtar-yazi">{deger ? 'Açık' : 'Kapalı'}</span>
-            <span className="anahtar-iz"><span className="anahtar-top" /></span>
-          </button>
-        ) : (
-          <span className="ayar-deger">{yuzde(deger as number)}</span>
-        )}
-      </div>
-      <p className="ayar-aciklama">{a.aciklama}</p>
-      {a.tur === 'oran' && (
-        <div className="kaydirac">
-          <input id={id} type="range" min={a.en_az} max={a.en_cok} step={a.adim} value={deger as number}
-            disabled={mesgul} aria-valuetext={yuzde(deger as number)}
-            style={{ ['--dolu' as string]: `${(((deger as number) - a.en_az) / (a.en_cok - a.en_az)) * 100}%` }}
-            onChange={(e) => degistir(Number(e.target.value))} />
-          <span className="varsayilan-isaret" title={`Varsayılan ${yuzde(a.varsayilan as number)}`}
-            style={{ left: `${(((a.varsayilan as number) - a.en_az) / (a.en_cok - a.en_az)) * 100}%` }} />
-          <div className="kaydirac-alt soluk"><span>{yuzde(a.en_az)}</span><span>{yuzde(a.en_cok)}</span></div>
-        </div>
-      )}
-      {a.ipucu && <p className="ayar-ipucu"><span className="ipucu-ikon" aria-hidden>i</span><span>{a.ipucu}</span></p>}
-      <div className="ayar-alt soluk kucuk">
-        <span>
-          {a.etki} Varsayılan: <b>{yaz(a, a.varsayilan)}</b>
-          {a.degisti && a.zaman && <> · {a.degistiren ? `${a.degistiren}, ` : ''}{tarih(a.zaman)} değiştirdi</>}
-        </span>
-        {a.degisti && !kirli && (
-          <button className="dugme metin kucuk" disabled={mesgul} onClick={varsayilanaDon}>Varsayılana dön</button>
-        )}
-      </div>
     </div>
   )
 }
@@ -224,7 +106,7 @@ function DurumKarti() {
   )
 }
 
-function AyarTasima({ onTurlerDegisti }: { onTurlerDegisti: () => void }) {
+export function AyarTasima({ onTurlerDegisti }: { onTurlerDegisti: () => void }) {
   const [mod, setMod] = useState<'birlestir' | 'degistir'>('birlestir')
   const [mesgul, setMesgul] = useState(false)
   const dosyaRef = useRef<HTMLInputElement>(null)
@@ -271,7 +153,7 @@ function AyarTasima({ onTurlerDegisti }: { onTurlerDegisti: () => void }) {
           <button role="radio" aria-checked={mod === 'degistir'} className={mod === 'degistir' ? 'secili tehlike' : ''} onClick={() => setMod('degistir')}>
             <b>Değiştir</b><span>Önce hepsi silinir, dosyadaki kurulur</span>
           </button>
-          <Yardim>Canlı ayarlar (eşikler, filtreler) bu dosyaya dahil değildir; onları bu sayfadan ayarlayın.</Yardim>
+          <Yardim>Eşikler, filtreler ve saklama süreleri bu dosyaya dahil değildir; onları bu sayfadaki bölümlerden ayarlayın.</Yardim>
         </div>
       </div>
       <div className="dugmeler">

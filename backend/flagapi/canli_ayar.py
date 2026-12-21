@@ -1,10 +1,10 @@
-"""Canlı ayarlar: arayüzden (Sistem sayfası) değiştirilen, yeniden başlatma gerektirmeyen ayarlar.
+"""Canlı ayarlar: arayüzden (Ayarlar sayfası) değiştirilen, yeniden başlatma gerektirmeyen ayarlar.
 
 Değer önceliği: veritabanındaki kayıt (sistem_ayarlari) > ortam değişkeni > varsayılan. Kayıt silinince ("varsayılana
 dön") ortam değişkenindeki değere dönülür. API ve işçiler kendi Ayarlar nesnelerini `tazele` ile günceller; işçi en çok
 TAZELEME_SN saniyede bir okur, yani değişiklik birkaç saniye içinde bütün işçilerde geçerli olur.
 
-Yalnız güvenle canlı değişebilen ayarlar burada. Model yolları, veritabanı, kuyruk, kimlik ve maskeleme (KVKK) ortam
+Yalnız güvenle canlı değişebilen ayarlar burada (arayüzde Ayarlar sayfası). Model yolları, veritabanı, kuyruk, kimlik ve maskeleme (KVKK) ortam
 değişkeniyle kalır: arayüzde salt okunur gösterilir.
 """
 from __future__ import annotations
@@ -25,13 +25,14 @@ TAZELEME_SN = 10.0
 class Alan:
     baslik: str
     aciklama: str
-    tur: str  # "oran" (0-1 arası sayı) | "acik_kapali"
+    tur: str  # "oran" (0-1 arası sayı) | "acik_kapali" | "sayi" (birimli tam sayı: dakika, gün)
     grup: str
     en_az: float = 0.0
     en_cok: float = 1.0
     adim: float = 0.05
     ipucu: str = ""
     etki: str = "Yeni analizlerde ve yeniden flag'lemede geçerli."
+    birim: str = ""
 
 
 ALANLAR: dict[str, Alan] = {
@@ -70,6 +71,21 @@ ALANLAR: dict[str, Alan] = {
         "kalır. Açıkken arayüzde ses dinlenebilir.", "acik_kapali", "Veri saklama",
         ipucu="Kişisel veri açısından kapalı tutulması önerilir; yalnız gerçekten gerekiyorsa açın.",
         etki="Bundan sonra analiz edilen çağrılarda geçerli."),
+    "max_sure_dk": Alan(
+        "En uzun çağrı", "Bundan uzun ses dosyaları yüklenirken reddedilir; çözülen ses de bu süreyle sınırlanır "
+        "(bozuk ya da yanıltıcı dosya belleği dolduramaz).", "sayi", "Yükleme",
+        5, 240, 5, "Ölçüm: 30 dakikalık çağrı tek parça işlenir, bellek çağrı boyunca ~0,9 GB yükselip geri döner.",
+        "Bundan sonra yüklenen dosyalarda geçerli.", "dakika"),
+    "ses_saklama_gun": Alan(
+        "Ses saklama süresi", "“Ses dosyalarını sakla” açıksa sesler bu kadar gün sonra silinir. Gece çalışan "
+        "temizlik uygular.", "sayi", "Veri saklama",
+        1, 3650, 1, "KVKK: amaç için gereken en kısa süre. Ses kişisel veri içerir; metin maskelenir, ses maskelenmez.",
+        "Bir sonraki temizlikte geçerli (eski çağrılar da).", "gün"),
+    "metin_saklama_gun": Alan(
+        "Metin ve flag saklama süresi", "Çağrının maskelenmiş metni, flag'leri ve incelemeleri bu kadar gün sonra "
+        "silinir.", "sayi", "Veri saklama",
+        7, 3650, 1, "İncelemeler model güncellemesinde kullanılır; çok kısa tutmak öğrenmeyi azaltır.",
+        "Bir sonraki temizlikte geçerli (eski çağrılar da).", "gün"),
 }
 
 _kilit = threading.Lock()
@@ -91,7 +107,10 @@ def _coz(anahtar: str, deger):
     if isinstance(deger, bool) or not isinstance(deger, (int, float)):
         raise ValueError(f"{alan.baslik}: sayı olmalı")
     if not alan.en_az <= float(deger) <= alan.en_cok:
-        raise ValueError(f"{alan.baslik}: {alan.en_az} ile {alan.en_cok} arasında olmalı")
+        sinir = f"{alan.en_az:g} ile {alan.en_cok:g}{' ' + alan.birim if alan.birim else ''}"
+        raise ValueError(f"{alan.baslik}: {sinir} arasında olmalı")
+    if alan.tur == "sayi":
+        return int(round(float(deger)))
     return round(float(deger), 3)
 
 
@@ -128,7 +147,7 @@ def listele(a, oturum_fabrikasi) -> list[dict]:
         x = kayit.get(k)
         out.append({"anahtar": k, "baslik": alan.baslik, "aciklama": alan.aciklama, "tur": alan.tur,
                     "grup": alan.grup, "en_az": alan.en_az, "en_cok": alan.en_cok, "adim": alan.adim,
-                    "ipucu": alan.ipucu, "etki": alan.etki, "deger": getattr(a, k), "varsayilan": ortam[k],
+                    "ipucu": alan.ipucu, "etki": alan.etki, "birim": alan.birim, "deger": getattr(a, k), "varsayilan": ortam[k],
                     "degisti": x is not None, "degistiren": x.degistiren if x else None,
                     "zaman": x.zaman.isoformat() if x else None})
     return out

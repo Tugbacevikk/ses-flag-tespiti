@@ -113,7 +113,7 @@ class Ayarlar:
     olumsuzluk_filtresi: bool = field(default_factory=lambda: os.getenv("OLUMSUZLUK_FILTRESI", "1") in ("1", "evet", "true"))
     # KÜFÜR listesinde esnek eşleşme: ses tanımanın bir harfini bozduğu küfür ("sktir", "siktiğ"). Varsayılan
     # açık (K-039, 21.12): 4 test setinde yanlış alarm 0; modelin kaçırdığı "sktir", "oruspu" gibi bozuk yazımları
-    # yakalıyor. Sistem sayfasından kapatılabilir. Olağan kelimeleri ayırmak için flag modelinin sözlüğü kullanılır.
+    # yakalıyor. Ayarlar sayfasından kapatılabilir. Olağan kelimeleri ayırmak için flag modelinin sözlüğü kullanılır.
     kufur_esnek: bool = field(default_factory=lambda: os.getenv("KUFUR_ESNEK", "1") in ("1", "evet", "true"))
     kufur_listesi: str | None = field(default_factory=lambda: os.getenv("KUFUR_LISTESI") or (
         str(KOK / "backend" / "kufur_listesi.txt") if (KOK / "backend" / "kufur_listesi.txt").exists() else None))

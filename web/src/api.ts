@@ -428,8 +428,9 @@ export interface CanliAyar {
   anahtar: string
   baslik: string
   aciklama: string
-  tur: 'oran' | 'acik_kapali'
+  tur: 'oran' | 'acik_kapali' | 'sayi'
   grup: string
+  birim?: string
   en_az: number
   en_cok: number
   adim: number

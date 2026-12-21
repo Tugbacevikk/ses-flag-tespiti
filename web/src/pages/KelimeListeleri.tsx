@@ -85,11 +85,16 @@ export default function KelimeListeleri({ onDegisti, cagriAc, anlamAcik = false 
 
   return (
     <div className="listeler-sayfa">
-      <div className="listeler-aciklama kucuk">
-        Modeli yeniden eğitmeden kendi kelimelerinizle flag ekleyin ya da yanlış alarmı kaldırın. Listeden gelen flag
-        transkriptte <b>· liste</b> işaretiyle görünür. Şikâyet, iptal, küfür ve iade modelden gelmeye devam eder; liste
-        modelin üstüne eklenir. Değişiklik yeni analizlerde hemen geçerli.
-      </div>
+      <header className="sayfa-baslik">
+        <div>
+          <h1>Kelime listeleri</h1>
+          <p className="soluk">
+            Modeli yeniden eğitmeden kendi kelimelerinizle flag ekleyin ya da yanlış alarmı kaldırın. Listeden gelen flag
+            transkriptte <b>· liste</b> işaretiyle görünür; liste modelin bulduklarının üstüne eklenir. Değişiklik yeni
+            analizlerde hemen geçerli.
+          </p>
+        </div>
+      </header>
       {hata && <p className="hata">{hata}</p>}
       {bilgiMesaji && <p className="bilgi-mesaji kucuk">{bilgiMesaji}</p>}
 

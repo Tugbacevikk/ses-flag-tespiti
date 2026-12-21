@@ -16,7 +16,7 @@ de firmada kalır.
 | Ne | Nerede | Neden |
 |---|---|---|
 | Sistem kurulu ve çalışıyor | [yonetici_kilavuzu.md](yonetici_kilavuzu.md) | — |
-| **Ses dosyalarını sakla: Açık** (yalnız pilot boyunca) | Sistem sayfası | Ses tanıma eğitimi sesi ister. Pilot bitince kapatın (bkz. 6. KVKK). |
+| **Ses dosyalarını sakla: Açık** (yalnız pilot boyunca) | Ayarlar › Veri saklama | Ses tanıma eğitimi sesi ister. Pilot bitince kapatın (bkz. 6. KVKK). |
 | Özel türler tanımlı (ör. Rakip firma, Teşekkür) | Kelime Listeleri | Anlamdan bul gerçek çağrıda ölçülecek. Memnuniyet gibi geniş türlerde ipucunu boş bırakın. |
 | İnceleyecek kişiler için kullanıcı ("kalite" rolü) | `backend` klasöründe: `..\.venv\Scripts\python.exe -m flagapi.yetki yeni <ad> kalite` | Kim neyi düzeltti kayıtlı kalsın. |
 

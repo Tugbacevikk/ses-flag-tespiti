@@ -28,6 +28,9 @@ def cagri_sil(s, cagri: Cagri) -> None:
 
 
 def temizle(a, Oturum, simdi: datetime | None = None) -> dict:
+    from .canli_ayar import tazele
+
+    tazele(a, Oturum)  # saklama süreleri Ayarlar sayfasından değişebilir
     simdi = simdi or _simdi()
     sonuc = {"ses_silinen": 0, "cagri_silinen": 0}
     with Oturum() as s:

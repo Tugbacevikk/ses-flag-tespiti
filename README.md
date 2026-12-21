@@ -214,13 +214,13 @@ sol kanal müşteri, sağ kanal temsilci (`KANAL_ROLLERI`); iki kanal birbirinin
 | `ISTEK_SINIRI` / `YUKLEME_SINIRI` | `600` / `120` | Dakikada istek sınırı (kullanıcı ya da IP başına; 0 = sınırsız); aşılırsa 429 + `Retry-After` |
 | `DUSUK_GUVEN` / `STT_DUSUK_GUVEN` | `0.7` / `0.5` | Bu güvenin altındaki flag "?" ile işaretlenir ve "İncelenecekler"e düşer; STT'de emin olunmayan kelime altçizgili |
 | `TEMSILCI_SESLERI` / `TEMSILCI_SES_ESIK` | boş / `0.5` | Mono kayıtta temsilci sesini TANIMA: klasörde temsilci başına ses örneği (`ayse.wav` ya da `ayse/*.wav`, 15–60 sn). Sesi benzeyen küme temsilci, diğeri müşteri; temsilcinin adı çağrıya yazılır. Docker'da `./temsilci_sesleri` klasörü. Ses örneği biyometrik veridir: rıza + şirket onayı, repoya girmez |
-| `KUFUR_ESNEK` | `1` | KÜFÜR listesinde bir harf farkla eşleşme (ses tanımanın bozduğu küfür: "sktir", "oruspu"); olağan kelimeler flag modelinin sözlüğüyle ayrılır (K-039). Sistem sayfasından da açılır |
+| `KUFUR_ESNEK` | `1` | KÜFÜR listesinde bir harf farkla eşleşme (ses tanımanın bozduğu küfür: "sktir", "oruspu"); olağan kelimeler flag modelinin sözlüğüyle ayrılır (K-039). Ayarlar sayfasından da açılır |
 | `YENIDEN_BEKLEME_SN` | `5` | Başarısız işin yeniden denenmeden önce beklemesi: 5 → 10 → 20 sn … (en fazla 60). Deneme sayısı `MAX_DENEME` |
-| `MAX_SURE_DK` | `120` | En uzun çağrı (dakika). Daha uzun ses yüklemede reddedilir (413); ses çözme de bu süreyle sınırlı |
-| `TEMSILCI_KANALI_ATLA` | `0` | Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide ölçülen: saatte 126 → 242 çağrı, 1,9 kat; temsilcinin küfrü bulunmaz). Sistem sayfasından da açılır |
+| `MAX_SURE_DK` | `120` | En uzun çağrı (dakika). Daha uzun ses yüklemede reddedilir (413); ses çözme de bu süreyle sınırlı. Ayarlar sayfasından da değişir |
+| `TEMSILCI_KANALI_ATLA` | `0` | Stereo kayıtta temsilci kanalını yazıya çevirme (işlemcide ölçülen: saatte 126 → 242 çağrı, 1,9 kat; temsilcinin küfrü bulunmaz). Ayarlar sayfasından da açılır |
 | `KUFUR_SOZLUK` / `KUFUR_LISTESI` | `1` / `backend/kufur_listesi.txt` | Yerleşik küfür kökleri ilk kurulumda (göç 0002) KÜFÜR türünün kelime listesine eklenir; arayüzden yönetilir (K-035). `KUFUR_SOZLUK=0` ile kurulursa eklenmez. Eski ek dosya varsa açılışta listeye aktarılır, sonra silinebilir |
 | `SES_SAKLA` | `hayir` | Ses dosyası saklansın mı: `hayir` → analiz bitince silinir, yalnız sonuç (maskeli metin, flag'ler) kalır |
-| `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz) |
+| `SES_SAKLAMA_GUN` / `METIN_SAKLAMA_GUN` | `30` / `365` | KVKK saklama süresi; ses süresi yalnız `SES_SAKLA=evet` iken (0 = süresiz). Ayarlar sayfasından da değişir |
 
 ## Sonuçlar (özet)
 

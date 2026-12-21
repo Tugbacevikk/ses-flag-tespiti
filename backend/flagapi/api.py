@@ -108,7 +108,7 @@ def uygulama_kur(ayarlar: Ayarlar | None = None, stt: Stt | None = None, flag: F
                     kuyruk.ekle(is_id, oncelik or "normal")
                 for (gid,) in s.execute(select(Gorev.id).where(Gorev.durum.in_(("sirada", "calisiyor")))):
                     kuyruk.ekle("g:" + gid)
-        dur = zamanlayici_baslat(a, Oturum) if (a.ses_saklama_gun or a.metin_saklama_gun) else None
+        dur = zamanlayici_baslat(a, Oturum)  # süreler Ayarlar sayfasından sonradan açılabilir; 0 = o veri süresiz
         if isleyici is not None:
             isleyici.anlam_isit()
         yield

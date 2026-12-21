@@ -142,7 +142,7 @@ bu yüzden yalnız ses → metne ayrılan işlemci / ekran kartıyla belirlenir.
 
 - Aynı makinede aynı anda daha çok çağrı işlemek işlemcide az kazandırır (Whisper bütün çekirdekleri kullanıyor);
   kapasite **çekirdek sayısıyla** artar. Kabaca: işlemcide çekirdek başına saatte ~0,3 saat ses.
-- **Stereo kayıtta yalnız müşteri:** Sistem sayfasındaki "Stereo kayıtta yalnız müşteriyi yazıya çevir" ayarı
+- **Stereo kayıtta yalnız müşteri:** Ayarlar › Kapasite'deki "Stereo kayıtta yalnız müşteriyi yazıya çevir" ayarı
   (`TEMSILCI_KANALI_ATLA`) temsilci kanalını atlar; ses → metin süresi yarıya iner (ölçüm, 6 çekirdekli i5, 56 sn'lik
   stereo çağrı: saatte 126 → **242** çağrı, 1,9 kat; RTF 0,48 → 0,25). Bedeli: temsilcinin
   küfrü ve temsilcide aranan özel türler bulunmaz.
@@ -167,7 +167,7 @@ docker compose exec yedek sh -c 'pg_restore --clean --if-exists --no-owner -h po
 Ayarların (flag türleri, listeler) ayrıca dosya olarak yedeği: arayüz → Sistem → "Ayarları taşı" →
 "Ayarları indir".
 
-Canlı ayarlar (eşikler, olumsuzluk filtresi, ses saklama) arayüzde Sistem sayfasından değişir ve `sistem_ayarlari`
+Canlı ayarlar (eşikler, olumsuzluk filtresi, ses saklama) arayüzde Ayarlar sayfasından değişir ve `sistem_ayarlari`
 tablosunda tutulur; ortam değişkenindeki değeri ezer (K-036). Veritabanı yedeğiyle birlikte yedeklenir.
 
 ## 8. KVKK

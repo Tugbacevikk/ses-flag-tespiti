@@ -103,22 +103,44 @@ Liste ve tanım değişiklikleri yeni analizlerde hemen geçerlidir. Eski çağr
 güncel listelerle yeniden etiketlenir. İnsan incelemesi olan çağrılara dokunulmaz; bunlar ayrıca listelenir ve
 istenirse tek tek yeniden flag'lenir.
 
-## Sistem sayfası
+## Ayarlar
+
+Üst menüdeki **Ayarlar** sekmesi; soldaki menüden bölüme atlanır. Yeniden başlatma gerekmez, kaydettikten birkaç
+saniye sonra bütün işçilerde geçerli olur. Yalnız yönetici kaydedebilir.
+
+- **Flag'ler:** düşük güven sınırı, olumsuz cümle filtresi, bozuk yazılmış küfürü de bul.
+- **Anlamdan bul:** tanımlı özel türler için eşik.
+- **Ses tanıma:** şüpheli kelimenin altının çizilme sınırı.
+- **Kapasite:** stereo kayıtta yalnız müşteriyi yazıya çevirme.
+- **Yükleme:** en uzun çağrı (dakika); daha uzun dosya yüklenirken reddedilir.
+- **Veri saklama:** ses dosyalarını saklama, ses saklama süresi ve metin/flag saklama süresi (gün). Temizlik her
+  gece çalışır; süre kısaltılırsa eski çağrılar da bir sonraki temizlikte silinir.
+- **Ayar dosyası:** özel türler, anlamdan bul ayarları ve bütün listeler tek dosyada. **Ayarları indir** yedek ya
+  da başka sunucu için; **Dosyadan yükle** ile **birleştir** (var olanlar kalır) ya da **değiştir** (önce hepsi
+  silinir). Hatalı dosyada hiçbir şey değişmez.
+
+Değiştirdiğiniz ayar mavi çizgiyle işaretlenir; alttaki çubuktan **Kaydet** (ya da Ctrl+S), vazgeçmek için Esc.
+Her ayarda ölçüme dayalı bir not ve varsayılan değer yazar; **Varsayılana dön** ile geri alınır.
+
+## Sistem
 
 Üst menüdeki **Sistem** sekmesi:
 
 - **Sistem durumu:** modeller, veritabanı, kuyruk, depo ve giriş ayarı denetlenir; sorun ya da uyarı varsa çözümüyle
   birlikte yazar (yalnız yönetici görür). **Yeniden denetle** ile tekrarlanır.
-- **Canlı ayarlar:** düşük güven sınırı, olumsuz cümle filtresi, anlamdan bul eşiği, ses tanıma şüphe sınırı ve ses
-  saklama. Kaydırıcıyı ya da anahtarı değiştirin; altta çıkan çubuktan **Kaydet**. Yeniden başlatma gerekmez, birkaç
-  saniye içinde bütün işçilerde geçerli olur. Her kartta ölçüme dayalı bir not ve varsayılan değer yazar; değiştirilmiş
-  ayar **Varsayılana dön** ile geri alınır. Yalnız yönetici kaydedebilir.
-- **Sunucu ayarları:** maskeleme, saklama süreleri, modeller, kuyruk, giriş. Kurulumda ayarlanır, burada yalnız
+- **Kurulum ayarları:** maskeleme, modeller, kuyruk, giriş. Kurulumda ortam değişkeniyle ayarlanır, burada yalnız
   gösterilir; dikkat isteyenler turuncu görünür.
-- **Ayarları taşı:** özel türler, anlamdan bul ayarları ve bütün listeler tek dosyada. **Ayarları indir** yedek ya
-  da başka sunucu için; **Dosyadan yükle** ile **birleştir** (var olanlar kalır) ya da **değiştir** (önce hepsi
-  silinir). Hatalı dosyada hiçbir şey değişmez. Yükledikten sonra eski çağrılar için Kelime Listeleri › **Uygula**.
-  Canlı ayarlar bu dosyaya dahil değildir.
+
+## Çağrı incelerken kısayollar
+
+| Tuş | Ne yapar |
+|---|---|
+| J / K | Sonraki / önceki flag'e git (sesi oradan çalar) |
+| D | Seçili flag doğru (sonrakine geçer) |
+| X | Seçili flag yanlış (kaldırır) |
+| Boşluk | Sesi oynat / durdur |
+
+Kısayollar bir yazı alanındayken çalışmaz.
 
 ## Sık sorulanlar
 

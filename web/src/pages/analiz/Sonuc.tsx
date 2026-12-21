@@ -165,6 +165,7 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
   const [gizli, setGizli] = useState<Set<FlagTuru>>(new Set()) // kapatılan türler (özel türler sonradan eklenebilir)
   const [zaman, setZaman] = useState(0)
   const [seciliFlag, setSeciliFlag] = useState<Flag | null>(null)
+  const [uzerinde, setUzerinde] = useState<Flag | null>(null) // flag kartının üzerine gelince metindeki işaret de vurgulanır
   const ses = useRef<HTMLAudioElement>(null)
   const siraRef = useRef<(HTMLDivElement | null)[]>([])
 
@@ -195,6 +196,33 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
     return () => clearTimeout(t)
   }, [odak?.n, sonuc.cagriId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // klavye: J/K sonraki/önceki flag, D doğru, X yanlış, boşluk oynat/durdur (yazı alanındayken çalışmaz)
+  useEffect(() => {
+    const tus = (e: KeyboardEvent) => {
+      const h = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey || h.closest('input, textarea, select, [contenteditable=true]')) return
+      if (h.closest('[hidden]') || !siraRef.current.some((x) => x?.offsetParent)) return // sayfa görünmüyorken
+      const k = e.key.toLowerCase()
+      if ((k === 'j' || k === 'k') && gorunen.length) {
+        e.preventDefault()
+        const i = seciliFlag ? gorunen.indexOf(seciliFlag) : -1
+        const yeni = k === 'j' ? (i + 1) % gorunen.length : (i <= 0 ? gorunen.length - 1 : i - 1)
+        git(gorunen[yeni])
+      } else if (k === ' ' && ses.current && h.tagName !== 'BUTTON') {
+        e.preventDefault()
+        if (ses.current.paused) void ses.current.play().catch(() => {})
+        else ses.current.pause()
+      } else if (duzenlenebilir && seciliFlag && !calisiyor && (k === 'd' || k === 'x')) {
+        e.preventDefault()
+        const i = gorunen.indexOf(seciliFlag)
+        flagIslemi(seciliFlag, k === 'd' ? 'flag_dogru' : 'flag_sil')
+        if (k === 'd' && i >= 0 && i + 1 < gorunen.length) git(gorunen[i + 1]) // onaylayınca sıradakine geç
+      }
+    }
+    window.addEventListener('keydown', tus)
+    return () => window.removeEventListener('keydown', tus)
+  })
+
   function saniyeyeGit(sn: number) {
     setZaman(sn)
     if (ses.current) ses.current.currentTime = sn
@@ -224,6 +252,10 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
     <div className="sonuc">
       <div className="sonuc-ust">
         <div>
+          <button className="dugme metin geri-dugme" onClick={onYeni} title="Çağrı listesine dön">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
+            Çağrılar
+          </button>
           <h2 className="dosya-adi">{sonuc.dosya}</h2>
           <div className="soluk kucuk sonuc-meta">
             <span>{sureYaz(sonuc.sure)} · {sonuc.siralar.length} konuşma sırası · {flagler.length} flag</span>
@@ -269,8 +301,6 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
           )}
         </div>
         <div className="dugmeler sonuc-eylemler">
-          <button className="dugme ikincil" onClick={onYeni} title="Çağrı listesine ve yükleme ekranına dön">← Çağrılar</button>
-          <span className="dugme-ayrac" aria-hidden />
           {sonuc.cagriId && (
             <button className="dugme ikincil" onClick={flagle} disabled={flagleniyor}
               title="Saklanmış metni şimdiki flag modeliyle yeniden etiketle; ses tekrar metne çevrilmez">
@@ -322,6 +352,7 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
             <span className="ozet-ad">{bilgi(t).ad}</span>
           </button>
         ))}
+        {flagler.length > 0 && <span className="ozet-ipucu">Türe tıklayarak gizle ya da göster</span>}
       </div>
 
       <div className="oynatici">
@@ -456,6 +487,7 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                   const goster = g.tur && !gizli.has(g.tur) && !FLAGSIZ_ROLLER.includes(s.konusmaci)
                   if (!g.tur || !goster) return <span key={g.bas}>{kelimeler} </span>
                   const secili = seciliFlag?.siraIndex === i && seciliFlag.kelimeBas === g.bas
+                  const vurgu = uzerinde?.siraIndex === i && uzerinde.kelimeBas === g.bas
                   const bu = flagler.find((f) => f.siraIndex === i && f.kelimeBas === g.bas)
                   const kaynak = s.kelimeler[g.bas]?.kaynak
                   const listeden = kaynak === 'sozluk' || kaynak === 'liste'
@@ -466,7 +498,7 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                   return (
                     <span key={g.bas}>
                       <mark
-                        className={`flag ${secili ? 'secili' : ''}`}
+                        className={`flag ${secili ? 'secili' : ''} ${vurgu ? 'vurgu' : ''}`}
                         style={{ '--renk': bilgi(g.tur).renk } as React.CSSProperties}
                         title={listeden ? `${bilgi(g.tur).ad} (${kaynak === 'liste' ? 'kelime listesinden' : 'küfür listesinden; model kaçırmıştı'})`
                           : anlamdan ? `${bilgi(g.tur).ad} (türün tanımından, anlamdan bulundu${guven != null ? ` · olasılık %${Math.round(guven * 100)}` : ''}) — kontrol edin`
@@ -495,8 +527,16 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
         </section>
 
         <aside className="flag-liste" aria-label="Flag listesi">
-          <h3>Flag'ler <span className="soluk">({gorunen.length})</span></h3>
-          {gorunen.length === 0 && <p className="soluk kucuk">Bu filtrede flag yok.</p>}
+          <div className="flag-liste-ust">
+            <h3>Flag'ler <span className="soluk">{gorunen.length}</span></h3>
+            {gorunen.length > 0 && (
+              <span className="kisayollar" title="Klavye: J sonraki, K önceki flag; D doğru, X yanlış; boşluk oynat / durdur">
+                <span><kbd>J</kbd><kbd>K</kbd> gez</span>
+                {duzenlenebilir && <span><kbd>D</kbd><kbd>X</kbd> karar</span>}
+              </span>
+            )}
+          </div>
+          {gorunen.length === 0 && <p className="soluk kucuk">{flagler.length ? 'Seçili türlerde flag yok.' : 'Bu çağrıda flag bulunmadı.'}</p>}
           <ol>
             {gorunen.map((f, i) => {
               const d = duzenlenebilir ? durumu(f) : null
@@ -505,6 +545,8 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                   <div
                     className={`flag-satir ${seciliFlag === f ? 'secili' : ''}`}
                     style={{ '--renk': bilgi(f.tur).renk } as React.CSSProperties}
+                    onMouseEnter={() => setUzerinde(f)} onMouseLeave={() => setUzerinde(null)}
+                    ref={(el) => { if (seciliFlag === f) el?.scrollIntoView({ block: 'nearest' }) }}
                   >
                     <button className="flag-ana" onClick={() => git(f)}>
                       <span className="flag-ust">
@@ -522,11 +564,11 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
                         {d ? (
                           <span className="durum-rozet">{d === 'onayli' ? '✓ onaylandı' : 'elle düzeltildi'}</span>
                         ) : (
-                          <button className="mini" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_dogru')}
-                            title="Bu flag doğru">✓ Doğru</button>
+                          <button className="mini dogru" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_dogru')}
+                            title="Bu flag doğru (seçiliyken D)">✓ Doğru</button>
                         )}
-                        <button className="mini" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_sil')}
-                          title="Bu flag yanlış: kaldır">✗ Yanlış</button>
+                        <button className="mini yanlis" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_sil')}
+                          title="Bu flag yanlış: kaldır (seçiliyken X)">✗ Yanlış</button>
                         <select className="mini" value="" disabled={calisiyor} aria-label="Türü değiştir"
                           onChange={(e) => e.target.value && flagIslemi(f, 'flag_tur', e.target.value as FlagTuru)}>
                           <option value="">Tür…</option>
