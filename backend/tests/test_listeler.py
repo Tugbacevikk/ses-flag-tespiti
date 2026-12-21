@@ -262,3 +262,31 @@ def test_ipucu_oner_kaydedilmemis_tanim(istemci):
         assert c.get(f"/api/flag-turleri/{kod}/ipucu-oner").json()["oneri"] is None
         r = c.get(f"/api/flag-turleri/{kod}/ipucu-oner", params={"tanim": "müşteri faturasına itiraz ediyor"})
         assert r.json()["oneri"] == "fatura, itiraz"
+
+
+def test_tum_metinde_ara(istemci):
+    """Flag'li olsun olmasın bütün metinde arar, hiçbir şeye flag koymaz; flag'siz süzgeci ve liste ile aynı eşleşme."""
+    wav = ses_uret([(0, 0.5, 1.0), (1, 2.5, 2.0), (0, 5.5, 3.0)])
+    with istemci(stt=ListeStt()) as c:
+        r = c.post("/api/calls", files={"dosya": ("o.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        once = c.get("/api/ara").json()["toplam"]
+        m = c.get("/api/metin-ara", params={"q": "Firma"}).json()  # 4+ harf: ekli hâli ("firması") de
+        assert m["toplam"] == 1 and m["taranan_cagri"] == 1 and m["cagri_sayisi"] == 1 and m["flagsiz_sayi"] == 1
+        s0 = m["sonuclar"][0]
+        assert s0["konusmaci"] == "MUSTERI" and s0["kelimeler"][s0["eslesme"][0]] == "firması"
+        assert s0["eslesen_flag"] == []
+        assert c.get("/api/metin-ara", params={"q": "kampanya", "konusmaci": "MUSTERI"}).json()["toplam"] == 0
+        assert c.get("/api/metin-ara", params={"q": "kampanya"}).json()["toplam"] == 1
+        assert c.get("/api/ara").json()["toplam"] == once  # arama flag koymadı
+        # kelime listesi "x firması"nı Şikâyet yapınca flag'siz süzgeci onu dışarıda bırakır
+        c.post("/api/listeler", json={"tur": "SIKAYET", "ifade": "x firması"})
+        assert c.post("/api/listeler/uygula").status_code == 202
+        son = time.time() + 20
+        while c.get("/api/listeler/uygula").json()["durum"] == "calisiyor" and time.time() < son:
+            time.sleep(0.05)
+        m = c.get("/api/metin-ara", params={"q": "firma"}).json()
+        assert m["sonuclar"][0]["eslesen_flag"] == ["SIKAYET"] and m["flagsiz_sayi"] == 0
+        assert c.get("/api/metin-ara", params={"q": "firma", "flagsiz": True}).json()["toplam"] == 0
+        assert c.get("/api/metin-ara", params={"q": "ab"}).status_code == 200
+        assert c.get("/api/metin-ara", params={"q": "a"}).status_code == 422

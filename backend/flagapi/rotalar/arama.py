@@ -116,6 +116,68 @@ def kur(b: Baglam) -> APIRouter:
                                   "alt_kategori": f.alt_kategori, "cumle": cumle.get((f.cagri_id, f.sira_no)),
                                   "ek_bilgi": c.ek_bilgi} for f, c in satirlar]}
 
+    @r.get("/api/metin-ara")
+    def metin_ara(q: str = Query(min_length=2, max_length=200, description="aranan ifade (kelime listesiyle aynı eşleşme)"),
+                  konusmaci: str | None = Query(None, description="MUSTERI / TEMSILCI"),
+                  dosya: str | None = Query(None, description="dosya adında geçen metin"),
+                  bas_tarih: str | None = Query(None), bit_tarih: str | None = Query(None),
+                  flagsiz: bool = Query(False, description="yalnız eşleşen kelimelerinde flag olmayan yerler"),
+                  kapsam: int = Query(1000, ge=1, le=20000, description="en yeni kaç çağrıda aransın"),
+                  sayfa: int = Query(1, ge=1), boyut: int = Query(50, ge=1, le=500)):
+        """Bütün konuşma metninde arama (flag'li olsun olmasın). Hiçbir şeye flag koymaz; yalnız gösterir.
+        Eşleşme kelime listesiyle aynıdır (Türkçe harf ve büyük/küçük harf farkı yok, 4+ harfli kelimeler ekli
+        hâliyle): burada bulunan ifade listeye eklenirse aynı yerleri bulur."""
+        from datetime import datetime, timedelta
+
+        from ..listeler import ifade_bul, ifade_normal
+
+        kalip = tuple(ifade_normal(q).split())
+        if not kalip:
+            raise HTTPException(422, "aranacak kelime yok")
+        kosul = [Cagri.durum == "bitti"]
+        try:
+            if bas_tarih:
+                kosul.append(Cagri.olusturma >= datetime.fromisoformat(bas_tarih))
+            if bit_tarih:
+                kosul.append(Cagri.olusturma < datetime.fromisoformat(bit_tarih) + timedelta(days=1))
+        except ValueError:
+            raise HTTPException(422, "tarih YYYY-AA-GG biçiminde olmalı") from None
+        if dosya:
+            kosul.append(func.lower(Cagri.dosya_adi).contains(dosya.strip().lower()))
+        bulunan: list[dict] = []
+        with Oturum() as s:
+            cagrilar = s.execute(select(Cagri.id, Cagri.dosya_adi, Cagri.olusturma).where(*kosul)
+                                 .order_by(Cagri.olusturma.desc()).limit(kapsam)).all()
+            bilgi = {c.id: c for c in cagrilar}
+            ids = list(bilgi)
+            for i in range(0, len(ids), 500):
+                parca = ids[i:i + 500]
+                flaglar: dict[tuple[str, int], list[tuple[int, int, str]]] = {}
+                for f in s.execute(select(Flag.cagri_id, Flag.sira_no, Flag.kelime_bas, Flag.kelime_bit, Flag.tur)
+                                   .where(Flag.cagri_id.in_(parca))):
+                    flaglar.setdefault((f.cagri_id, f.sira_no), []).append((f.kelime_bas, f.kelime_bit, f.tur))
+                for x in s.scalars(select(Sira).where(Sira.cagri_id.in_(parca))):
+                    if konusmaci and x.konusmaci != konusmaci.upper():
+                        continue
+                    kel = x.kelimeler or []
+                    metinler = [k.get("metin", "") for k in kel]
+                    fl = flaglar.get((x.cagri_id, x.no), [])  # kayıtlı (görünen) flag'ler
+                    for bas, bit, _ in ifade_bul([kalip], metinler):
+                        aralik_flag = sorted({t for fb, fe, t in fl if fb <= bit and fe >= bas})
+                        if flagsiz and aralik_flag:
+                            continue
+                        c = bilgi[x.cagri_id]
+                        bulunan.append({
+                            "cagri_id": x.cagri_id, "dosya": c.dosya_adi, "tarih": c.olusturma.isoformat(),
+                            "konusmaci": x.konusmaci, "sira_no": x.no, "bas": kel[bas].get("bas", x.bas),
+                            "kelimeler": metinler, "eslesme": [bas, bit], "eslesen_flag": aralik_flag,
+                            "cumle_flag": sorted({t for _, _, t in fl})})
+        bulunan.sort(key=lambda r: (r["tarih"], -r["sira_no"]), reverse=True)
+        return {"toplam": len(bulunan), "sayfa": sayfa, "taranan_cagri": len(ids),
+                "cagri_sayisi": len({r["cagri_id"] for r in bulunan}),
+                "flagsiz_sayi": sum(1 for r in bulunan if not r["eslesen_flag"]),
+                "sonuclar": bulunan[(sayfa - 1) * boyut: sayfa * boyut]}
+
     @r.get("/api/reports/summary")
     def ozet():
         with Oturum() as s:

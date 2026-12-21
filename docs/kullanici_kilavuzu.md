@@ -55,7 +55,12 @@ kullanılmaz. Gerekli sayı: en az 30 çağrı.
 
 ## Flag Arama
 
-Bütün çağrılarda flag arar.
+Sayfanın üstünde iki seçenek var: **Flag'lerde** ve **Tüm metinde**. İkisi de yalnız arar, **hiçbir şeye flag koymaz**.
+Flag'ler çağrı işlenirken ve Kelime Listeleri'nde "Uygula" ile konur; arama sayfası veriyi değiştirmez.
+
+### Flag'lerde
+
+Konmuş flag'ler arasında süzer.
 
 - **Süzgeçler:** tür, tarih, "Sözde geçen" kelime, dosya adı, neyin bulduğu (model / liste / anlam),
   konu ve konuşmacı.
@@ -65,6 +70,19 @@ Bütün çağrılarda flag arar.
   **Süzgeçleri temizle** bütün seçimleri sıfırlar.
 - **Kaynak** sütunu flag'i neyin bulduğunu, turuncu **Güven** modelin emin olmadığını gösterir.
 - **CSV indir:** sonuçlar Excel'de açılır (dosya, saniye, tür, kaynak, güven, cümle).
+- **Anlamdan bulunanları görmek:** Kaynak = "Anlamdan (tanım)" seçin; isterseniz türü de seçin (ör. Fatura itirazı).
+  Kelime Listeleri'nde türün altındaki "Bu listeden ya da tanımdan flag'lenen çağrılar" bölümü de aynı çağrıları gösterir.
+
+### Tüm metinde
+
+Flag'li olsun olmasın bütün konuşmalarda bir kelime ya da ifade arar (en yeni 1000 çağrı). Eşleşme kelime listesiyle
+aynıdır: Türkçe harf ve büyük/küçük harf farkı yok, 4+ harfli kelimeler ekli hâliyle de bulunur ("ücret" → "ücreti").
+
+- **Flag sütunu:** o cümlede hangi flag'ler var. Soluk rozet: flag aynı cümlede ama aranan kelimelerin üstünde değil.
+- **Yalnız flag'siz yerler:** aranan kelimelerin üstünde flag olmayan yerler, yani kaçırılmış olabilecekler.
+- **+ listeye:** bulunan ifadeyi seçtiğiniz türün "aranacaklar" listesine ekler. İfadeyi eklemeden önce
+  düzeltebilirsiniz. Yeni çağrılarda hemen çalışır; eski çağrılar için Kelime Listeleri › **Uygula**.
+  Tek ve genel kelimeleri ("ücret") eklemeyin, çok yanlış alarm verir; belirgin bir ifade seçin ("fazladan ücret").
 
 ## Kelime Listeleri
 

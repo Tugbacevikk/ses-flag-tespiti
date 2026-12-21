@@ -824,3 +824,13 @@ input[type=range] { accent-color: var(--metin); }
 .duz-etiket { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; color: var(--iptal); margin-right: 0.45rem; }
 .duz-etiket.soluk { color: var(--soluk); }
 .mini.metin-duzelt { font-size: 0.8rem; }
+
+/* Flag Arama: flag'lerde / tüm metinde */
+.arama-kip button { min-width: 11rem; }
+.metin-arama-not { margin: 0 0 0.5rem; }
+mark.metin-eslesme { background: color-mix(in srgb, var(--iptal) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.metin-listeye td { background: var(--yuzey-2); cursor: default; }
+.metin-listeye-form { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+.metin-listeye-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
+.metin-listeye-form input { min-width: 16rem; }
+.metin-listeye-form > .kucuk { flex-basis: 100%; }

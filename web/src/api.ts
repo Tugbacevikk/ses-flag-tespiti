@@ -307,6 +307,27 @@ export async function flagAra(suzgec: {
   return istek<AramaCevabi>(`/api/ara?${p.toString()}`)
 }
 
+/** Bütün konuşma metninde arama (flag koymaz). eslesme: kelimeler içindeki [bas, bit] (iki uç dahil). */
+export interface MetinSonucu {
+  cagri_id: string; dosya: string; tarih: string; konusmaci: string; sira_no: number; bas: number
+  kelimeler: string[]; eslesme: [number, number]; eslesen_flag: string[]; cumle_flag: string[]
+}
+export interface MetinAramaCevabi {
+  toplam: number; sayfa: number; taranan_cagri: number; cagri_sayisi: number; flagsiz_sayi: number
+  sonuclar: MetinSonucu[]
+}
+export function metinAra(s: { q: string; konusmaci?: string; dosya?: string; basTarih?: string; bitTarih?: string
+  flagsiz?: boolean; sayfa?: number }): Promise<MetinAramaCevabi> {
+  const p = new URLSearchParams({ q: s.q })
+  if (s.konusmaci) p.set('konusmaci', s.konusmaci)
+  if (s.dosya) p.set('dosya', s.dosya)
+  if (s.basTarih) p.set('bas_tarih', s.basTarih)
+  if (s.bitTarih) p.set('bit_tarih', s.bitTarih)
+  if (s.flagsiz) p.set('flagsiz', 'true')
+  if (s.sayfa) p.set('sayfa', String(s.sayfa))
+  return istek<MetinAramaCevabi>(`/api/metin-ara?${p.toString()}`)
+}
+
 // ---------------------------------------------------------------- Kelime listeleri ve özel flag türleri
 // Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (backend flagapi/listeler.py).
 

@@ -2,9 +2,26 @@ import { useEffect, useState } from 'react'
 import { ESIKLER, flagAra, type AramaCevabi } from '../api'
 import { bilgi, KONULAR, KONU_AD, indir, sureYaz } from '../lib/flagler'
 import { FLAG_TURLERI, type FlagTuru } from '../types'
+import MetinArama from './MetinArama'
 
 /** Bütün çağrılarda flag arama: tür, sözde geçen metin, dosya adı, konuşmacı, tarih. Satıra tıklayınca çağrı açılır. */
 export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: string, bas?: number) => void }) {
+  const [kip, setKip] = useState<'flag' | 'metin'>('flag')
+  return (
+    <div className="arama">
+      <div className="secenek-grup arama-kip" role="tablist" aria-label="Neyde aransın">
+        {([['flag', "Flag'lerde", 'konmuş flag\'leri süz'], ['metin', 'Tüm metinde', 'bütün konuşmalarda ara, flag koymaz']] as const)
+          .map(([d, ad, acik]) => (
+            <button key={d} type="button" role="tab" aria-selected={kip === d} className={kip === d ? 'secili' : ''}
+              onClick={() => setKip(d)}><b>{ad}</b><span>{acik}</span></button>
+          ))}
+      </div>
+      {kip === 'flag' ? <FlagSuz cagriAc={cagriAc} /> : <MetinArama cagriAc={cagriAc} />}
+    </div>
+  )
+}
+
+function FlagSuz({ cagriAc }: { cagriAc: (id: string, dosya: string, bas?: number) => void }) {
   const [turler, setTurler] = useState<FlagTuru[]>([])
   const [q, setQ] = useState('')
   const [dosya, setDosya] = useState('')
@@ -65,7 +82,7 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
 
   const sayfaSayisi = cevap ? Math.max(1, Math.ceil(cevap.toplam / 50)) : 1
   return (
-    <div className="arama">
+    <>
       <form className="arama-suzgec" onSubmit={(e) => { e.preventDefault(); void ara(1) }}>
         <div className="dugmeler">
           {FLAG_TURLERI.map((t) => (
@@ -182,6 +199,6 @@ export default function FlagArama({ cagriAc }: { cagriAc: (id: string, dosya: st
           )}
         </>
       )}
-    </div>
+    </>
   )
 }

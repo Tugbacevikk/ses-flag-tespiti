@@ -297,7 +297,7 @@ mark.flag:hover .flag-kaldir, .flag-kaldir:focus-visible { opacity: 1; }
 .arama-alanlar label { font-weight: 500; font-size: 0.78rem; }
 .arama-alanlar input:not([type=checkbox]), .arama-alanlar select { border-radius: var(--yaricap-k); }
 .arama-alanlar input:focus, .arama-alanlar select:focus { border-color: var(--celik); }
-.arama-tablo { border-collapse: separate; border-spacing: 0; }
+.arama-tablo { border-collapse: separate; border-spacing: 0; overflow: clip; } /* hidden kaydırma kabı yapar, yapışkan başlık satırın üstüne biner */
 .arama-tablo th { font-weight: 500; background: var(--yuzey-2); position: sticky; top: 54px; z-index: 1; }
 .arama-tablo td { border-bottom: 1px solid var(--yuzey-2); vertical-align: middle; }
 .arama-tablo tbody tr:hover { background: color-mix(in srgb, var(--celik) 5%, var(--yuzey)); }
