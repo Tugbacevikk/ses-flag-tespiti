@@ -37,3 +37,7 @@ yedekler/
 temsilci_sesleri/
 data/firma*/
 sertifika/
+# ortam dosyaları (şifre/anahtar içerir); örnekler hariç
+.env.*
+!.env.docker.ornek
+!.env.ornek
