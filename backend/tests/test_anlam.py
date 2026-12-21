@@ -288,6 +288,9 @@ def test_onizle_ve_oneri_ve_tur_esigi(istemci, sahte_gliner):
         assert o["dagilim"]["0.95"] == 1 and o["dagilim"]["0.5"] == 1
         o2 = c.post("/api/anlam/onizle", json={"tanim": "başka firmaya geçme", "esik": 0.97}).json()
         assert o2["bulunan"] == 0 and o2["puanlanan"] == 2 and o2["ornekler"][0]["bulunur"] is False
+        # ipucusuz bakınca modelin ilgili bulduğu cümlelerden dinamik ipucu önerisi; ipucu verilince öneri yok
+        assert o2["ipucu_onerisi"]["oneri"] and o2["ipucu_onerisi"]["kapsanan"] == o2["ipucu_onerisi"]["ilgili"] >= 1
+        assert o["ipucu_onerisi"] is None
 
         # tür + kelime listesi → ipucu önerisi; türe özel eşik
         c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme", "anlam_esik": 0.97})
@@ -318,3 +321,15 @@ def test_anlam_isinma_yalniz_tanim_varsa(istemci, sahte_gliner):
         assert t is not None
         t.join(5)
         assert isleyici.anlam._model is not None
+
+
+def test_ipucu_veriden():
+    """Dinamik öneri: ilgili cümlelerde sık, genelde seyrek kökler; ilgili cümlelerin hepsini kapsar."""
+    from flagapi.listeler import ipucu_veriden
+
+    ilgili = ["bu ay faturam çok yüksek geldi", "faturamda bilmediğim bir ücret var", "fazladan ücret almışsınız",
+              "hesabımdan izinsiz para çekilmiş", "neden bu kadar para kesildi", "faturama itiraz ediyorum"]
+    diger = ["internetim çekmiyor", "kargom gelmedi", "teşekkür ederim", "iyi günler", "şifremi unuttum"] * 6
+    r = ipucu_veriden(ilgili, ilgili + diger)
+    assert r["oneri"] == "fatura, para, ücret" and r["kapsanan"] == 6 and r["diger_uyan"] == 0
+    assert ipucu_veriden([], diger) is None

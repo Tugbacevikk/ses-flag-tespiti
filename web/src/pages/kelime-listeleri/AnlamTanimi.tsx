@@ -18,6 +18,8 @@ export function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, on
   const [bakiyor, setBakiyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [deneme, setDeneme] = useState('')
+  const [oneriyor, setOneriyor] = useState(false)
+  const [oneriBilgi, setOneriBilgi] = useState<string | null>(null)
   useEffect(() => setMetin(tanim), [tanim])
   useEffect(() => setIpuclari(ipucu), [ipucu])
   useEffect(() => setEsikDeger(esik), [esik])
@@ -37,13 +39,31 @@ export function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, on
   ]
   const siradaki = adimlar.findIndex((a) => !a.tamam)
 
+  /** İpucu önerisi. Anlamdan bul açıksa dinamik: model ipucusuz olarak son çağrıların cümlelerine bakar, tanıma
+   *  uyduğunu düşündüğü cümlelerde sık (ilgisizlerde seyrek) geçen kökler önerilir. Kapalıysa ya da model ilgili
+   *  cümle bulamazsa kelime listesinden / tanımdan (statik) öneri. */
   async function oner() {
-    setHata(null)
+    setHata(null); setOneriBilgi(null)
     try {
+      if (acik && metin.trim().length >= 5) {
+        setOneriyor(true)
+        const o = await anlamOnizle({ tur: kod, tanim: metin.trim(), esik: esikDeger ?? undefined, en_cok_cumle: 400 })
+        const d = o.ipucu_onerisi
+        if (d?.oneri) {
+          setIpuclari(d.oneri)
+          setOneriBilgi(`Son çağrılardan: model ${o.puanlanan} cümleye baktı, ${d.ilgili} tanesini tanıma yakın buldu; `
+            + `öneri bunların ${d.kapsanan} tanesini kapsıyor, ilgisiz ${d.diger} cümlenin ${d.diger_uyan} tanesine uyuyor.`)
+          return
+        }
+      }
       const o = await ipucuOner(kod, metin.trim() || undefined)
-      if (o.oneri) setIpuclari(o.oneri)
-      else setHata('Öneri için yukarıya bir tanım yazın ya da kelime listesine birkaç “aranacak” ifade ekleyin.')
-    } catch (e) { setHata(e instanceof Error ? e.message : String(e)) }
+      if (o.oneri) {
+        setIpuclari(o.oneri)
+        setOneriBilgi(o.ifade_sayisi
+          ? `Kelime listesinden (${o.ifade_sayisi} ifade).`
+          : acik ? 'Çağrılarda tanıma yakın cümle bulunamadı; öneri tanımın kelimelerinden.' : 'Tanımın kelimelerinden.')
+      } else setHata('Öneri için yukarıya bir tanım yazın ya da kelime listesine birkaç “aranacak” ifade ekleyin.')
+    } catch (e) { setHata(e instanceof Error ? e.message : String(e)) } finally { setOneriyor(false) }
   }
 
   async function bak(e?: number | null) {
@@ -95,9 +115,12 @@ export function AnlamTanimi({ kod, tanim, ipucu, esik, acik, mesgul, cagriAc, on
         <input id="anlam-ipucu" maxLength={500} value={ipuclari} disabled={mesgul}
           placeholder="ör. başka, rakip + geç, git, taşı"
           onChange={(e) => setIpuclari(e.target.value)} />
-        <button className="mini" disabled={mesgul} title="Kelime listesindeki ifadelerden öneri (düzeltebilirsiniz)"
-          onClick={() => void oner()}>İpucu öner</button>
+        <button className="mini" disabled={mesgul || oneriyor}
+          title={acik ? 'Model son çağrılarda tanıma yakın cümleleri bulur, onlarda sık geçen kelimeleri önerir (düzeltebilirsiniz)'
+            : 'Kelime listesindeki ifadelerden ya da tanımdan öneri (düzeltebilirsiniz)'}
+          onClick={() => void oner()}>{oneriyor ? 'Çağrılara bakılıyor…' : 'İpucu öner'}</button>
       </div>
+      {oneriBilgi && <p className="soluk kucuk">{oneriBilgi}</p>}
       {gruplar.length > 0 && (
         <div className="ipucu-gorsel" aria-label="İpucu nasıl okunuyor">
           <span className="soluk kucuk">Model yalnız şu cümlelere bakar:</span>

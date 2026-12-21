@@ -167,7 +167,7 @@ def anlam_onizle(Oturum, bulucu, p: dict) -> dict:
     """Kaydetmeden önce anlamdan bul denemesi: son çağrıların cümlelerinde (türün arandığı konuşmacıda, ipucuna
     uyanlarda) modeli çalıştırır; eşiği geçen cümleler, eşik altında kalan yakınlar ve eşik dağılımı.
     p: AnlamOnizleIstegi alanları (tur, tanim, ipucu, kimde, esik, en_cok_cagri, en_cok_cumle, ornek)."""
-    from .listeler import aranir, ipucu_bul, ipucu_coz, katman_yukle, tur_kimde
+    from .listeler import aranir, ipucu_bul, ipucu_coz, ipucu_veriden, katman_yukle, tur_kimde
 
     if not bulucu.acik:
         raise GorevHatasi("anlamdan bul kapalı: sunucuda ANLAM_MODELI ayarlı değil (README)")
@@ -206,7 +206,10 @@ def anlam_onizle(Oturum, bulucu, p: dict) -> dict:
     bulunan = [a for a in adaylar if a["olasilik"] >= esik]
     yakin = sorted([a for a in adaylar if esik - 0.15 <= a["olasilik"] < esik], key=lambda a: -a["olasilik"])
     esikler = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
-    return {"taranan_cagri": taranan, "taranan_cumle": sayac["cumle"], "ipucuna_uyan": sayac["ipucu"],
+    # ipucusuz bakıldıysa: modelin ilgili bulduğu (≥ 0,5) cümlelerden dinamik ipucu önerisi
+    oneri = None if gruplar else ipucu_veriden([a["cumle"] for a in adaylar if a["olasilik"] >= 0.5],
+                                                [a["cumle"] for a in adaylar])
+    return {"ipucu_onerisi": oneri, "taranan_cagri": taranan, "taranan_cumle": sayac["cumle"], "ipucuna_uyan": sayac["ipucu"],
             "haric": sayac["haric"], "puanlanan": len(adaylar),
             "kesildi": sayac["ipucu"] - sayac["haric"] > len(adaylar), "esik": esik,
             "bulunan": len(bulunan), "cagri": len({a["cagri_id"] for a in bulunan}),

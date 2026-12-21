@@ -107,7 +107,10 @@ bulunacağını gösterir.
 Listede olmayan söyleyişleri de bulmak için türü tek cümleyle tarif edin. Önerilen sıra:
 
 1. **Tanım:** "Müşteri başka bir firmaya ya da operatöre geçmekten söz ediyor".
-2. **İpucu öner:** listedeki ifadelerden ipucu kelimeleri çıkarır. İpucu, aramayı yalnız bu kelimelerin geçtiği
+2. **İpucu öner:** anlamdan bul açıksa öneri **çağrılardan** gelir: model ipucusuz olarak son çağrıların
+   cümlelerine bakar (birkaç on saniye sürebilir), tanıma yakın bulduğu cümlelerde sık, diğer cümlelerde seyrek geçen
+   kelimeleri önerir ve kaç cümleyi kapsadığını yazar. Model yakın cümle bulamazsa ya da anlamdan bul kapalıysa
+   öneri kelime listesinden, liste boşsa tanımın kelimelerinden gelir. İpucu, aramayı yalnız bu kelimelerin geçtiği
    cümlelerle sınırlar. Virgül = seçenek, `+` = ikisi birden gerekli. Ör. `başka, rakip + geç, taşı`: "başka" ya da
    "rakip" **ve** "geç" ya da "taşı" geçen cümleler.
 3. **Önizle:** son çağrılarda bulunacakları ve **Eşiğin biraz altında kalanlar**ı gösterir. Yanlış bulunan varsa

@@ -420,6 +420,8 @@ export interface AnlamOrnegi {
   bulunur: boolean // eşiği geçiyor mu
 }
 export interface AnlamOnizleme {
+  /** ipucusuz bakıldıysa: modelin ilgili bulduğu (≥ 0,5) cümlelerden dinamik öneri */
+  ipucu_onerisi?: { oneri: string; ilgili: number; kapsanan: number; diger: number; diger_uyan: number } | null
   taranan_cagri: number
   taranan_cumle: number
   ipucuna_uyan: number
@@ -433,7 +435,7 @@ export interface AnlamOnizleme {
   ornekler: AnlamOrnegi[]
 }
 /** Kaydetmeden önce: bu tanım + ipucu + eşikle mevcut çağrılarda hangi cümleler bulunurdu (model çalışır). */
-export const anlamOnizle = (govde: { tur?: string; tanim: string; ipucu?: string; esik?: number }) =>
+export const anlamOnizle = (govde: { tur?: string; tanim: string; ipucu?: string; esik?: number; en_cok_cumle?: number }) =>
   gorevIstegi<AnlamOnizleme>('/api/anlam/onizle', { method: 'POST', headers: JSON_BASLIK, body: JSON.stringify(govde) })
 export const ipucuOner = (kod: string, tanim?: string) =>
   istek<{ oneri: string | null; ifade_sayisi: number; kapsanan?: number }>(

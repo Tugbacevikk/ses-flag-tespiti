@@ -611,3 +611,54 @@ def ayarlari_ice_aktar(oturum_fabrikasi, veri: dict, mod: str = "birlestir", ekl
                     say["ifade_eklenen"] += 1
         s.commit()
     return say
+
+
+def ipucu_veriden(ilgili: list[str], hepsi: list[str], en_cok: int = 8) -> dict | None:
+    """Gerçek çağrılardan (dinamik) ipucu önerisi. ilgili: modelin tanıma uyduğunu düşündüğü cümleler, hepsi: modelin
+    baktığı bütün cümleler (ilgililer dahil). İlgili cümlelerde sık, ilgisiz cümlelerde seyrek geçen kökler seçilir (oran ≥ 2);
+    sonra ilgili cümlelerin çoğunu kapsayacak en az kök açgözlü seçilir (biri yeter: tek grup). Kökler kelime başına
+    eşleşir ("ücret" → "ücreti", "ücretini"). Öneridir; ilgili cümle yoksa None."""
+    from collections import Counter
+
+    yazilis: dict[str, str] = {}
+
+    def kokler(cumle: str) -> set[str]:
+        out = set()
+        for y, kt in _kelimeler(cumle):
+            if kt in _DURAK or kt.startswith(_YARDIMCI + _TANIM_FIIL) or len(kt) < 3:
+                continue
+            n = min(len(_kok(kt, _AD_EKI, 5)), 6)
+            x = kt[:n]
+            if len(x) >= 3 and x not in _GENEL_KOK:
+                yazilis.setdefault(x, y[:n])
+                out.add(x)
+        return out
+
+    if not ilgili:
+        return None
+    ilgili_kume = set(ilgili)
+    diger = [c for c in hepsi if c not in ilgili_kume]
+    ik = [kokler(c) for c in ilgili]
+    dk = [kokler(c) for c in diger]
+    ni, nd = len(ik), len(dk)
+    di, dd = Counter(x for s in ik for x in s), Counter(x for s in dk for x in s)
+    en_az = 2 if ni >= 4 else 1
+    # ilgili cümlelerdeki sıklık / ilgisizlerdeki sıklık (yumuşatılmış)
+    oran = {x: (di[x] / ni) / ((dd[x] + 1) / (nd + 1)) for x in di if di[x] >= en_az}
+    aday = [x for x, o in oran.items() if o >= 2]
+    secilen: list[str] = []
+    kalan = set(range(ni))
+    while aday and kalan and len(secilen) < en_cok and len(kalan) > 0.1 * ni:
+        x = max(aday, key=lambda a: (sum(1 for i in kalan if a in ik[i]), oran[a]))
+        kapsar = {i for i in kalan if x in ik[i]}
+        if not kapsar:
+            break
+        secilen.append(x)
+        kalan -= kapsar
+        aday.remove(x)
+    if not secilen:
+        return None
+    oneri = ", ".join(yazilis[x] for x in secilen)
+    g = ipucu_coz(oneri)
+    return {"oneri": oneri, "ilgili": ni, "kapsanan": ni - len(kalan),
+            "diger": len(diger), "diger_uyan": sum(bool(ipucu_bul(g, c.split())) for c in diger)}
