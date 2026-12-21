@@ -256,14 +256,17 @@ incelemesi için öneridir.
 
 ## Modeller
 
-Kendi modellerimiz GitHub Release'te ([modeller-v3](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v3) ve
-[modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2));
+Kendi modellerimiz GitHub Release'te: flag modelleri ve eğitilebilir Whisper
+[modeller-v5](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v5), ses tanıma
+[modeller-v3](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v3), rol/konuşmacı ve dil modeli
+[modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2);
 `src/modelleri_indir.py` indirir ve sha256 ile doğrular ([docs/modeller_listesi.json](docs/modeller_listesi.json)).
 
 | Model | Ne | Boyut |
 |---|---|---|
 | `flag-model-kendi-v8b` … `v8g` (6 model) | Flag modeli (altılı topluluk), int8 ONNX | 6 × 58 MB |
 | `whisper-tel2-ct2` | Telefon + gerçek konuşmaya ince ayarlı Whisper (CTranslate2 int8, `modeller-v3`) | 781 MB (indirme 657 MB) |
+| `whisper-tel2` | `whisper-tel2-ct2`'nin eğitilebilir hâli (firma içi Whisper ince ayarı için; `modeller-v5`), yalnız `--yalniz whisper-tel2` ile iner | 1,6 GB |
 | `whisper-tel-ct2` | Telefon sesine ince ayarlı Whisper — önceki sürüm, yalnız `--yalniz whisper-tel-ct2` ile iner | 781 MB |
 | `rol-modeli`, `konusmaci-metin` | Mono kayıtta sözü kimin söylediği | 2 × 58 MB |
 | `kendi-dil-modeli-v2-alan` | Sıfırdan eğitilmiş Türkçe dil modeli (yeni model eğitmek için) | 231 MB |
