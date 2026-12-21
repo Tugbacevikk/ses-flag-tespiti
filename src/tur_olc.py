@@ -10,8 +10,7 @@ gösterebiliyor. Bu yüzden üç yol karşılaştırılır:
 Cümleler yapay (bu dosyada); gerçek çağrı metni kullanılmaz ve yazılmaz. Her cümle tek sıralık bir müşteri konuşması
 olarak işlenir.
 
-    python src/tur_olc.py --flag-model modeller/flag-model-kendi-v8b+...+modeller/flag-model-kendi-v8g \\
-        --gliner modeller/gliner-decide-tr --rapor data/tur_fatura.md
+    python src/tur_olc.py --rapor data/tur_fatura.md      (modeller çalışan sistemin ayarlarından: .env)
 """
 from __future__ import annotations
 
@@ -143,11 +142,16 @@ def satir(ad: str, s: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--flag-model", required=True, help="topluluk: klasör1+klasör2+...")
-    ap.add_argument("--gliner", help="anlamdan bul modeli (yoksa C yolu ölçülmez)")
+    ap.add_argument("--flag-model", help="topluluk: klasör1+klasör2+... (boşsa çalışan sistemin FLAG_MODEL_DIR'ı)")
+    ap.add_argument("--gliner", help="anlamdan bul modeli (boşsa çalışan sistemin ANLAM_MODELI; o da yoksa C ölçülmez)")
     ap.add_argument("--esik", type=float, default=0.9, help="anlam eşiği (çalışan sistemin varsayılanı 0,9)")
     ap.add_argument("--rapor", help="sonuçları bu .md dosyasına da yaz")
     a = ap.parse_args()
+    from flagapi.ayarlar import Ayarlar
+
+    calisan = Ayarlar()
+    a.flag_model = a.flag_model or calisan.flag_model_dir
+    a.gliner = a.gliner or calisan.anlam_modeli
     import logging
 
     logging.disable(logging.WARNING)
