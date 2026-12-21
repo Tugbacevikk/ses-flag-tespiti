@@ -576,4 +576,10 @@ yok etmez: (1) tablo yaprak sayfalarındaki hücreler okunur, (2) hücre başı 
 olmayan satırlar yeni dosyaya yazılır, (4) flag'i kalmayan çağrılarda flag'ler kelime etiketlerinden (BILOU,
 `sira_flaglari`) model yeniden çalıştırılmadan üretilir. Canlandırılan kazada konuşma satırlarının %95'i geri geldi;
 incelemeler ve iş kayıtlarının sayfaları göç sırasında yeniden kullanıldığından çoğu geri gelmez. Kazadan sonraki her
-yazma kurtarılabilecek payı azaltır.
+yazma kurtarılabilecek payı azaltır. WAL günlüğündeki bütün çerçeveler de taranır (sayfaların kazadan önceki hâlleri;
+eski sayfaların WAL'da kaldığı canlandırmada kayıpların tamamı geri geldi).
+
+**Gerçek sonuç (geliştirme makinesi, 21.12):** 342 çağrının 315'inde metin geri geldi (son 50 çağrının 45'i), 4142
+konuşma satırı, 675 flag + 425 etiketten yeniden üretilen flag, 131 inceleme; 26 çağrı boş kaldı (çoğu 2–9 sn'lik
+deneme kaydı). Kurtarma öncesi ve ilk kurtarma dosyaları `veri/` altında yedek olarak tutuldu. Boş kalan ve önemli
+olan çağrılar orijinal sesten silinip yeniden yüklenir.
