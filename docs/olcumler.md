@@ -823,3 +823,25 @@ seslerin art arda eklenmesiyle, `yuk_testi.py --uzunluk 30 --kaynak`), eşzamanl
 
 30 dakikalık çağrı tek parça işlenir; bellek çağrı sırasında ~0,9 GB yükselir, çağrı bitince geri döner.
 Docker (PostgreSQL, ayrıcalıksız kullanıcı uid 10001) ile uçtan uca deneme de aynı gün geçti.
+
+## 1 dakikalık çağrı: ekran kartı ve işlemci (22.12.2026)
+
+i5-11400H (6 çekirdek / 12 iş parçacığı), RTX 3050 Ti Laptop, altılı flag modeli + whisper-tel2-ct2, Fatura itirazı
+özel türü (anlamdan bul) tanımlı. `yuk_testi.py data/ses_fatura --adet 5 --esz 1 --uzunluk 1 --kaynak` (yapay stereo
+sesler art arda eklenerek 1 dk). Her ölçümde 5/5 bitti, hata 0; test çağrıları sonra silindi.
+
+| | Ekran kartı | Yalnız işlemci | oran |
+|---|---|---|---|
+| yükleme → sonuç, ortanca / en uzun | **3,6 / 4,1 sn** | **25,8 / 31,9 sn** | ~7× |
+| ses tanıma (ortanca) | 1,7 sn | 24,4 sn | ~14× |
+| flag modeli | 0,50 sn | 0,42 sn | |
+| anlamdan bul | 0,41 sn | 0,59 sn | |
+| RTF ortanca / p95 | 0,052 / 0,062 | 0,425 / 0,530 | |
+| saatte çağrı / saatte ses | 1042 / 17,4 saat | 147 / 2,4 saat | |
+| backend RAM başta / tepe | 3598 / 3665 MB | 3686 / 4188 MB | |
+| işlemci ortalama / tepe (12 çekirdek = %1200) | %295 / %684 | %980 / %1142 | |
+
+- Süre neredeyse tamamen ses tanımada; flag modeli + anlamdan bul ikisinde de ~1 sn. Özel tür eklemek işlemeyi
+  fark edilir yavaşlatmaz.
+- İşlemcide makine neredeyse tamamen dolu (%980): aynı anda ikinci çağrı verimi az artırır (11.12 ölçümü).
+- İşlemcide "yalnız müşteriyi yazıya çevir" açıkken ses tanıma yaklaşık yarıya iner (21.12: 126 → 242 çağrı/saat).
