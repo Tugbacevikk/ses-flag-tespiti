@@ -170,9 +170,9 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
   const siraRef = useRef<(HTMLDivElement | null)[]>([])
 
   const gorunen = flagler.filter((f) => !gizli.has(f.tur))
-  const sayilar = Object.fromEntries(FLAG_TURLERI.map((t) => [t, flagler.filter((f) => f.tur === t).length])) as Record<FlagTuru, number>
-  // özel türlerden yalnız bu çağrıda geçenler özet kartı olur (yerleşik dördü hep görünür)
-  const kartTurleri = FLAG_TURLERI.filter((t) => bilgi(t).yerlesik || sayilar[t] > 0)
+  // bütün etkin türler (özel türler de, bu çağrıda 0 olsa bile) + kapatılmış ama bu çağrıda flag'i kalan türler
+  const kartTurleri = [...FLAG_TURLERI, ...new Set(flagler.map((f) => f.tur).filter((t) => !FLAG_TURLERI.includes(t)))]
+  const sayilar = Object.fromEntries(kartTurleri.map((t) => [t, flagler.filter((f) => f.tur === t).length])) as Record<FlagTuru, number>
 
   function git(f: Flag) {
     setSeciliFlag(f)
