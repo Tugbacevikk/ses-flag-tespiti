@@ -148,7 +148,7 @@ def listele(a, oturum_fabrikasi) -> list[dict]:
         out.append({"anahtar": k, "baslik": alan.baslik, "aciklama": alan.aciklama, "tur": alan.tur,
                     "grup": alan.grup, "en_az": alan.en_az, "en_cok": alan.en_cok, "adim": alan.adim,
                     "ipucu": alan.ipucu, "etki": alan.etki, "birim": alan.birim, "deger": getattr(a, k), "varsayilan": ortam[k],
-                    "degisti": x is not None, "degistiren": x.degistiren if x else None,
+                    "degisti": x is not None and getattr(a, k) != ortam[k], "degistiren": x.degistiren if x else None,
                     "zaman": x.zaman.isoformat() if x else None})
     return out
 
@@ -162,9 +162,10 @@ def kaydet(a, oturum_fabrikasi, degerler: dict, kullanici: str | None) -> list[s
     cozulmus = {k: (None if v is None else _coz(k, v)) for k, v in degerler.items()}
     from .db import simdi
 
+    ortam = _ortam(a)
     with oturum_fabrikasi() as s:
         for k, v in cozulmus.items():
-            if v is None:
+            if v is None or v == ortam[k]:  # varsayılana eşit değer kayıt tutmaz ("varsayılan değil" görünmesin)
                 s.execute(delete(SistemAyari).where(SistemAyari.anahtar == k))
                 continue
             x = s.get(SistemAyari, k)

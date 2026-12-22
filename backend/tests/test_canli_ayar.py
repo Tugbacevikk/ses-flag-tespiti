@@ -92,3 +92,17 @@ def test_en_uzun_cagri_ayari_yuklemede_gecerli(istemci):
         assert c.put("/api/sistem-ayarlari", json={"max_sure_dk": 5}).status_code == 200
         r = c.post("/api/calls", files={"dosya": ("uzun.wav", t.getvalue())})
         assert r.status_code == 413 and "en fazla 5 dakika" in r.json()["detail"]
+
+
+def test_varsayilana_esit_deger_kayit_tutmaz(istemci):
+    """22.12: anahtar açılıp yeniden kapatılınca "varsayılan değil" etiketi kalıyordu (değer = varsayılan)."""
+    with istemci() as c:
+        def bul():
+            d = c.get("/api/sistem-ayarlari").json()
+            return next(x for x in d["canli"] if x["anahtar"] == "temsilci_kanali_atla")
+        varsayilan = bul()["varsayilan"]
+        c.put("/api/sistem-ayarlari", json={"temsilci_kanali_atla": not varsayilan})
+        assert bul()["degisti"] is True and bul()["zaman"]
+        c.put("/api/sistem-ayarlari", json={"temsilci_kanali_atla": varsayilan})
+        x = bul()
+        assert x["degisti"] is False and x["zaman"] is None and x["deger"] == varsayilan
