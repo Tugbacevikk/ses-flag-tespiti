@@ -45,8 +45,10 @@ export function ListeCagrilari({ tur, cagriAc, yenile, anlamDahil = false }: {
   const [hata, setHata] = useState<string | null>(null)
   useEffect(() => {
     let iptal = false
-    const kaynaklar: ('liste' | 'anlam')[] = anlamDahil ? ['liste', 'anlam'] : ['liste']
-    Promise.all(kaynaklar.map((k) => flagAra({ turler: [tur], kaynak: k, boyut: 500 })))
+    // özel tür: türün bütün flag'leri (liste, anlam, elle eklenen); yerleşik tür: yalnız listenin ekledikleri
+    const istekler = anlamDahil ? [flagAra({ turler: [tur], boyut: 500 })]
+      : [flagAra({ turler: [tur], kaynak: 'liste', boyut: 500 })]
+    Promise.all(istekler)
       .then((cs) => {
         if (iptal) return
         const satirlar = cs.flatMap((c) => c.sonuclar).sort((a, b) => b.tarih.localeCompare(a.tarih) || a.bas - b.bas)
@@ -69,7 +71,7 @@ export function ListeCagrilari({ tur, cagriAc, yenile, anlamDahil = false }: {
   return (
     <div className="liste-cagrilari">
       <h4>
-        {anlamDahil ? 'Bu listeden ya da tanımdan' : 'Bu listeden'} flag'lenen çağrılar{' '}
+        {anlamDahil ? 'Bu türle flag\'lenen ses dosyaları' : 'Bu listeden flag\'lenen ses dosyaları'}{' '}
         <span className="soluk kucuk">({cagrilar.length} çağrı · {veri.toplam} flag{veri.toplam > veri.satirlar.length ? `, ilk ${veri.satirlar.length} gösteriliyor` : ''})</span>
       </h4>
       {!cagrilar.length ? (
@@ -78,17 +80,22 @@ export function ListeCagrilari({ tur, cagriAc, yenile, anlamDahil = false }: {
         </p>
       ) : (
         <table className="arama-tablo kucuk">
-          <thead><tr><th>Çağrı</th><th>Tarih</th><th>Flag</th><th>Geçen ifadeler</th></tr></thead>
+          <thead><tr><th>Ses dosyası</th><th>Tarih</th><th>Flag</th>{anlamDahil && <th>Bulan</th>}<th>Geçen ifadeler</th></tr></thead>
           <tbody>
             {cagrilar.map((c) => (
               <tr key={c.id} onClick={() => cagriAc(c.id, c.dosya)} title="Çağrıyı aç">
                 <td>{c.dosya}</td>
                 <td>{new Date(c.tarih).toLocaleDateString('tr-TR')}</td>
                 <td>{c.flagler.length}</td>
+                {anlamDahil && (
+                  <td className="soluk">
+                    {[...new Set(c.flagler.map((f) => f.kaynak === 'anlam' ? 'anlam' : f.kaynak === 'liste' ? 'liste' : 'diğer'))].join(', ')}
+                  </td>
+                )}
                 <td>
                   {c.flagler.slice(0, 3).map((f) => (
                     <span key={f.flag_id} className="liste-ornek">
-                      “{f.metin}” <span className="soluk">{f.konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} · {sureYaz(f.bas)}{f.kaynak === 'anlam' ? ' · anlam' : ''}</span>
+                      “{f.metin}” <span className="soluk">{f.konusmaci === 'TEMSILCI' ? 'temsilci' : 'müşteri'} · {sureYaz(f.bas)}</span>
                     </span>
                   ))}
                   {c.flagler.length > 3 && <span className="soluk"> +{c.flagler.length - 3}</span>}
