@@ -150,6 +150,11 @@ def main() -> None:
     a = ap.parse_args()
     global TURLER
     TURLER = TURLER + tuple(t.upper() for t in a.tur if t.upper() not in TURLER)
+    if a.tur and not a.zamanla:
+        # metin hizalamasında bir kelimenin tek etiketi olur ve özel türler bilinmez (cekirdek/bilou ONCELIK):
+        # "itiraz = FATURA_ITIRAZ + SIKAYET" gibi üst üste etiketler sıra zamanıyla eşlenir
+        print("  özel tür ölçülüyor (--tur): eşleştirme sıra zamanıyla (--zamanla)")
+        a.zamanla = True
 
     import os
     basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
