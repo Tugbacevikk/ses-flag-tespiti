@@ -53,3 +53,30 @@ def test_yedek_al(tmp_path):
     y = yedek_al(f"sqlite:///{yol}", tmp_path / "yedek")
     assert y is not None and y.read_bytes() == b"veri"
     assert yedek_al(f"sqlite:///{tmp_path / 'yok.db'}", tmp_path / "yedek") is None
+
+
+def test_yedek_al_kacisli_yol(tmp_path):
+    """Windows hatası (22.12): str(motor.url) yolu kaçışlı yazar ("D%3A%5C..."); yedek sessizce atlanıyordu.
+    Burada ":" içeren klasörle aynı durum: URL nesnesi ve metin hâli doğru dosyayı bulur."""
+    import sqlite3
+    from contextlib import closing
+
+    from sqlalchemy import create_engine
+
+    from flagapi.gocler import yedek_al
+
+    klasor = tmp_path / "ADIL CEVIK D:"
+    klasor.mkdir()
+    yol = klasor / "v.db"
+    with closing(sqlite3.connect(yol)) as b:
+        b.execute("CREATE TABLE t(x)")
+        b.execute("INSERT INTO t VALUES (1)")
+        b.commit()
+    motor = create_engine(f"sqlite:///{yol}")
+    assert "%3A" in str(motor.url)  # metin hâli kaçışlı
+    for kaynak in (motor.url, f"sqlite:///{yol}"):
+        y = yedek_al(kaynak, tmp_path / "yedek" / str(id(kaynak)))
+        assert y is not None
+        with closing(sqlite3.connect(y)) as b:
+            assert b.execute("SELECT x FROM t").fetchall() == [(1,)]
+        y.unlink()  # açık bağlantı kalmadı (Windows'ta silinemezdi)

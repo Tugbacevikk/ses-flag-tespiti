@@ -50,6 +50,8 @@ def _surumler() -> list[str]:
 
 @pytest.mark.parametrize("baslangic", _surumler())
 def test_goc_satirlari_korur(tmp_path, baslangic):
+    tmp_path = tmp_path / "ADIL CEVIK D:"  # boşluk ve ":": URL'nin metin hâli kaçışlı ("%3A"), Windows hatası 22.12
+    tmp_path.mkdir()
     motor = _motor(tmp_path / "vt.db")
     cfg = gocler._ayar()
     with motor.connect() as b:

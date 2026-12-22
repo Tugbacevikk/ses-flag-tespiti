@@ -17,6 +17,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
@@ -40,7 +41,8 @@ def al(db_url: str, klasor: Path, sakla: int = 14) -> Path:
     zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
     if db_url.startswith("sqlite"):
         hedef = klasor / f"flag_{zaman}.db"
-        with sqlite3.connect(db_url.removeprefix("sqlite:///")) as kaynak, sqlite3.connect(hedef) as h:
+        # closing: sqlite3'ün "with"i bağlantıyı kapatmaz; Windows'ta açık kalan dosya silinemez
+        with closing(sqlite3.connect(db_url.removeprefix("sqlite:///"))) as kaynak, closing(sqlite3.connect(hedef)) as h:
             kaynak.backup(h)
     else:
         hedef = klasor / f"flag_{zaman}.dump"
@@ -60,7 +62,7 @@ def geri_yukle(db_url: str, dosya: Path) -> None:
             shutil.copy2(hedef, hedef.with_suffix(".geri_yukleme_oncesi.db"))  # yanlış yedek seçilirse dönülebilsin
         for ek in ("-wal", "-shm"):
             Path(str(hedef) + ek).unlink(missing_ok=True)
-        with sqlite3.connect(dosya) as kaynak, sqlite3.connect(hedef) as h:
+        with closing(sqlite3.connect(dosya)) as kaynak, closing(sqlite3.connect(hedef)) as h:
             kaynak.backup(h)
     else:
         arg, ortam = _pg_ortam(db_url)

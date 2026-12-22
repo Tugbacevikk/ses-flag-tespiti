@@ -84,7 +84,8 @@ def goc_uygula(motor) -> str:
             onceki = mevcut_baglanti(b)
             if onceki != en_guncel():
                 if onceki is not None and sqlite:  # var olan veritabanı: göçten önce kendiliğinden yedek
-                    yedek = yedek_al(str(motor.url), Path(str(motor.url.database)).parent / "yedek")
+                    # str(motor.url) yolu kaçışlı yazar (Windows: "D%3A%5C..."): URL nesnesi verilir
+                    yedek = yedek_al(motor.url, Path(str(motor.url.database)).parent / "yedek")
                     if yedek:
                         log.warning("veritabanı göçü %s → %s; önce yedek alındı: %s", onceki, en_guncel(), yedek)
                 command.upgrade(cfg, "head")
@@ -111,20 +112,30 @@ def mevcut_baglanti(b) -> str | None:
     return MigrationContext.configure(b).get_current_revision()
 
 
-def yedek_al(db_url: str, klasor: Path) -> Path | None:
-    """Göçten önce yedek: SQLite dosya kopyası; PostgreSQL pg_dump (kuruluysa). Döner: yedek yolu."""
+def yedek_al(db_url, klasor: Path) -> Path | None:
+    """Göçten önce yedek: SQLite dosya kopyası; PostgreSQL pg_dump (kuruluysa). Döner: yedek yolu.
+    db_url: metin ya da SQLAlchemy URL nesnesi (yol, URL'nin database alanından okunur; metin hâli kaçışlı olabilir)."""
+    from contextlib import closing
+
+    from sqlalchemy.engine import make_url
+
+    url = make_url(db_url)
     klasor.mkdir(parents=True, exist_ok=True)
     zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
-    if db_url.startswith("sqlite:///"):
-        kaynak = Path(db_url.removeprefix("sqlite:///"))
+    if url.get_backend_name() == "sqlite":
+        if not url.database or url.database == ":memory:":
+            return None
+        kaynak = Path(url.database)
         if not kaynak.exists():
+            log.warning("göç öncesi yedek alınamadı: veritabanı dosyası bulunamadı (%s)", kaynak)
             return None
         hedef = klasor / f"goc_oncesi_{zaman}.db"
         import sqlite3
 
-        # dosya kopyası WAL günlüğündeki son yazmaları kaçırabilir; SQLite yedek API'si tutarlı tam kopya verir
+        # dosya kopyası WAL günlüğündeki son yazmaları kaçırabilir; SQLite yedek API'si tutarlı tam kopya verir.
+        # closing: sqlite3'ün "with"i bağlantıyı kapatmaz; Windows'ta açık dosya silinemez / kopyalanamaz
         try:
-            with sqlite3.connect(kaynak) as k, sqlite3.connect(hedef) as h:
+            with closing(sqlite3.connect(kaynak)) as k, closing(sqlite3.connect(hedef)) as h:
                 k.backup(h)
         except sqlite3.DatabaseError:  # SQLite dosyası değilse (bozuk) olduğu gibi kopyala
             hedef.unlink(missing_ok=True)
@@ -132,8 +143,8 @@ def yedek_al(db_url: str, klasor: Path) -> Path | None:
         return hedef
     if shutil.which("pg_dump"):
         hedef = klasor / f"goc_oncesi_{zaman}.sql"
-        url = db_url.replace("postgresql+psycopg://", "postgresql://")
-        subprocess.run(["pg_dump", "--dbname", url, "--file", str(hedef)], check=True)
+        hedef_url = url.set(drivername="postgresql").render_as_string(hide_password=False)
+        subprocess.run(["pg_dump", "--dbname", hedef_url, "--file", str(hedef)], check=True)
         return hedef
     log.warning("pg_dump yok: göçten önce yedek alınamadı (docker compose'daki 'yedek' servisi yedekleri tutar)")
     return None

@@ -583,3 +583,15 @@ eski sayfaların WAL'da kaldığı canlandırmada kayıpların tamamı geri geld
 konuşma satırı, 675 flag + 425 etiketten yeniden üretilen flag, 131 inceleme; 26 çağrı boş kaldı (çoğu 2–9 sn'lik
 deneme kaydı). Kurtarma öncesi ve ilk kurtarma dosyaları `veri/` altında yedek olarak tutuldu. Boş kalan ve önemli
 olan çağrılar orijinal sesten silinip yeniden yüklenir.
+
+### K-051 ek (22.12.2026): Windows'ta göç öncesi yedek alınmıyordu
+
+- **Bulgu:** Windows'ta `test_goc_veri_korunur` 8 durumda yedek bulamadı. `str(motor.url)` yolu kaçışlı yazıyor
+  (`D:\...` → `D%3A%5C...`); `yedek_al` bu metinden dosya yolu çıkarınca dosyayı bulamıyor ve sessizce `None`
+  dönüyordu. K-051'deki otomatik yedek Windows'ta hiç çalışmamıştı (Linux yollarında `:` ve `\` olmadığı için
+  CI'da görünmedi).
+- **Düzeltme:** `yedek_al` URL nesnesi ya da metin alır, yolu `make_url(...).database`'ten okur; dosya
+  bulunamazsa uyarı yazar. Test klasörü artık boşluk ve `:` içeriyor, hata Linux'ta da yakalanıyor.
+- **İkinci bulgu:** `with sqlite3.connect(...)` bağlantıyı kapatmaz (yalnız commit eder); Windows'ta açık dosya
+  silinemiyordu (`test_yedek_al`, WinError 32). `gocler.yedek_al` ve `flagapi/yedek.py` (al / geri_yukle)
+  `contextlib.closing` kullanıyor.
