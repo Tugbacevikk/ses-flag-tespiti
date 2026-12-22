@@ -11,3 +11,7 @@ Gerçek çağrı yok; elle yazılmış, kişisel veri içermez. `src/ses_uret.py
 python src/ses_uret.py --girdi data/sentetik/fatura_test.jsonl --adet 24 --cikti data/ses_fatura
 python src/uctan_uca.py data/ses_fatura --api http://localhost:8001 --tur FATURA_ITIRAZ
 ```
+
+Etiket düzeltmesi (22.12): üç sırada tutar farkı söyleniyor ama itiraz etiketi unutulmuştu ("normalde iki yüz lira
+ödüyorum bu ay beş yüz lira gelmiş", "tarifem aylık yüz seksen lira ama iki yüz kırk yazılmış", "üç yüz lira yerine
+altı yüz lira çekilmiş"); FATURA_ITIRAZ + SIKAYET eklendi. Bu set kör test değil, geliştirme setidir.

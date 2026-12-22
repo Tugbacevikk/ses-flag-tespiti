@@ -475,6 +475,10 @@ class Isleyici:
                 # ipucunun geçtiği bölüm ("başka ... geçeceğim") flag'in kendisi olur; orada başka bir türün flag'i
                 # varsa o flag kalan kısmıyla sürer. Olmuyorsa (o tür kaybolurdu) en yakın etiketsiz bölüme konur.
                 ortada = odak and any(et[i] != "O" for i in range(odak[0], odak[-1] + 1))
+                if ortada and odak[-1] == odak[0]:
+                    # tek ipucu kelimesi başka bir flag'in içinde ("[İADE paramı geri verin]"): tek kelimelik oyma
+                    # anlamsız bir flag ("paramı") verir ve öbür flag'i keser; tür bu cümleye konmaz (22.12 ölçümü)
+                    continue
                 yeni = oyarak_yerlestir(et, odak[0], odak[-1], tur) if ortada else None
                 if yeni is not None:
                     ara = (odak[0], odak[-1])

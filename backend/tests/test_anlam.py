@@ -250,6 +250,21 @@ def test_anlam_flag_ipucu_bolumune_konur_iptal_bolunur(istemci, sahte_gliner, mo
         assert f == {"RAKIP_FIRMA": "rakibe taşınıyorum", "IPTAL": "aboneliğimi iptal edin"}
 
 
+
+def test_tek_ipucu_kelimesi_baska_flagin_icindeyse_oyulmaz(istemci, sahte_gliner, monkeypatch):
+    """22.12 ölçümü: "[İADE paramı geri verin]" içinden tek kelime ("paramı") Fatura itirazına oyuluyordu; İADE
+    kesiliyor, flag anlamsız kalıyordu. Tek ipucu kelimesi başka flag'in içindeyse tür bu cümleye konmaz."""
+    from test_api import SahteFlag
+
+    monkeypatch.setitem(SahteFlag.KALIP, ("rakibe", "taşınıyorum", "aboneliğimi", "iptal", "edin"), "IPTAL")
+    wav = ses_uret([(0, 0.5, 1.0)])
+    with istemci(stt=OymaStt(), anlam="sahte/model") as c:
+        c.post("/api/flag-turleri", json={"ad": "Rakip firma", "tanim": "başka firmaya geçme", "ipucu": "rakib"})
+        r = c.post("/api/calls", files={"dosya": ("a.wav", wav)}).json()
+        assert bekle(c, r["is_id"])["durum"] == "bitti"
+        f = {x["tur"]: x["metin"] for x in c.get(f"/api/calls/{r['cagri_id']}/flags").json()}
+        assert f == {"IPTAL": "rakibe taşınıyorum aboneliğimi iptal edin"}
+
 def test_ipucu_oner():
     from flagapi.listeler import ipucu_kapsami, ipucu_oner
 
