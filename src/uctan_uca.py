@@ -18,7 +18,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")
+TURLER = ("SIKAYET", "IPTAL", "KUFUR", "IADE")  # --tur ile özel türler eklenir (ör. FATURA_ITIRAZ)
 
 
 
@@ -145,7 +145,11 @@ def main() -> None:
     ap.add_argument("--zamanla", action="store_true",
                     help="eski yöntem: flag'leri sıra saniyesiyle eşle (varsayılan: metin hizalaması, daha doğru)")
     ap.add_argument("--sonuc", help="ayrıntılı sonuç json'u (varsayılan: <klasör>/uctan_uca_sonuc.json)")
+    ap.add_argument("--tur", action="append", default=[],
+                    help="ölçüme eklenecek özel tür kodu (Kelime Listeleri'ndeki), ör. --tur FATURA_ITIRAZ")
     a = ap.parse_args()
+    global TURLER
+    TURLER = TURLER + tuple(t.upper() for t in a.tur if t.upper() not in TURLER)
 
     import os
     basliklar = {"Authorization": f"Bearer {os.environ['API_ANAHTARI']}"} if os.getenv("API_ANAHTARI") else {}
