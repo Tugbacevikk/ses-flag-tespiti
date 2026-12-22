@@ -289,7 +289,8 @@ _DURAK = {"bir", "ben", "sen", "biz", "siz", "bu", "su", "o", "ve", "ile", "ya",
           "sizi", "size", "sizden", "sizinle", "sizde", "bize", "bizden", "bana", "beni", "benim", "tamam",
           "hep", "boyle", "sey", "lutfen", "ise", "eger"}
 # tek başına ipucu olamayacak kadar genel kökler (her konuşmada geçer)
-_GENEL_KOK = {"devam", "al", "alm", "ver", "yap", "gel", "git", "ol", "et", "yer", "sey", "kal", "bak", "soyl"}
+_GENEL_KOK = {"devam", "al", "alm", "ver", "yap", "gel", "git", "ol", "et", "yer", "sey", "kal", "bak", "soyl",
+              "var", "yok", "deg", "degi", "iste", "bil", "bili", "olu", "ola", "gibi", "kadar", "sade", "simd", "sim"}
 # yardımcı fiiller: ifadenin son kelimesi bunlardan biriyle başlıyorsa asıl fiil ondan önceki kelimedir
 # ("taşımak istiyorum" → taşı, "devam etmeyeceğim" → devam)
 # tanımlarda geçen anlatım fiilleri ("... söylüyor", "... belirtiyor"): ipucu olmaz
