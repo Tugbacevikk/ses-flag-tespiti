@@ -6,6 +6,7 @@ veri olan bir veritabanını (yabancı anahtarlar açık, uygulamanın kullandı
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -19,6 +20,10 @@ from flagapi import gocler  # noqa: E402
 
 TABLOLAR = ("cagrilar", "siralar", "flagler", "incelemeler", "isler")
 
+
+# boşluk ve ":" içeren klasör: URL'nin metin hâli kaçışlı ("%3A"); Windows'ta ":" klasör adında olamaz ama
+# yolun kendisinde ("C:\\") zaten var, orada boşluk yeter (22.12 hatası)
+KACISLI_KLASOR = "ADIL CEVIK" if os.name == "nt" else "ADIL CEVIK D:"
 
 def _motor(yol: Path):
     m = create_engine(f"sqlite:///{yol}")
@@ -50,7 +55,7 @@ def _surumler() -> list[str]:
 
 @pytest.mark.parametrize("baslangic", _surumler())
 def test_goc_satirlari_korur(tmp_path, baslangic):
-    tmp_path = tmp_path / "ADIL CEVIK D:"  # boşluk ve ":": URL'nin metin hâli kaçışlı ("%3A"), Windows hatası 22.12
+    tmp_path = tmp_path / KACISLI_KLASOR  # boşluk ve ":": URL'nin metin hâli kaçışlı ("%3A"), Windows hatası 22.12
     tmp_path.mkdir()
     motor = _motor(tmp_path / "vt.db")
     cfg = gocler._ayar()

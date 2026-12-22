@@ -131,7 +131,7 @@ def test_thread_kuyruk_denemeler_arasinda_bekler():
     assert bitti.wait(5)
     k.kapat()
     araliklar = [b - a for a, b in zip(zamanlar, zamanlar[1:])]
-    assert len(zamanlar) == 3 and araliklar[0] >= 0.09 and araliklar[1] >= 0.19  # 0,1 sn sonra 0,2 sn
+    assert len(zamanlar) == 3 and araliklar[0] >= 0.08 and araliklar[1] >= 0.17  # 0,1 sn sonra 0,2 sn (Windows saati ~15 ms adımlı)
 
 
 def test_redis_denemeler_arasinda_bekler():

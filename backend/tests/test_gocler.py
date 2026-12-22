@@ -1,7 +1,13 @@
 """Veritabanı sürüm göçü (flagapi/gocler.py)."""
+import os
 import sqlite3
 
 from sqlalchemy import create_engine
+
+
+# boşluk ve ":" içeren klasör: URL'nin metin hâli kaçışlı ("%3A"); Windows'ta ":" klasör adında olamaz ama
+# yolun kendisinde ("C:\\") zaten var, orada boşluk yeter (22.12 hatası)
+KACISLI_KLASOR = "ADIL CEVIK" if os.name == "nt" else "ADIL CEVIK D:"
 
 
 def test_bos_veritabani_goclerle_kurulur_ve_model_ile_ayni(tmp_path):
@@ -65,7 +71,7 @@ def test_yedek_al_kacisli_yol(tmp_path):
 
     from flagapi.gocler import yedek_al
 
-    klasor = tmp_path / "ADIL CEVIK D:"
+    klasor = tmp_path / KACISLI_KLASOR
     klasor.mkdir()
     yol = klasor / "v.db"
     with closing(sqlite3.connect(yol)) as b:
@@ -73,7 +79,7 @@ def test_yedek_al_kacisli_yol(tmp_path):
         b.execute("INSERT INTO t VALUES (1)")
         b.commit()
     motor = create_engine(f"sqlite:///{yol}")
-    assert "%3A" in str(motor.url)  # metin hâli kaçışlı
+    assert "%3A" in str(motor.url)  # metin hâli kaçışlı (Windows: "C:" yüzünden)
     for kaynak in (motor.url, f"sqlite:///{yol}"):
         y = yedek_al(kaynak, tmp_path / "yedek" / str(id(kaynak)))
         assert y is not None
