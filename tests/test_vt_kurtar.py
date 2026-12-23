@@ -31,6 +31,9 @@ def test_silinen_konusma_satirlari_kurtarilir(tmp_path, wal_birikir):
     def _fk(c, _):
         k = c.cursor()
         k.execute("PRAGMA foreign_keys=ON")
+        # Windows'taki Python'un SQLite'ında silinen satırlar sayfada kalır (secure_delete kapalı); Debian/Ubuntu
+        # SQLite'ı (CI) silineni sıfırlar ve WAL'sız durumda kazılacak bir şey kalmaz. Kullanıcı ortamı taklit edilir.
+        k.execute("PRAGMA secure_delete=OFF")
         k.execute("PRAGMA journal_mode=WAL")
         if wal_birikir:
             k.execute("PRAGMA wal_autocheckpoint=0")

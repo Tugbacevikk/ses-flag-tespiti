@@ -6,6 +6,9 @@ sayfa olarak kalır, üzerlerine yeni veri yazılana kadar okunabilir. Bu betik 
 (SQLite dosya biçimi: tablo yaprak sayfaları, taşma zincirleri), satırları tablo yapısına göre tanır ve ÇAĞRISI HÂLÂ
 VAR OLAN, şu an tabloda olmayan satırları yeni bir dosyaya geri yazar. Ek araç gerekmez.
 
+Sınır: SQLite "secure_delete" açıkken (Debian/Ubuntu'nun sistem SQLite'ı) silinen satırlar sayfada sıfırlanır;
+o zaman yalnız WAL günlüğündeki eski sayfa hâlleri kurtarılabilir. Windows'taki Python'un SQLite'ında kapalıdır.
+
 Orijinal dosyaya dokunmaz: --kaynak bir KOPYA olmalı (yanındaki -wal dosyasıyla birlikte); sonuç --cikti dosyasıdır.
 Metin yazdırmaz, yalnız sayı (KVKK).
 
