@@ -202,7 +202,7 @@ bazında rapor). Ses örneği biyometrik veri: rıza ve şirket onayı şart, re
 ## K-029 Arayüzden kelime listesi ve özel flag türü (11.12.2026)
 
 Mentor sorusu: şirket kelime listesi verip flagleme yapabilmeli mi? Evet, ama modelin YERİNE değil ÜSTÜNE bir katman
-olarak (`backend/flagapi/listeler.py`; tablolar `flag_turleri`, `liste_ifadeleri`). "Aranacak" ifade yalnız modelin
+olarak (`backend/flagapi/listeler/`; tablolar `flag_turleri`, `liste_ifadeleri`). "Aranacak" ifade yalnız modelin
 etiketsiz bıraktığı kelimelere flag ekler (modelin kararı değişmez; küfür sözlüğüyle aynı ilke, K-026); "hariç" ifade
 o türdeki flag'i kaldırır (modelden gelse de), çünkü şirketin ürün adı gibi yanlış alarmlar ancak böyle kapanır.
 Özel türler yalnız listeyle bulunur; konuşmacı kuralı türle birlikte tanımlanır (müşteri / temsilci / ikisi).
@@ -611,3 +611,19 @@ olan çağrılar orijinal sesten silinip yeniden yüklenir.
 - **Düşünülüp seçilmeyen:** özel türün ŞİKAYET'in yerine geçmesi (duyarlılık ~0,9'a döner, ama o cümlelerde
   ŞİKAYET sayısı düşer ve raporlar değişir).
 - **Ayar:** İADE ile aynı cümlede yanlış alarm verdiği için Fatura itirazına çelişen tür İADE tanımlandı.
+
+## K-053 Son yapı düzenlemesi (23.12.2026)
+
+- **Bölünen:** `flagapi/listeler.py` (665 satır) → `flagapi/listeler/` paketi (eslesme, katman, ipucu, aktarim);
+  `isleme.py`'den `tur_kurallari.py` ve `duzeltme.py` ayrıldı (648 → 500 satır); arayüzde `api.ts` → `api/`
+  (istemci, cagrilar, listeler, sistem, veri) ve çağrı ekranından `FlagListesi` bileşeni.
+- **Korunan:** eski içe aktarmalar (`from flagapi.listeler import X`, `from flagapi.isleme import duzeltme_uygula`,
+  `from '../api'`) aynen çalışır; davranış değişmedi (196 backend, 159 betik, 18 arayüz testi; tarayıcıda çağrı
+  ekranı, D kararı ve metin arama denendi).
+- **Yeni kural (test):** alt katmanlar (`listeler`, `duzeltme`, `tur_kurallari`, `anlam`, `db`) üst katmanları
+  (`api`, `rotalar`, `isleme`, `gorevler`, `kuyruk`, `isci`, `alici`) içe aktarmaz.
+- **Bilerek taşınmayan:** `src/` betikleri alt klasöre konmadı: birbirini düz adla içe aktarıyorlar ve belgelerde,
+  kılavuzlarda yüzlerce komutta yolları geçiyor; teslimden iki gün önce kırılma riski kazançtan büyük. Gruplar
+  `src/README.md`'de. Çalışan sistem src/'ye bağımlı değil, imajda da yok.
+- **Modeller:** depoda ve imajlarda model yok (bağlantı: GitHub Release + `modelleri_indir.py`); yalnız internetsiz
+  kurulum paketi modelleri içerir.

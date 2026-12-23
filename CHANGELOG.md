@@ -8,7 +8,7 @@
 
 ## 1.0.0 (25.12.2026)
 
-İlk teslim sürümü. Ayrıntılı gerekçeler `docs/kararlar.md` (K-001 … K-052), ölçümler `docs/olcumler.md`.
+İlk teslim sürümü. Ayrıntılı gerekçeler `docs/kararlar.md` (K-001 … K-053), ölçümler `docs/olcumler.md`.
 
 ### Hat
 - Ses → ses tanıma (Whisper, telefon sesine ince ayarlı `whisper-tel2`, işlemcide int8) → konuşmacı/rol (stereo:

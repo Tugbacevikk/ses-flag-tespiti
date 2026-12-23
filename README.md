@@ -267,6 +267,10 @@ Kendi modellerimiz GitHub Release'te: flag modelleri ve eğitilebilir Whisper
 [modeller-v2](https://github.com/Tugbacevikk/ses-flag-tespiti/releases/tag/modeller-v2);
 `src/modelleri_indir.py` indirir ve sha256 ile doğrular ([docs/modeller_listesi.json](docs/modeller_listesi.json)).
 
+Modeller koda gömülmez: depoda ve Docker imajlarında model dosyası yoktur. Çalışan sistem onları `MODELLER_DIR`
+klasöründen okur (Docker'da `/modeller`'e salt okunur bağlanır); yeni model sürümü kodu değiştirmeden klasörle
+değişir. Tek istisna internetsiz kurulum paketidir: internete çıkamayan sunucu için modeller paketin içine konur.
+
 | Model | Ne | Boyut |
 |---|---|---|
 | `flag-model-kendi-v8b` … `v8g` (6 model) | Flag modeli (altılı topluluk), int8 ONNX | 6 × 58 MB |
@@ -327,23 +331,29 @@ Her betiğin başında kullanım ve seçenekler yazar (`python src/<betik>.py --
 
 ```
 backend/
-  cekirdek/        flag modelinin çekirdeği: BILOU, model yükleme/tahmin, toparlama, bağlam, olumsuzluk, rol ve
-                   metinden konuşmacı modelleri. Eğitimde ve canlıda aynı kod; flagapi'ye bağımlı değil.
-  flagapi/         çalışan sistem (FastAPI)
-    rotalar/       API uçları, alan başına bir router: cagrilar (yükleme, liste, transkript, ses, silme, iş durumu),
-                   duzeltmeler (insan düzeltmeleri, inceleme, yeniden flag'leme), arama, listeler, veri, sistem
-    isleme.py      ses → metin → flag hattı (Isleyici); kuyruk.py (thread / Redis Streams), isci.py (işçi süreci)
-    stt.py, konusmaci.py, ses.py, ses_dogrula.py, maske.py, listeler.py, anlam.py, flag.py ...
-    goc/           veritabanı göçleri (Alembic)
-src/               eğitim, veri üretimi ve ölçüm betikleri (çalışan sisteme girmez; Docker imajında yok)
+  cekirdek/          flag modelinin çekirdeği: BILOU, model yükleme/tahmin, toparlama, bağlam, olumsuzluk, rol ve
+                     metinden konuşmacı modelleri. Eğitimde ve canlıda aynı kod; flagapi'ye bağımlı değil.
+  flagapi/           çalışan sistem (FastAPI)
+    rotalar/         API uçları, alan başına bir router: cagrilar, duzeltmeler, arama, listeler, veri, sistem
+    isleme.py        ses → metin → flag hattı (Isleyici); kuyruk.py (thread / Redis Streams), isci.py (işçi süreci)
+    tur_kurallari.py hangi konuşmacının sözünde hangi tür aranır; sıranın görünen flag'leri
+    duzeltme.py      insan düzeltmeleri (flag sil / tür / ekle / rol) ve BILOU onarımı
+    listeler/        kelime listeleri ve özel türler: eslesme (Türkçe eşleşme), katman (analizde uygulanan
+                     listeler), ipucu (anlamdan bul ipucu ve önerisi), aktarim (ayar dosyası, küfür dosyası)
+    anlam.py         anlamdan bul (GLiNER); stt.py, konusmaci.py, ses.py, ses_dogrula.py, maske.py, flag.py …
+    goc/             veritabanı göçleri (Alembic)
+src/                 eğitim, veri üretimi, ölçüm ve işletim betikleri (çalışan sisteme girmez); gruplar: src/README.md
 web/src/
-  pages/           ekranlar; büyük ekranların parçaları alt klasörde (analiz/, kelime-listeleri/)
-  lib/, api.ts     ortak yardımcılar ve API istemcisi
-docker/, deploy/   imajlar, nginx, internetsiz kurulum paketi
+  api/               backend istemcisi, alan başına: istemci (adres, anahtar, istek), cagrilar, listeler, sistem, veri
+  pages/             ekranlar; büyük ekranların parçaları alt klasörde (analiz/: Sonuc, FlagListesi, …; kelime-listeleri/)
+  lib/               ortak yardımcılar
+docker/, deploy/     imajlar, nginx, internetsiz kurulum paketi
 ```
 
-Kural: `flagapi` ve `cekirdek` `src/`'den hiçbir şey içe aktarmaz (`backend/tests/test_katmanlar.py` denetler).
-`src/` içindeki `bilou.py`, `tahmin.py` gibi dosyalar `cekirdek`'e yönlendirir; eski komutlar aynen çalışır.
+Bağımlılık yönü tek: `rotalar`/`api` → `isleme`/`gorevler` → `listeler`, `duzeltme`, `tur_kurallari`, `anlam`, `db`.
+`flagapi` ve `cekirdek` `src/`'den hiçbir şey içe aktarmaz; alt katmanlar üst katmanı içe aktarmaz
+(`backend/tests/test_katmanlar.py` ikisini de denetler). `src/` içindeki `bilou.py`, `tahmin.py` gibi dosyalar
+`cekirdek`'e yönlendirir; eski komutlar aynen çalışır.
 
 ## Testler
 
