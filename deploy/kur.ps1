@@ -48,5 +48,6 @@ do {
     docker compose exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/saglik')" 2>$null | Out-Null
 } until ($LASTEXITCODE -eq 0 -or $i -gt 60)
 if ($LASTEXITCODE -ne 0) { throw "API açılmadı: docker compose logs api" }
+Start-Sleep 15   # işçiler ilk kalp atışını yazsın (yoksa kontrol "işçiler kayıtlı değil" uyarısı verir)
 docker compose exec -T api python -m flagapi.kontrol
 Write-Host "`nKurulum tamam. Arayüz: http://<sunucu>:8080 (WEB_PORT ile değişir)"

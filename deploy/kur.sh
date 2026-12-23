@@ -43,6 +43,7 @@ i=0
 until docker compose exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/saglik')" >/dev/null 2>&1; do
   i=$((i + 1)); [ "$i" -gt 60 ] && { echo "API açılmadı: docker compose logs api"; exit 1; }; sleep 5
 done
+sleep 15  # işçiler ilk kalp atışını yazsın (yoksa kontrol "işçiler kayıtlı değil" uyarısı verir)
 docker compose exec -T api python -m flagapi.kontrol || true
 echo
 PORT=$(grep -m1 '^WEB_PORT=' .env | cut -d= -f2 || true)

@@ -253,6 +253,7 @@ doğrulanmadı.** Ölçüm yolu: [docs/pilot_kilavuzu.md](docs/pilot_kilavuzu.md
 | Kelime listesi | Yalnız yazılan ifadeyi bulur; farklı söyleyiş için "anlamdan bul" (tanımlı özel tür) ya da model eğitimi | — |
 | Bir kelime tek tür | Her kelimenin tek etiketi var: özel tür (liste / anlamdan bul) model flag'iyle aynı kelimelerde duramaz. Fatura itirazı denemesi (24 yapay konuşma): çağrı düzeyinde 17 çağrının 14'ü, yanlış çağrı 0; cümle düzeyinde kesinlik 0,94, duyarlılık 0,57 — kaçanların çoğu ŞİKAYET olarak görünür (K-052) | v1.1: özel türler için ayrı etiket katmanı (model flag'iyle üst üste binebilir) |
 | Uzun çağrı | 30 dakikalık çağrı denendi: tek parça işlenir, bellek çağrı boyunca ~0,9 GB yükselip geri döner (sızıntı yok); 120 dakikadan uzun ses reddedilir (`MAX_SURE_DK`) | — |
+| İnternetsiz kurulum paketi | 23.12'de Windows + Docker Desktop'ta baştan sona denendi (anlamdan bul dahil, 4,7 GB): kurulum 85 sn, kontrol 16/16, örnek çağrı doğru flag'lendi. Linux'ta (`kur.sh`) yalnız Docker Compose ile denendi | — |
 | Kapasite (ekran kartısız) | 6 çekirdekte saatte ~126–147 stereo çağrı (1 dk'lık çağrı ~26 sn; ekran kartıyla ~4 sn); yalnız müşteri kanalı ile ~242 | Kapasite hesabı: yönetici kılavuzu |
 
 Model kararları kuralı: hiçbir karar firma çağrısı olmadan "otomatik yaptırım" olarak kullanılmamalı; flag'ler insan
