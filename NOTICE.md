@@ -14,6 +14,7 @@ Bu proje aşağıdaki model, veri ve yazılımları kullanır. Lisansları kayna
 | Konuşmacı gömmesi: WeSpeaker ResNet34 (VoxCeleb) | https://github.com/wenet-e2e/wespeaker | CC BY 4.0 (VoxCeleb verisinden) | |
 | Flag modeli (v1–v3) temeli: BERTurk | https://huggingface.co/dbmdz/bert-base-turkish-cased | MIT | kendi dil modelimiz bunun yerine geçecek |
 | Ses tanıma (varsayılan, STT_MOTORU=whisper): Whisper large-v3-turbo + kendi telefon ince ayarımız | https://huggingface.co/openai/whisper-large-v3-turbo | MIT | `src/whisper_egit.py`; faster-whisper (MIT) ile çalışır |
+| Anlamdan bul (isteğe bağlı, ANLAM_MODELI): GLiNER2.5-Decide-TR | https://huggingface.co/sevket09/GLiNER2.5-Decide-TR | Apache-2.0 | fastino/GLiNER2.5-multi-Decide (mDeBERTa-v3-base, Apache-2.0) üzerine Türkçe ince ayar; model sayfasına göre eğitim verisinde paylaşım-aynı ya da ticari olmayan lisanslı veri yok; kurulum paketinde ağırlıklarıyla (548 MB) dağıtılır |
 | sherpa-onnx, ONNX Runtime, Transformers, FastAPI | ilgili depolar | Apache-2.0 / MIT | |
 
 ## Eğitim verileri
