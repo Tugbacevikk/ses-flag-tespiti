@@ -15,3 +15,9 @@ python src/uctan_uca.py data/ses_fatura --api http://localhost:8001 --tur FATURA
 Etiket düzeltmesi (22.12): üç sırada tutar farkı söyleniyor ama itiraz etiketi unutulmuştu ("normalde iki yüz lira
 ödüyorum bu ay beş yüz lira gelmiş", "tarifem aylık yüz seksen lira ama iki yüz kırk yazılmış", "üç yüz lira yerine
 altı yüz lira çekilmiş"); FATURA_ITIRAZ + SIKAYET eklendi. Bu set kör test değil, geliştirme setidir.
+
+- `grok_test.jsonl`: 12 konuşma, Grok ile üretildi (23.12), arayüzde elle deneme için. 3 fatura itirazı, 2 iptal
+  (rakibe geçiş), 2 iade, 1 küfürlü şikâyet, 1 olumsuz söz ("hayır iptal etmeyin"), 1 övgü, 2 nötr.
+  Grok'un bariz etiket hataları düzeltildi: "bu para geri gelsin istiyorum" ŞİKAYET → İADE; "ekran çatlamıştı" İADE
+  → ŞİKAYET; "iki yüz elli lira fazla alınmış" ve "çift çekim olmuş gibi" İADE → FATURA_ITIRAZ + ŞİKAYET.
+  İlk satırın başındaki eksik `{` eklendi.
