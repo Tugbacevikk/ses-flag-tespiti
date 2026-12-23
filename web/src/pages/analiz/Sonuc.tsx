@@ -4,7 +4,7 @@ import { bilgi, flagleriCikar, indir, sureYaz, turAranir } from '../../lib/flagl
 import { Yardim } from '../../lib/bildirim'
 import { FLAG_TURLERI, FLAGSIZ_ROLLER, type AnalizSonucu, type Flag, type FlagTuru } from '../../types'
 import { KONUSMACI, ROLLER, rolSinifi, gruplar } from './ortak'
-import { FlagNeden } from './FlagNeden'
+import { FlagListesi } from './FlagListesi'
 import { ZamanCizelgesi } from './ZamanCizelgesi'
 
 export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
@@ -535,64 +535,10 @@ export function Sonuc({ sonuc, sesUrl, onYeni, onGuncelle, odak }: {
           ))}
         </section>
 
-        <aside className="flag-liste" aria-label="Flag listesi">
-          <div className="flag-liste-ust">
-            <h3>Flag'ler <span className="soluk">{gorunen.length}</span></h3>
-            {gorunen.length > 0 && (
-              <span className="kisayollar" title="Klavye: J sonraki, K önceki flag; D doğru, X yanlış; boşluk oynat / durdur">
-                <span><kbd>J</kbd><kbd>K</kbd> gez</span>
-                {duzenlenebilir && <span><kbd>D</kbd><kbd>X</kbd> karar</span>}
-              </span>
-            )}
-          </div>
-          {gorunen.length === 0 && <p className="soluk kucuk">{flagler.length ? 'Seçili türlerde flag yok.' : 'Bu çağrıda flag bulunmadı.'}</p>}
-          <ol>
-            {gorunen.map((f, i) => {
-              const d = duzenlenebilir ? durumu(f) : null
-              return (
-                <li key={i}>
-                  <div
-                    className={`flag-satir ${seciliFlag === f ? 'secili' : ''}`}
-                    style={{ '--renk': bilgi(f.tur).renk } as React.CSSProperties}
-                    onMouseEnter={() => setUzerinde(f)} onMouseLeave={() => setUzerinde(null)}
-                    ref={(el) => { if (seciliFlag === f) el?.scrollIntoView({ block: 'nearest' }) }}
-                  >
-                    <button className="flag-ana" onClick={() => git(f)}>
-                      <span className="flag-ust">
-                        <span className="rozet">
-                          {bilgi(f.tur).ad}
-                          {sonuc.siralar[f.siraIndex].konusmaci === 'TEMSILCI' && <span className="kim"> · temsilci</span>}
-                        </span>
-                        <span className="zaman">{sureYaz(f.bas)}</span>
-                      </span>
-                      <span className="flag-metin">“{f.metin}”</span>
-                      <FlagNeden kelimeler={sonuc.siralar[f.siraIndex].kelimeler.slice(f.kelimeBas, f.kelimeBit + 1)} />
-                    </button>
-                    {duzenlenebilir && (
-                      <div className="flag-eylemler">
-                        {d ? (
-                          <span className="durum-rozet">{d === 'onayli' ? '✓ onaylandı' : 'elle düzeltildi'}</span>
-                        ) : (
-                          <button className="mini dogru" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_dogru')}
-                            title="Bu flag doğru (seçiliyken D)">✓ Doğru</button>
-                        )}
-                        <button className="mini yanlis" disabled={calisiyor} onClick={() => flagIslemi(f, 'flag_sil')}
-                          title="Bu flag yanlış: kaldır (seçiliyken X)">✗ Yanlış</button>
-                        <select className="mini" value="" disabled={calisiyor} aria-label="Türü değiştir"
-                          onChange={(e) => e.target.value && flagIslemi(f, 'flag_tur', e.target.value as FlagTuru)}>
-                          <option value="">Tür…</option>
-                          {FLAG_TURLERI.filter((t) => t !== f.tur && turAranir(t, sonuc.siralar[f.siraIndex].konusmaci)).map((t) => (
-                            <option key={t} value={t}>{bilgi(t).ad}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </aside>
+        <FlagListesi
+          sonuc={sonuc} flagler={flagler} gorunen={gorunen} duzenlenebilir={duzenlenebilir} calisiyor={calisiyor}
+          seciliFlag={seciliFlag} durumu={durumu} onUzerinde={setUzerinde} onGit={git} onIslem={flagIslemi}
+        />
       </div>
       )}
     </div>
