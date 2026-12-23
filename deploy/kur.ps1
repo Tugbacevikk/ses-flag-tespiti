@@ -1,4 +1,4 @@
-# Ses Flag Tespiti — internetsiz kurulum (Windows, Docker Desktop). Paket klasöründe:  powershell -ExecutionPolicy Bypass -File kur.ps1
+﻿# Ses Flag Tespiti — internetsiz kurulum (Windows, Docker Desktop). Paket klasöründe:  powershell -ExecutionPolicy Bypass -File kur.ps1
 # Ne yapar: dosyaları doğrular → imajları yükler → .env'i hazırlar (ilk kurulumda) → sistemi başlatır → kontrol.
 # Güncellemede aynı komut: veritabanı yeni sürüme kendiliğinden geçer (önce yedek alınır).
 $ErrorActionPreference = "Stop"

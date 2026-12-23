@@ -63,13 +63,23 @@ def ozet(yol: Path) -> str:
     return h.hexdigest()
 
 
+def model_atlanacaklar(klasor: str, adlar: list[str]) -> set[str]:
+    """Pakete kopyalanmayacaklar. Eğitim kalıntıları (checkpoint-*, *.bin.tmp) hep; tam ağırlıklar (*.safetensors)
+    yalnız aynı klasörde çalışan ONNX hâli varsa (flag modelleri). GLiNER gibi ONNX'i olmayan modelin ağırlığı
+    kalır (23.12 paket denemesi: gliner-decide-tr ağırlıksız 0,02 GB kopyalanmıştı)."""
+    onnx_var = any(a.endswith(".onnx") for a in adlar)
+    return {a for a in adlar if a.startswith("checkpoint-") or a.endswith(".bin.tmp")
+            or (onnx_var and a.endswith(".safetensors"))}
+
+
 def env_ornegi(surum: str, anlam: bool) -> str:
     """Paketteki .env.ornek: repo örneği + paket için hazır değerler (modeller paketin içinde)."""
     metin = (KOK / ".env.docker.ornek").read_text(encoding="utf-8")
-    ek = [f"SURUM={surum}{'-anlam' if anlam else ''}", f"IMAJ_KAYIT={KAYIT}", "MODELLER_DIR=./modeller"]
+    # yalnız backend imajının -anlam sürümü var: web imajı SURUM'la, backend SURUM+IMAJ_EK ile (23.12 paket denemesi)
+    ek = [f"SURUM={surum}", f"IMAJ_EK={'-anlam' if anlam else ''}", f"IMAJ_KAYIT={KAYIT}", "MODELLER_DIR=./modeller"]
     if anlam:
         ek.append(f"ANLAM_MODELI=/modeller/{ANLAM_MODELI}")
-    satirlar = [s for s in metin.splitlines() if not s.startswith(("MODELLER_DIR=", "SURUM=", "IMAJ_KAYIT="))]
+    satirlar = [s for s in metin.splitlines() if not s.startswith(("MODELLER_DIR=", "SURUM=", "IMAJ_EK=", "IMAJ_KAYIT="))]
     return "\n".join(satirlar + ["", "# --- kurulum paketi ---"] + ek) + "\n"
 
 
@@ -110,8 +120,7 @@ def main() -> None:
     calistir(["docker", "save", "-o", str(hedef / "imajlar.tar")] + imajlar)
     for k in klasorler:
         print(f"→ model: {k.name}", flush=True)
-        shutil.copytree(k, hedef / "modeller" / k.name, ignore=shutil.ignore_patterns("*.safetensors", "*.bin.tmp",
-                                                                                     "checkpoint-*"))
+        shutil.copytree(k, hedef / "modeller" / k.name, ignore=model_atlanacaklar)
     shutil.copy2(KOK / "docker-compose.yml", hedef / "docker-compose.yml")
     shutil.copytree(KOK / "docker" / "izleme", hedef / "docker" / "izleme")
     for ad in ("NOTICE.md", "LICENSE", "SURUM"):

@@ -66,7 +66,7 @@ README → "Yerelde çalıştırma": `uvicorn` (8001) + `npm run dev` (5173). Re
 | `GELEN_DIR_HOST` | Santralin kayıt bıraktığı klasör; `alici` servisi buradan otomatik yükler |
 | `OLUMSUZLUK_FILTRESI` | `1`: "iptal etmek istemiyorum" gibi cümlelerden flag kalkar (varsayılan açık) |
 | `DUSUK_GUVEN` | Bu güvenin altındaki flag'ler "İncelenecekler"e düşer (varsayılan 0,7) |
-| `ANLAM_MODELI` | Anlamdan bul (isteğe bağlı): GLiNER klasörü; imaj `SURUM=<sürüm>-anlam` olmalı |
+| `ANLAM_MODELI` | Anlamdan bul (isteğe bağlı): GLiNER klasörü; hazır imajda `.env`'e `IMAJ_EK=-anlam` (backend'in anlamlı sürümü) |
 
 Bütün değişkenler: README → "Ayarlar". Değişiklikten sonra: `docker compose up -d` (yalnız değişen servisler yeniden başlar).
 

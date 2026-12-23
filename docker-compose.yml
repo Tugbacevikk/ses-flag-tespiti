@@ -37,8 +37,9 @@ services:
 
   api: &backend
     build: {context: ., dockerfile: docker/backend.Dockerfile, args: {ANLAM: "${ANLAM:-0}"}}
-    # hazır imaj (GitHub Container Registry; .github/workflows/imajlar.yml); ANLAM=1 için SURUM=<sürüm>-anlam
-    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}
+    # hazır imaj (GitHub Container Registry; .github/workflows/imajlar.yml); anlamdan bul için IMAJ_EK=-anlam
+    # (yalnız backend imajının -anlam sürümü var; web imajı SURUM ile aynı kalır)
+    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}${IMAJ_EK:-}
     environment: &ortam
       DB_URL: postgresql+psycopg://flag:${POSTGRES_SIFRE}@postgres:5432/flag
       REDIS_URL: redis://redis:6379/0
@@ -112,7 +113,7 @@ services:
 
   # gelen kayıtlar klasörünü izler, yeni sesleri API'ye yükler (santral/SFTP buraya bırakır); işlenen islendi/'ye taşınır
   alici:
-    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}
+    image: ${IMAJ_KAYIT:-ghcr.io/tugbacevikk}/ses-flag-backend:${SURUM:-1.0.0}${IMAJ_EK:-}
     command: ["python", "-m", "flagapi.alici"]
     environment:
       GELEN_DIR: /gelen
