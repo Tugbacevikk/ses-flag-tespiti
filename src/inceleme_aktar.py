@@ -41,7 +41,7 @@ def satirlar(cagri, siralar, incelemeler=()) -> list[dict]:
     """İncelemeler saklı etiketlerin üstüne yeniden uygulanır (yeniden_flagle ile aynı yol): arayüzden gelenler
     zaten işlenmiştir (tekrar uygulamak bir şey değiştirmez), yalnız API'den (POST /api/reviews) gelen "yanlış"
     ve "tür" kararları da etikete yansısın diye."""
-    from flagapi.isleme import _inceleme_islemi, duzeltme_uygula
+    from flagapi.duzeltme import _inceleme_islemi, duzeltme_uygula
 
     sira = [{"no": x.no, "konusmaci": x.konusmaci, "kanal": x.kanal, "kelimeler": x.kelimeler} for x in siralar]
     for i in sorted(incelemeler, key=lambda x: (x.zaman, x.id)):

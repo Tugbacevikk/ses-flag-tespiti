@@ -95,7 +95,7 @@ def pencereli_etiketle(etiketle, cumleler: list[list[str]], baglamlar: list[list
     alt-kelime sınırı yüzünden sonları kırpılıp hiç etiketlenmiyordu. Her kelimenin etiketi, onu pencerenin
     ortasına en yakın gördüğü pencereden alınır (iki yanında bağlam olan tahmin); sonra öbekler onarılır.
     etiketle(cumleler, baglamlar): ilk pencerenin bağlamı önceki sıra, sonrakilerinki aynı sıranın önceki kelimeleri."""
-    from .isleme import bilou_onar
+    from .duzeltme import bilou_onar
 
     parcalar: list[tuple[int, int, int]] = []  # (cümle, başlangıç, bitiş)
     for c, k in enumerate(cumleler):

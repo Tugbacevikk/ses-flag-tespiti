@@ -346,10 +346,10 @@ def kurtar(kaynak: Path, cikti: Path) -> dict:
 
 def flaglari_uret(cb: sqlite3.Connection) -> int:
     """Flag'i olmayan ama konuşma satırı olan çağrılarda flag'ler kelime etiketlerinden (BILOU) yeniden üretilir:
-    çalışan sistemin kullandığı fonksiyonla (flagapi.isleme.sira_flaglari), model yeniden çalıştırılmadan; incelemede
+    çalışan sistemin kullandığı fonksiyonla (flagapi.tur_kurallari.sira_flaglari), model yeniden çalıştırılmadan; incelemede
     yapılan düzeltmeler etiketlere yansımış olduğundan aynen korunur."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-    from flagapi.isleme import sira_flaglari
+    from flagapi.tur_kurallari import sira_flaglari
 
     sut = [x[1] for x in cb.execute("PRAGMA table_info(flagler)")]
     eklenen = 0

@@ -9,16 +9,11 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, select
 
 from ..db import Flag, Inceleme, Sira
-from ..isleme import (
-    DUZELTME_KARARI,
-    aranan_turler,
-    duzeltme_uygula,
-    kelimeleri_onar,
-    sira_flaglari,
-)
+from ..duzeltme import DUZELTME_KARARI, duzeltme_uygula, kelimeleri_onar
 from ..listeler import katman_yukle
 from ..maske import maskele
 from ..semalar import DuzeltmeIstegi, IncelemeIstegi, MetinIstegi, SatirIstegi
+from ..tur_kurallari import aranan_turler, sira_flaglari
 from ..yetki import aktif_kullanici
 from . import Baglam
 

@@ -9,8 +9,6 @@ from pathlib import Path
 
 from sqlalchemy import delete
 
-from cekirdek.bilou import bilou_to_spans
-
 from .anlam import bilou_araligi, oyarak_yerlestir
 from .ayarlar import Ayarlar
 from .db import Cagri, Flag, Inceleme, Is, Sira
@@ -20,61 +18,24 @@ from .maske import maskele
 from .ses import SR, bolutle, gercek_stereo_mu, oku
 from .stt import Stt, bolutleri_yaz
 
+# Tür kuralları (hangi sözde hangi flag aranır): flagapi/tur_kurallari.py; insan düzeltmeleri: flagapi/duzeltme.py.
+from .duzeltme import (  # noqa: F401
+    DUZELTME_KARARI,
+    _inceleme_islemi,
+    bilou_onar,
+    duzeltme_uygula,
+    kelimeleri_onar,
+)
+from .listeler.aktarim import kufur_dosyasini_aktar
+from .tur_kurallari import (  # noqa: F401
+    FLAGSIZ_ROLLER,
+    YERLESIK_TURLER,
+    _gorunur,
+    aranan_turler,
+    sira_flaglari,
+)
+
 log = logging.getLogger(__name__)
-
-# Hangi sözde hangi flag aranır:
-#  - SISTEM (IVR anonsu): hiçbiri (STT anonsu bozunca sahte küfür çıkıyordu).
-#  - TEMSİLCİ: yalnız KÜFÜR (stereo ya da mono). "İptal talebinizi aldım", anket sorusu "memnun kaldınız mı"
-#    flag değildir; temsilcinin küfrü önemlidir. (08.12: Whisper'la roller ve metin iyileşince mono'da da; önce
-#    mono'da hepsi aranıyordu ve anket soruları şikâyet çıkıyordu.) Ayırma bir müşteri sırasını temsilci sanırsa
-#    modelin bulduğu flag'ler kaybolmaz: "model_etiket"te saklanır, arayüzde rol Müşteri yapılınca geri gelir.
-#  - MÜŞTERİ / bilinmiyor: hepsi.
-# Flag'in kimden geldiği "konusmaci" alanında; arayüz temsilci flag'ini ayrıca gösterir.
-FLAGSIZ_ROLLER = ("SISTEM",)
-YERLESIK_TURLER = {"SIKAYET", "IPTAL", "KUFUR", "IADE"}
-
-
-def aranan_turler(konusmaci: str, kanal: int | None, ozel: dict[str, str] | None = None) -> set[str] | None:
-    """Bu sözde görünür olacak flag türleri; None = hepsi. ozel: arayüzden tanımlanan özel türler → kimde
-    (MUSTERI | TEMSILCI | HEPSI; flagapi/listeler.py)."""
-    ozel = ozel or {}
-    if konusmaci in FLAGSIZ_ROLLER:
-        return set()
-    if konusmaci == "TEMSILCI":
-        return {"KUFUR"} | {t for t, kim in ozel.items() if kim in ("TEMSILCI", "HEPSI")}
-    if any(kim == "TEMSILCI" for kim in ozel.values()):  # yalnız temsilcide aranan özel tür müşteride görünmez
-        return YERLESIK_TURLER | {t for t, kim in ozel.items() if kim != "TEMSILCI"}
-    return None
-
-
-def _gorunur(etiket: str, turler: set[str] | None) -> bool:
-    return etiket != "O" and (turler is None or etiket.split("-", 1)[-1] in turler)
-DUZELTME_KARARI = {"flag_sil": "yanlis", "flag_tur": "tur_degisti", "flag_ekle": "eksik", "flag_dogru": "dogru",
-                   "konusmaci": "konusmaci"}
-
-
-def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | None = None,
-                  onceki: list[dict] | None = None) -> list[dict]:
-    """Bir sıranın (görünür) kelime etiketlerinden (BILOU) flag kayıtları. onceki: bir önceki sıranın kelimeleri
-    (alt kategori için bağlam)."""
-    from .altkategori import alt_kategori
-    if aranan_turler(konusmaci, kanal) == set() or not kelimeler:
-        return []
-    out = []
-    for sp in bilou_to_spans([k["metin"] for k in kelimeler], [k.get("etiket", "O") for k in kelimeler]):
-        f = {"sira_no": no, "tur": sp["tur"], "metin": sp["metin"], "kelime_bas": sp["bas"], "kelime_bit": sp["bit"],
-             "bas": kelimeler[sp["bas"]]["bas"], "bit": kelimeler[sp["bit"]]["bit"], "konusmaci": konusmaci}
-        araliktaki = [kelimeler[i] for i in range(sp["bas"], sp["bit"] + 1)]
-        if any(k.get("kaynak") == "anlam" for k in araliktaki):
-            f["model_surumu"] = "anlam"  # tanımdan, anlamdan bulundu (flagapi/anlam.py, K-031)
-        elif any(k.get("kaynak") == "liste" for k in araliktaki):
-            f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler.py)
-        f["alt_kategori"] = alt_kategori(sp["tur"], [k["metin"] for k in araliktaki], [k["metin"] for k in kelimeler],
-                                         [k["metin"] for k in (onceki or [])])
-        g = [k.get("guven") for k in araliktaki]
-        f["guven"] = round(sum(g) / len(g), 3) if g and all(x is not None for x in g) else None
-        out.append(f)
-    return out
 
 
 def _kelime(k, kayma: float) -> dict:
@@ -85,114 +46,6 @@ def _kelime(k, kayma: float) -> dict:
     return d
 
 
-def kufur_dosyasini_aktar(oturum_fabrikasi, yol: str) -> int:
-    """Eski KUFUR_LISTESI dosyasındaki kelimeleri KÜFÜR türünün "aranacaklar" listesine ekler (K-035: sözlük artık
-    kelime listesi). Listede olan tekrar eklenmez; arayüzden silinen kelime dosyada durdukça her açılışta geri gelir,
-    bu yüzden aktarımdan sonra dosyanın silinmesi önerilir (log uyarır). Döner: eklenen sayısı."""
-    from sqlalchemy import select
-    from sqlalchemy.exc import IntegrityError
-
-    from .db import ListeIfadesi
-    from .listeler import ifade_normal
-
-    yazilislar = []
-    for satir in Path(yol).read_text(encoding="utf-8").splitlines():
-        y = " ".join(satir.split("#", 1)[0].split())
-        if y:
-            yazilislar.append(y)
-    eklenen = 0
-    with oturum_fabrikasi() as s:
-        var = set(s.scalars(select(ListeIfadesi.ifade).where(ListeIfadesi.tur == "KUFUR", ListeIfadesi.tip == "ara")))
-        for y in yazilislar:
-            n = ifade_normal(y)
-            if n and n not in var:
-                s.add(ListeIfadesi(tur="KUFUR", tip="ara", ifade=n, yazilis=y, ekleyen="sistem (kufur_listesi)"))
-                var.add(n)
-                eklenen += 1
-        try:
-            s.commit()
-        except IntegrityError:  # başka bir süreç aynı anda ekledi
-            s.rollback()
-            eklenen = 0
-    if yazilislar:
-        log.warning("%s: %d kelime KÜFÜR kelime listesine aktarıldı (%d yeni). Dosya artık gerekmiyor; listeyi "
-                    "arayüzden yönetin ve dosyayı silin.", yol, len(yazilislar), eklenen)
-    return eklenen
-
-
-def duzeltme_uygula(sira: dict, islem: str, bas: int | None = None, bit: int | None = None,
-                    tur: str | None = None, rol: str | None = None, ozel: dict[str, str] | None = None) -> None:
-    """İnsan düzeltmesini bir sıraya uygular (sira: {"konusmaci", "kelimeler"}; yerinde değişir).
-
-    konusmaci : sıranın rolü değişir. Yeni rolde aranmayan türlerin etiketleri "model_etiket"te saklanır;
-                rol geri değişince modelin bulduğu flag'ler geri gelir (model yeniden çalışmaz).
-    flag_sil  : aralığa değen öbek(ler) kalkar.  flag_tur / flag_ekle: aralık verilen türle etiketlenir
-                (değdiği eski öbekler önce kalkar, BILOU bozulmasın).  flag_dogru: değişiklik yok (yalnız kayıt)."""
-    kel = [dict(k) for k in sira["kelimeler"]]
-    if islem == "konusmaci":
-        if not rol:
-            raise ValueError("yeni konuşmacı gerekli")
-        turler = aranan_turler(rol, sira.get("kanal"), ozel)
-        for k in kel:
-            ham = k.pop("model_etiket", None) or k.get("etiket", "O")
-            k["etiket"] = ham if _gorunur(ham, turler) else "O"
-            if ham != "O" and k["etiket"] == "O":
-                k["model_etiket"] = ham
-        sira["konusmaci"], sira["kelimeler"] = rol, kel
-        return
-    if bas is None or bit is None or not 0 <= bas <= bit < len(kel):
-        raise ValueError(f"kelime aralığı geçersiz ({bas}-{bit}, sırada {len(kel)} kelime var)")
-    if islem == "flag_dogru":
-        return
-    if islem in ("flag_tur", "flag_ekle") and not tur:
-        raise ValueError("flag türü gerekli")
-    for sp in bilou_to_spans([k["metin"] for k in kel], [k.get("etiket", "O") for k in kel]):
-        if sp["bas"] <= bit and sp["bit"] >= bas:
-            for j in range(sp["bas"], sp["bit"] + 1):
-                kel[j]["etiket"] = "O"
-    if islem in ("flag_tur", "flag_ekle"):
-        for j in range(bas, bit + 1):
-            on = "U" if bas == bit else "B" if j == bas else "L" if j == bit else "I"
-            kel[j]["etiket"] = f"{on}-{tur}"
-    sira["kelimeler"] = kel
-
-
-def bilou_onar(etiketler: list[str]) -> list[str]:
-    """Bölme/birleştirme sonrası yarım kalan öbekleri düzelt: aynı türden ardışık etiketler tek öbek (B/I/L, U)."""
-    out = ["O"] * len(etiketler)
-    i = 0
-    while i < len(etiketler):
-        if etiketler[i] == "O":
-            i += 1
-            continue
-        tur = etiketler[i].split("-", 1)[-1]
-        j = i
-        while j + 1 < len(etiketler) and etiketler[j + 1] != "O" and etiketler[j + 1].split("-", 1)[-1] == tur \
-                and not etiketler[j + 1].startswith(("B-", "U-")):
-            j += 1
-        if i == j:
-            out[i] = f"U-{tur}"
-        else:
-            out[i], out[j] = f"B-{tur}", f"L-{tur}"
-            for k in range(i + 1, j):
-                out[k] = f"I-{tur}"
-        i = j + 1
-    return out
-
-
-def kelimeleri_onar(kelimeler: list[dict]) -> list[dict]:
-    yeni = bilou_onar([k.get("etiket", "O") for k in kelimeler])
-    return [{**k, "etiket": e} for k, e in zip(kelimeler, yeni)]
-
-
-def _inceleme_islemi(i: Inceleme) -> dict | None:
-    """Kayıtlı bir incelemeyi (yeniden flag'lemeden sonra tekrar uygulanacak) düzeltme işlemine çevirir."""
-    if i.sira_no is None or i.kelime_bas is None or i.kelime_bit is None:
-        return None
-    islem = {"yanlis": "flag_sil", "tur_degisti": "flag_tur", "eksik": "flag_ekle"}.get(i.karar)
-    if islem is None:
-        return None
-    return {"islem": islem, "sira_no": i.sira_no, "bas": i.kelime_bas, "bit": i.kelime_bit, "tur": i.dogru_tur}
 
 
 class Isleyici:
