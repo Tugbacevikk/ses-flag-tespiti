@@ -5,7 +5,7 @@ isler      : bir çağrının analiz işi (deneme sayısı, hata)
 siralar    : konuşma sıraları (konuşmacı, zaman, kelimeler + BILOU etiketleri)
 flagler    : tespit edilen flag'ler (hangi model sürümü buldu)
 incelemeler: insan incelemesi (flag doğru mu / yanlış mı / türü ne olmalı) — gerçek etiketli verinin kaynağı
-flag_turleri, liste_ifadeleri: arayüzden tanımlanan özel flag türleri ve kelime listeleri (flagapi/listeler.py)
+flag_turleri, liste_ifadeleri: arayüzden tanımlanan özel flag türleri ve kelime listeleri (flagapi/listeler/)
 gorevler   : arka plan görevleri (yeniden flag'leme, listeleri uygulama, anlam önizleme); işçide çalışır (gorevler.py)
 """
 from __future__ import annotations

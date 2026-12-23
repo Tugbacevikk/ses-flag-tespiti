@@ -1,6 +1,6 @@
 """Özel flag türleri, kelime listeleri, listeleri eski çağrılara uygulama, anlamdan bul önizleme.
 
-Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler.py).
+Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler/).
 Okuma herkese açık; yazma yalnız yönetici (yetki.py: kalite rolü bu uçlara yazamaz)."""
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def kur(b: Baglam) -> APIRouter:
         return ",".join(dict.fromkeys(kodlar))
 
     # -------------------------------------------------------------- kelime listeleri ve özel flag türleri
-    # Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler.py).
+    # Model yeniden eğitilmeden şirketin kendi kelimeleriyle flag eklemesi/kaldırması (flagapi/listeler/).
     # Okuma herkese açık; yazma yalnız yönetici (yetki.py: kalite rolü bu uçlara yazamaz).
     @r.get("/api/flag-turleri")
     def flag_turleri():

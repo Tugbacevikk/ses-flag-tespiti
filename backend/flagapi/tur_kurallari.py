@@ -17,7 +17,7 @@ YERLESIK_TURLER = {"SIKAYET", "IPTAL", "KUFUR", "IADE"}
 
 def aranan_turler(konusmaci: str, kanal: int | None, ozel: dict[str, str] | None = None) -> set[str] | None:
     """Bu sözde görünür olacak flag türleri; None = hepsi. ozel: arayüzden tanımlanan özel türler → kimde
-    (MUSTERI | TEMSILCI | HEPSI; flagapi/listeler.py)."""
+    (MUSTERI | TEMSILCI | HEPSI; flagapi/listeler/)."""
     ozel = ozel or {}
     if konusmaci in FLAGSIZ_ROLLER:
         return set()
@@ -47,7 +47,7 @@ def sira_flaglari(no: int, konusmaci: str, kelimeler: list[dict], kanal: int | N
         if any(k.get("kaynak") == "anlam" for k in araliktaki):
             f["model_surumu"] = "anlam"  # tanımdan, anlamdan bulundu (flagapi/anlam.py, K-031)
         elif any(k.get("kaynak") == "liste" for k in araliktaki):
-            f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler.py)
+            f["model_surumu"] = "liste"  # arayüzdeki kelime listesi buldu (flagapi/listeler/)
         f["alt_kategori"] = alt_kategori(sp["tur"], [k["metin"] for k in araliktaki], [k["metin"] for k in kelimeler],
                                          [k["metin"] for k in (onceki or [])])
         g = [k.get("guven") for k in araliktaki]
