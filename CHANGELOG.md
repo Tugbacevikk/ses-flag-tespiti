@@ -1,8 +1,14 @@
 # Değişiklik günlüğü
 
+## Sonraki sürüm (plan)
+
+- Özel türler için ayrı etiket katmanı: liste / anlamdan bul flag'leri model flag'iyle (ŞİKAYET) aynı kelimelerde
+  durabilsin (K-052).
+- Övgü örnekleriyle (şablon v10) yeniden eğitim; pilot ölçümleri (gerçek çağrıyla başarı).
+
 ## 1.0.0 (25.12.2026)
 
-İlk teslim sürümü. Ayrıntılı gerekçeler `docs/kararlar.md` (K-001 … K-048), ölçümler `docs/olcumler.md`.
+İlk teslim sürümü. Ayrıntılı gerekçeler `docs/kararlar.md` (K-001 … K-052), ölçümler `docs/olcumler.md`.
 
 ### Hat
 - Ses → ses tanıma (Whisper, telefon sesine ince ayarlı `whisper-tel2`, işlemcide int8) → konuşmacı/rol (stereo:
@@ -16,7 +22,9 @@
 - Ses Analizi: transkript, renkli flag'ler, ses oynatma, ✓ / ✗ / Tür / Flag ekle, konuşmacı ve satır düzeltme, metin
   düzeltme (✎), flag gerekçesi (kaynak · güven).
 - Flag Arama (süzgeçler, İncelenecekler, CSV), Kelime Listeleri (önizleme, anlamdan bul ayarı, eski çağrılara uygula),
-  Veri İnceleme, Sistem (canlı ayarlar, sağlık, işlem geçmişi).
+  Veri İnceleme, Ayarlar (canlı ayarlar), Sistem (sağlık, işlem geçmişi).
+- Flag Arama'da "Tüm metinde" arama (flag koymaz; bulunan ifade "+ listeye" ile kelime listesine eklenir).
+- İpucu öner: anlamdan bul açıkken öneri son çağrılardan (modelin tanıma yakın bulduğu cümlelerde sık kelimeler).
 
 ### İşletim
 - FastAPI + Redis Streams kuyruğu + ayrı ses ve flag işçileri + PostgreSQL; Docker Compose, internetsiz kurulum paketi,
