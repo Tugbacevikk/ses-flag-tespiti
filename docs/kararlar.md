@@ -595,3 +595,19 @@ olan çağrılar orijinal sesten silinip yeniden yüklenir.
 - **İkinci bulgu:** `with sqlite3.connect(...)` bağlantıyı kapatmaz (yalnız commit eder); Windows'ta açık dosya
   silinemiyordu (`test_yedek_al`, WinError 32). `gocler.yedek_al` ve `flagapi/yedek.py` (al / geri_yukle)
   `contextlib.closing` kullanıyor.
+
+## K-052 Özel tür ve model flag'i aynı cümlede: model flag'i kalır (Fatura itirazı denemesi, 22–23.12.2026)
+
+- **Bağlam:** "Fatura itirazı" özel türü (anlamdan bul + ipucu) 24 yapay konuşmayla ölçüldü
+  (`data/sentetik/fatura_test.jsonl`, `uctan_uca.py --tur FATURA_ITIRAZ`). İtiraz cümlelerinin çoğunu flag modeli
+  bütünüyle ŞİKAYET işaretliyor; bir kelimenin tek etiketi olabildiği için iki tür aynı kelimede duramıyor.
+- **Ölçümler:** temsilcide de aranırken kesinlik 0,49 / duyarlılık 0,76 → yalnız müşteri + genel eşik 0,9 + geniş
+  ipucu: 0,64 / 0,92 → tek kelimelik oyma kapatılınca: **0,80 / 0,57** (çağrı düzeyi: 17 çağrının 14'ü, yanlış çağrı 0).
+  0,92'nin büyük kısmı ŞİKAYET içinden tek kelime ("faturama") oyularak geliyordu; aynı oyma İADE'den "paramı"
+  kesip anlamsız flag'ler de üretiyordu.
+- **Karar (kullanıcı):** model flag'i (ŞİKAYET) kalır; özel tür yalnız etiketsiz bölüme ya da çok kelimeli ipucu
+  bölümüne konur. Tek ipucu kelimesi başka flag'in içindeyse oyulmaz. Fatura itirazı çağrı düzeyinde bulunur;
+  ŞİKAYET içinde kalan itirazlar için ŞİKAYET'in "fiyat" konusu (alt kategori) kullanılır.
+- **Düşünülüp seçilmeyen:** özel türün ŞİKAYET'in yerine geçmesi (duyarlılık ~0,9'a döner, ama o cümlelerde
+  ŞİKAYET sayısı düşer ve raporlar değişir).
+- **Ayar:** İADE ile aynı cümlede yanlış alarm verdiği için Fatura itirazına çelişen tür İADE tanımlandı.
